@@ -1,0 +1,52 @@
+{
+  "manifest_version": 3,
+  "name": "My Tab · 自定义主页",
+  "version": "1.0.0",
+  "description": "可自定义背景的新标签页：分类书签面板、拖拽排序、收集箱、多搜索引擎。",
+  "minimum_chrome_version": "102",
+
+  "chrome_url_overrides": {
+    "newtab": "newtab.html"
+  },
+
+  "permissions": [
+    "storage",
+    "bookmarks"
+  ],
+
+  "host_permissions": [
+    "https://open.feishu.cn/*"
+  ],
+
+  "action": {
+    "default_title": "My Tab 设置",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+
+  "background": {
+    "service_worker": "background.js"
+  },
+
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  },
+
+  "web_accessible_resources": [
+    {
+      "resources": ["newtab.html"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

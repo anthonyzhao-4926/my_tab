@@ -1,0 +1,180 @@
+{
+  "version": 4,
+  "categories": [
+    {
+      "id": "cat_home",
+      "name": "我的主页",
+      "columns": [
+        {
+          "id": "col_home_1",
+          "groups": [
+            {
+              "id": "grp_home_common",
+              "title": "常用",
+              "tone": "#3b6cf6",
+              "collapsed": false,
+              "links": [
+                { "id": "lnk_feishu", "name": "飞书", "url": "https://www.feishu.cn/" },
+                { "id": "lnk_gmail", "name": "Gmail", "url": "https://mail.google.com/" },
+                { "id": "lnk_notion", "name": "Notion", "url": "https://www.notion.so/" },
+                { "id": "lnk_1password", "name": "1Password", "url": "https://1password.com/" },
+                { "id": "lnk_gcal", "name": "Google 日历", "url": "https://calendar.google.com/" },
+                { "id": "lnk_gdrive", "name": "Google Drive", "url": "https://drive.google.com/" }
+              ]
+            },
+            {
+              "id": "grp_home_read",
+              "title": "阅读",
+              "tone": "#0ea5a5",
+              "collapsed": false,
+              "links": [
+                { "id": "lnk_sspai", "name": "少数派", "url": "https://sspai.com/" },
+                { "id": "lnk_hackernews", "name": "Hacker News", "url": "https://news.ycombinator.com/" },
+                { "id": "lnk_v2ex", "name": "V2EX", "url": "https://www.v2ex.com/" }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "col_home_2",
+          "groups": [
+            {
+              "id": "grp_home_collab",
+              "title": "协作",
+              "tone": "#64748b",
+              "collapsed": false,
+              "links": [
+                { "id": "lnk_feishu_docs", "name": "飞书文档", "url": "https://www.feishu.cn/product/docs" },
+                { "id": "lnk_tencent_docs", "name": "腾讯文档", "url": "https://docs.qq.com/" },
+                { "id": "lnk_yuque", "name": "语雀", "url": "https://www.yuque.com/" },
+                { "id": "lnk_miro", "name": "Miro", "url": "https://miro.com/" }
+              ]
+            },
+            {
+              "id": "grp_home_code",
+              "title": "代码",
+              "tone": "#8b5cf6",
+              "collapsed": false,
+              "links": [
+                { "id": "lnk_github", "name": "GitHub", "url": "https://github.com/" },
+                { "id": "lnk_gitlab", "name": "GitLab", "url": "https://gitlab.com/" },
+                { "id": "lnk_vercel", "name": "Vercel", "url": "https://vercel.com/" },
+                { "id": "lnk_cloudflare", "name": "Cloudflare", "url": "https://www.cloudflare.com/" },
+                { "id": "lnk_sentry", "name": "Sentry", "url": "https://sentry.io/" }
+              ]
+            },
+            {
+              "id": "grp_home_utility",
+              "title": "工具",
+              "tone": "#e07a3f",
+              "collapsed": false,
+              "links": [
+                { "id": "lnk_json", "name": "JSON 格式化", "url": "https://jsonformatter.org/" },
+                { "id": "lnk_regex", "name": "正则测试", "url": "https://regex101.com/" }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "col_home_3",
+          "groups": [
+            {
+              "id": "grp_home_design",
+              "title": "设计",
+              "tone": "#e0563f",
+              "collapsed": false,
+              "links": [
+                { "id": "lnk_figma", "name": "Figma", "url": "https://www.figma.com/" },
+                { "id": "lnk_dribbble", "name": "Dribbble", "url": "https://dribbble.com/" },
+                { "id": "lnk_mobbin", "name": "Mobbin", "url": "https://mobbin.com/" },
+                { "id": "lnk_coolors", "name": "Coolors", "url": "https://coolors.co/" },
+                { "id": "lnk_iconify", "name": "Iconify", "url": "https://icon-sets.iconify.design/" }
+              ]
+            },
+            {
+              "id": "grp_home_inspiration",
+              "title": "灵感",
+              "tone": "#e0a13f",
+              "collapsed": false,
+              "links": [
+                { "id": "lnk_behance", "name": "Behance", "url": "https://www.behance.net/" },
+                { "id": "lnk_awwwards", "name": "Awwwards", "url": "https://www.awwwards.com/" },
+                { "id": "lnk_unsplash", "name": "Unsplash", "url": "https://unsplash.com/" },
+                { "id": "lnk_pexels", "name": "Pexels", "url": "https://www.pexels.com/" }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "col_home_4",
+          "groups": [
+            {
+              "id": "grp_home_learn",
+              "title": "学习",
+              "tone": "#2f9e44",
+              "collapsed": false,
+              "links": [
+                { "id": "lnk_coursera", "name": "Coursera", "url": "https://www.coursera.org/" },
+                { "id": "lnk_geekbang", "name": "极客时间", "url": "https://time.geekbang.org/" },
+                { "id": "lnk_mdn", "name": "MDN", "url": "https://developer.mozilla.org/" }
+              ]
+            },
+            {
+              "id": "grp_home_knowledge",
+              "title": "知识",
+              "tone": "#0ea5a5",
+              "collapsed": false,
+              "links": [
+                { "id": "lnk_wikipedia", "name": "维基百科", "url": "https://zh.wikipedia.org/" },
+                { "id": "lnk_zhihu", "name": "知乎", "url": "https://www.zhihu.com/" },
+                { "id": "lnk_juejin", "name": "掘金", "url": "https://juejin.cn/" },
+                { "id": "lnk_infoq", "name": "InfoQ", "url": "https://www.infoq.cn/" }
+              ]
+            },
+            {
+              "id": "grp_home_english",
+              "title": "英语",
+              "tone": "#3b6cf6",
+              "collapsed": false,
+              "links": [
+                { "id": "lnk_duolingo", "name": "多邻国", "url": "https://www.duolingo.com/" },
+                { "id": "lnk_eudic", "name": "欧路词典", "url": "https://www.eudic.net/" }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "col_home_5",
+          "groups": [
+            {
+              "id": "grp_home_life",
+              "title": "生活",
+              "tone": "#8b5cf6",
+              "collapsed": false,
+              "links": [
+                { "id": "lnk_amap", "name": "高德地图", "url": "https://www.amap.com/" },
+                { "id": "lnk_dianping", "name": "大众点评", "url": "https://www.dianping.com/" },
+                { "id": "lnk_douban", "name": "豆瓣", "url": "https://www.douban.com/" },
+                { "id": "lnk_xiachufang", "name": "下厨房", "url": "https://www.xiachufang.com/" }
+              ]
+            },
+            {
+              "id": "grp_home_media",
+              "title": "影音",
+              "tone": "#e0563f",
+              "collapsed": false,
+              "links": [
+                { "id": "lnk_bilibili", "name": "Bilibili", "url": "https://www.bilibili.com/" },
+                { "id": "lnk_netease_music", "name": "网易云音乐", "url": "https://music.163.com/" },
+                { "id": "lnk_spotify", "name": "Spotify", "url": "https://open.spotify.com/" },
+                { "id": "lnk_youtube", "name": "YouTube", "url": "https://www.youtube.com/" },
+                { "id": "lnk_apple_music", "name": "Apple Music", "url": "https://music.apple.com/" }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "inbox": []
+}
