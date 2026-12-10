@@ -30,35 +30,85 @@
     return buckets.map(b => ({ id: uid("col"), groups: b.groups }));
   }
 
-  /* ---------------- 删除墓碑 ---------------- */
-  /* 删除分类 / 分组 / 条目 / 收集箱时记录实体 id，拉取合并时跳过这些 id，
-     避免被远端旧数据“并集”回来；墓碑仅存本地（不写入导出 JSON），30 天后清理。 */
-  const TOMBSTONE_TTL = 30 * 24 * 60 * 60 * 1000;
+  /* ---------------- 软删标记 ---------------- */
+  /* 分类 / 分组 / 条目 / 收集箱条目都带 deletedAt 时间戳：
+       0 或不存 = 未删除；非 0 = 删除时间。
+     删除只写时间戳，整项仍留在原位置（界面按时间戳隐藏），
+     同步时任一端删除都会同步；软删数据不会自动清除，需手动清理。 */
 
-  function emptyTombstones() {
+  const delTime = e => Number(e && e.deletedAt) || 0;
+  const isDeleted = e => delTime(e) > 0;
+
+  function markSoftDeleted(entity, at) {
+    if (!entity) return;
+    if (!isDeleted(entity)) entity.deletedAt = Number(at) || Date.now();
+  }
+
+  /* 手动清理后的本地抑制表：清理过的 id 在同步写回成功前不再从远端并回来。
+     只存在本机，不写入导出 / 同步 payload；写回成功后由页面侧清空。 */
+  function emptyPurged() {
     return { cats: {}, groups: {}, links: {}, inbox: {} };
   }
 
-  function normalizeTombstones(t) {
-    const out = emptyTombstones();
-    const now = Date.now();
+  function normalizePurged(t) {
+    const out = emptyPurged();
     ["cats", "groups", "links", "inbox"].forEach(kind => {
       const src = t && t[kind];
       if (!src || typeof src !== "object") return;
-      Object.entries(src).forEach(([id, ts]) => {
-        if (!id) return;
-        const at = Number(ts) || now;
-        if (now - at < TOMBSTONE_TTL) out[kind][id] = at;
+      Object.keys(src).forEach(id => {
+        if (id) out[kind][id] = Number(src[id]) || 1;
       });
     });
     return out;
   }
 
-  function markDeleted(kind, id) {
-    if (!id) return;
-    if (!state.tombstones) state.tombstones = emptyTombstones();
-    if (!state.tombstones[kind]) state.tombstones[kind] = {};
-    state.tombstones[kind][id] = Date.now();
+  function markPurged(purged, kind, id) {
+    if (id) purged[kind][id] = Date.now();
+  }
+
+  /* 把本地刚清理掉的实体从远端副本中滤掉，避免同一次同步又被并回来 */
+  function filterPurged(data, purged) {
+    data.categories = (data.categories || []).filter(cat => cat && !purged.cats[cat.id]);
+    data.categories.forEach(cat => {
+      (cat.columns || []).forEach(col => {
+        col.groups = (col.groups || []).filter(g => g && !purged.groups[g.id]);
+        (col.groups || []).forEach(g => {
+          g.links = (g.links || []).filter(l => l && !purged.links[l.id]);
+        });
+      });
+    });
+    data.inbox = (data.inbox || []).filter(it => it && !purged.inbox[it.id]);
+    return data;
+  }
+
+  /* 旧版本的删除墓碑（id → 时间戳）迁移成 deletedAt，迁移后不再保留 */
+  function readLegacyTombstones(t) {
+    const out = { cats: {}, groups: {}, links: {}, inbox: {} };
+    ["cats", "groups", "links", "inbox"].forEach(kind => {
+      const src = t && t[kind];
+      if (!src || typeof src !== "object") return;
+      Object.entries(src).forEach(([id, ts]) => {
+        if (id) out[kind][id] = Number(ts) || 0;
+      });
+    });
+    return out;
+  }
+
+  /* 父级软删 → 子级补上时间戳（子级自己更早的删除时间保留） */
+  function cascadeDeletedAt(data) {
+    (data.categories || []).forEach(cat => {
+      const catAt = delTime(cat);
+      (cat.columns || []).forEach(col => {
+        (col.groups || []).forEach(g => {
+          if (catAt && !delTime(g)) g.deletedAt = catAt;
+          const gAt = delTime(g);
+          (g.links || []).forEach(l => {
+            if ((catAt || gAt) && !delTime(l)) l.deletedAt = catAt || gAt;
+          });
+        });
+      });
+    });
+    return data;
   }
 
   /* ---------------- 种子数据 ---------------- */
@@ -71,15 +121,16 @@
         title: `分组 ${i + 1}`,
         tone: TONES[i % TONES.length],
         links: [],
-        collapsed: false
+        collapsed: false,
+        deletedAt: 0
       }]
     }));
 
     return {
       version: SCHEMA,
-      categories: [{ id: uid("cat"), name: "我的主页", columns }],
+      categories: [{ id: uid("cat"), name: "我的主页", columns, deletedAt: 0 }],
       inbox: [],
-      tombstones: emptyTombstones()
+      purged: emptyPurged()
     };
   }
 
@@ -87,7 +138,9 @@
   function normalize(data) {
     if (!data || !Array.isArray(data.categories)) return seed();
 
-    data.tombstones = normalizeTombstones(data.tombstones);
+    const legacy = readLegacyTombstones(data.tombstones);
+    delete data.tombstones;
+    data.purged = normalizePurged(data.purged);
 
     if (!Array.isArray(data.inbox)) data.inbox = [];
     data.inbox = data.inbox.map(normalizeInboxItem).filter(Boolean);
@@ -95,6 +148,7 @@
     data.categories.forEach(cat => {
       cat.id = cat.id || uid("cat");
       cat.name = cat.name || "未命名分类";
+      cat.deletedAt = delTime(cat);
       if (!Array.isArray(cat.columns)) cat.columns = [];
       cat.columns = cat.columns.slice(0, MAX_COLUMNS);
       /* 没有分组的列直接丢弃：空列不留在数据里（允许整个分类一列不剩） */
@@ -107,16 +161,34 @@
           g.title = g.title || "未命名块";
           g.tone = g.tone || TONES[0];
           g.collapsed = !!g.collapsed;   // 折叠态属于数据，随本地/远端一起保存
+          g.deletedAt = delTime(g);
           if (!Array.isArray(g.links)) g.links = [];
           g.links.forEach(l => {
             l.id = l.id || uid("lnk");
             l.name = l.name || "未命名";
             l.url = l.url || "#";
+            l.deletedAt = delTime(l);
             delete l.sub;   // 旧数据里的备注字段直接丢弃
           });
         });
       });
     });
+
+    /* 旧版本墓碑迁移成软删时间戳，迁移后不再保留墓碑 map */
+    const applyLegacy = (entity, at) => {
+      if (entity && at && !delTime(entity)) entity.deletedAt = at;
+    };
+    data.categories.forEach(cat => {
+      applyLegacy(cat, legacy.cats[cat.id]);
+      cat.columns.forEach(col => col.groups.forEach(g => {
+        applyLegacy(g, legacy.groups[g.id]);
+        g.links.forEach(l => applyLegacy(l, legacy.links[l.id]));
+      }));
+    });
+    data.inbox.forEach(it => applyLegacy(it, legacy.inbox[it.id]));
+
+    /* 父级删除时，子级也补上删除时间戳 */
+    cascadeDeletedAt(data);
 
     /* v3 -> v4：默认结构改为「1 分类 · 5 列 · 每列 1 空块」。
        仅当数据仍是未改动的示例数据时才替换，避免误删用户内容。
@@ -139,6 +211,11 @@
         }
       });
       data.version = SCHEMA;
+    }
+
+    /* 所有分类都被软删（或导入的数据没有分类）时补一个空分类，避免界面空白 */
+    if (!data.categories.some(c => !isDeleted(c))) {
+      data.categories.push(seed().categories[0]);
     }
 
     return data;
@@ -198,14 +275,18 @@
 
   /* ---------------- 查找 ---------------- */
   function get() { return state; }
-  function categories() { return (state && state.categories) ? state.categories : []; }
+  /* 对外只暴露未删除的分类 / 分组 / 条目，软删项保留在 state 里供同步使用 */
+  function categories() {
+    return (state && state.categories) ? state.categories.filter(c => !isDeleted(c)) : [];
+  }
 
   function findCategory(id) {
-    return state.categories.find(c => c.id === id) || null;
+    return state.categories.find(c => c.id === id && !isDeleted(c)) || null;
   }
 
   function locateColumn(colId) {
     for (const cat of state.categories) {
+      if (isDeleted(cat)) continue;
       const col = cat.columns.find(c => c.id === colId);
       if (col) return { cat, col };
     }
@@ -214,8 +295,9 @@
 
   function locateGroup(groupId) {
     for (const cat of state.categories) {
+      if (isDeleted(cat)) continue;
       for (const col of cat.columns) {
-        const group = col.groups.find(g => g.id === groupId);
+        const group = col.groups.find(g => g.id === groupId && !isDeleted(g));
         if (group) return { cat, col, group };
       }
     }
@@ -224,9 +306,11 @@
 
   function locateLink(linkId) {
     for (const cat of state.categories) {
+      if (isDeleted(cat)) continue;
       for (const col of cat.columns) {
         for (const group of col.groups) {
-          const link = group.links.find(l => l.id === linkId);
+          if (isDeleted(group)) continue;
+          const link = group.links.find(l => l.id === linkId && !isDeleted(l));
           if (link) return { cat, col, group, link };
         }
       }
@@ -235,13 +319,14 @@
   }
 
   function countCategory(cat) {
-    return cat.columns.reduce(
-      (sum, col) => sum + col.groups.reduce((s, g) => s + g.links.length, 0), 0
-    );
+    return cat.columns.reduce((sum, col) => sum + col.groups.reduce((s, g) => {
+      if (isDeleted(g)) return s;
+      return s + g.links.filter(l => !isDeleted(l)).length;
+    }, 0), 0);
   }
 
   function countGroups(cat) {
-    return cat.columns.reduce((sum, col) => sum + col.groups.length, 0);
+    return cat.columns.reduce((sum, col) => sum + col.groups.filter(g => !isDeleted(g)).length, 0);
   }
 
   /* ---------------- 分类 ---------------- */
@@ -252,7 +337,8 @@
       title: "分组 " + (i + 1),
       tone: TONES[i % TONES.length],
       links: [],
-      collapsed: false
+      collapsed: false,
+      deletedAt: 0
     };
   }
 
@@ -263,7 +349,8 @@
       columns: Array.from({ length: MAX_COLUMNS }, (_, i) => ({
         id: uid("col"),
         groups: [makePlaceholderGroup(i)]
-      }))
+      })),
+      deletedAt: 0
     };
     state.categories.push(cat);
     commit();
@@ -291,16 +378,18 @@
   }
 
   function removeCategory(catId) {
-    const i = state.categories.findIndex(c => c.id === catId);
-    if (i < 0) return;
-    const cat = state.categories[i];
-    markDeleted("cats", cat.id);
+    const cat = state.categories.find(c => c.id === catId && !isDeleted(c));
+    if (!cat) return;
+    const at = Date.now();
+    markSoftDeleted(cat, at);
     (cat.columns || []).forEach(col => (col.groups || []).forEach(g => {
-      markDeleted("groups", g.id);
-      (g.links || []).forEach(l => markDeleted("links", l.id));
+      markSoftDeleted(g, at);
+      (g.links || []).forEach(l => markSoftDeleted(l, at));
     }));
-    state.categories.splice(i, 1);
-    if (!state.categories.length) state.categories.push(seed().categories[0]);
+    /* 所有分类都软删后，补一个空分类，避免界面没有可展示的分类 */
+    if (!state.categories.some(c => !isDeleted(c))) {
+      state.categories.push(seed().categories[0]);
+    }
     commit();
   }
 
@@ -372,7 +461,8 @@
       title: (group && group.title) || "新分组",
       tone: (group && group.tone) || TONES[Math.floor(Math.random() * TONES.length)],
       links: (group && group.links) || [],
-      collapsed: false
+      collapsed: false,
+      deletedAt: 0
     };
     hit.col.groups.push(g);
     commit();
@@ -389,10 +479,9 @@
   function removeGroup(groupId) {
     const hit = locateGroup(groupId);
     if (!hit) return;
-    markDeleted("groups", groupId);
-    (hit.group.links || []).forEach(l => markDeleted("links", l.id));
-    hit.col.groups = hit.col.groups.filter(g => g.id !== groupId);
-    dropIfEmpty(hit.cat, hit.col);
+    const at = Date.now();
+    markSoftDeleted(hit.group, at);
+    (hit.group.links || []).forEach(l => markSoftDeleted(l, at));
     commit();
   }
 
@@ -400,6 +489,18 @@
   function dropIfEmpty(cat, col) {
     if (col.groups.length) return;
     cat.columns = cat.columns.filter(c => c !== col);
+  }
+
+  /* 拖拽落点用的是“可见项”下标；把软删项跳过，换算成原始数组插入位置 */
+  function visibleInsertIndex(arr, toIndex) {
+    if (toIndex === undefined || toIndex === null) return arr.length;
+    let seen = 0;
+    for (let i = 0; i < arr.length; i++) {
+      if (isDeleted(arr[i])) continue;
+      if (seen >= toIndex) return i;
+      seen++;
+    }
+    return arr.length;
   }
 
   /* 跨列移动块；toIndex 为落点位置（可空） */
@@ -412,13 +513,11 @@
       const from = arr.findIndex(g => g.id === groupId);
       if (from < 0) return;
       arr.splice(from, 1);
-      const at = (toIndex === undefined || toIndex === null || toIndex > arr.length)
-        ? arr.length : toIndex;
+      const at = visibleInsertIndex(arr, toIndex);
       arr.splice(at, 0, hit.group);
     } else {
       hit.col.groups = hit.col.groups.filter(g => g.id !== groupId);
-      const at = (toIndex === undefined || toIndex === null || toIndex > dest.col.groups.length)
-        ? dest.col.groups.length : toIndex;
+      const at = visibleInsertIndex(dest.col.groups, toIndex);
       dest.col.groups.splice(at, 0, hit.group);
       dropIfEmpty(hit.cat, hit.col);
     }
@@ -466,16 +565,20 @@
     hit.group.links = hit.group.links.filter(l => l.id !== linkId);
 
     let target = null;
-    destCat.columns.forEach(col => col.groups.forEach(g => { target = g; }));
+    destCat.columns.forEach(col => col.groups.forEach(g => { if (!isDeleted(g)) target = g; }));
     if (!target) {
-      let col = destCat.columns[0];
+      let col = destCat.columns[destCat.columns.length - 1];
       if (!col) { col = { id: uid("col"), groups: [] }; destCat.columns.push(col); }
-      target = { id: uid("grp"), title: "新分组", tone: TONES[Math.floor(Math.random() * TONES.length)], links: [], collapsed: false };
+      target = {
+        id: uid("grp"), title: "新分组",
+        tone: TONES[Math.floor(Math.random() * TONES.length)],
+        links: [], collapsed: false, deletedAt: 0
+      };
       col.groups.push(target);
     }
     target.links.push(hit.link);
 
-    // 原列被搬空就删掉这一列
+    // 原列被搬空就删掉这一列（软删分组仍在数据里，不会因此丢标记）
     hit.cat.columns = hit.cat.columns.filter(c => c.groups.length);
     commit();
     return true;
@@ -616,7 +719,9 @@
   }
 
   /* ---------------- 收集箱 ---------------- */
-  function inbox() { return (state && state.inbox) ? state.inbox : []; }
+  function inbox() {
+    return (state && state.inbox) ? state.inbox.filter(it => !isDeleted(it)) : [];
+  }
 
   /* 单条链接：标题为空时用域名 / 路径生成可读文字，保证永远不把链接本身当文字 */
   function normalizeInboxLink(raw) {
@@ -648,6 +753,7 @@
     if (!it) return null;
     it.id = it.id || uid("ibx");
     it.createdAt = it.createdAt || Date.now();
+    it.deletedAt = delTime(it);
 
     let text = String(it.text || "");
     let links = Array.isArray(it.links) ? it.links.map(normalizeInboxLink).filter(Boolean) : [];
@@ -704,7 +810,8 @@
       links,
       url: links.length ? links[0].url : "",
       title: links.length ? links[0].title : "",
-      createdAt: Date.now()
+      createdAt: Date.now(),
+      deletedAt: 0
     };
     state.inbox.unshift(item);
     commit();
@@ -712,16 +819,15 @@
   }
 
   function removeInbox(id) {
-    const i = state.inbox.findIndex(x => x.id === id);
-    if (i < 0) return;
-    markDeleted("inbox", id);
-    state.inbox.splice(i, 1);
+    const item = state.inbox.find(x => x.id === id && !isDeleted(x));
+    if (!item) return;
+    markSoftDeleted(item);
     commit();
   }
 
   function updateInbox(id, patch) {
     const item = state.inbox.find(x => x.id === id);
-    if (!item || !patch) return;
+    if (!item || !patch || isDeleted(item)) return;
 
     if (Array.isArray(patch.links)) {
       item.links = patch.links.map(normalizeInboxLink).filter(Boolean);
@@ -741,25 +847,24 @@
   }
 
   function clearInbox() {
-    (state.inbox || []).forEach(it => markDeleted("inbox", it.id));
-    state.inbox = [];
+    (state.inbox || []).forEach(it => markSoftDeleted(it));
     commit();
   }
 
   /* 把收集箱条目转成某个分组的链接 */
   function inboxToLink(id, groupId) {
-    const item = state.inbox.find(x => x.id === id);
+    const item = state.inbox.find(x => x.id === id && !isDeleted(x));
     const hit = locateGroup(groupId);
     if (!item || !hit) return null;
     const first = (item.links && item.links[0]) || null;
     const link = {
       id: uid("lnk"),
       name: item.title || (first && first.title) || item.text.slice(0, 24) || "未命名",
-      url: item.url || "#"
+      url: item.url || "#",
+      deletedAt: 0
     };
-    markDeleted("inbox", id);
+    markSoftDeleted(item);
     hit.group.links.push(link);
-    state.inbox = state.inbox.filter(x => x.id !== id);
     commit();
     return link;
   }
@@ -771,7 +876,8 @@
     const l = {
       id: uid("lnk"),
       name: (link && link.name) || "新条目",
-      url: (link && link.url) || "#"
+      url: (link && link.url) || "#",
+      deletedAt: 0
     };
     hit.group.links.push(l);
     commit();
@@ -788,8 +894,7 @@
   function removeLink(linkId) {
     const hit = locateLink(linkId);
     if (!hit) return;
-    markDeleted("links", linkId);
-    hit.group.links = hit.group.links.filter(l => l.id !== linkId);
+    markSoftDeleted(hit.link);
     commit();
   }
 
@@ -802,13 +907,11 @@
       const from = arr.findIndex(l => l.id === linkId);
       if (from < 0) return;
       arr.splice(from, 1);
-      const at = (toIndex === undefined || toIndex === null || toIndex > arr.length)
-        ? arr.length : toIndex;
+      const at = visibleInsertIndex(arr, toIndex);
       arr.splice(at, 0, hit.link);
     } else {
       hit.group.links = hit.group.links.filter(l => l.id !== linkId);
-      const at = (toIndex === undefined || toIndex === null || toIndex > dest.group.links.length)
-        ? dest.group.links.length : toIndex;
+      const at = visibleInsertIndex(dest.group.links, toIndex);
       dest.group.links.splice(at, 0, hit.link);
     }
     commit();
@@ -825,8 +928,8 @@
   }
 
   /* ---------------- 导出 / 导入 / 重置 ---------------- */
+  /* 导出 / 同步共用：软删项连同 deletedAt 一起保留，远端才能看到“已删除但未清理”的整项 */
   function exportJSON() {
-    /* 删除墓碑只在本机生效，不写入导出的 JSON / 远端块 */
     return JSON.stringify({
       version: state.version,
       categories: state.categories,
@@ -836,9 +939,18 @@
 
   function importJSON(text) {
     const data = normalize(JSON.parse(text));
-    /* 导入视为恢复数据，清空删除记录 */
-    data.tombstones = emptyTombstones();
     state = data;
+    commit();
+  }
+
+  /* 用远端数据整体覆盖本地：不做并集、不保留任何本地独有内容，一切以远端为准。
+     先校验再赋值，远端不合法时本地保持不变。 */
+  function replaceAll(remote) {
+    if (!remote || !Array.isArray(remote.categories)) {
+      throw new Error("远端内容不是有效的 My Tab 数据（缺少 categories）");
+    }
+    const next = normalize(cloneJSON(remote));
+    state = next;
     commit();
   }
 
@@ -872,13 +984,41 @@
     return idx;
   }
 
-  /* 检测本地与远端的同 id 内容差异（不负责合并） */
+  /* 已失效的实体 id：自身软删 + 被父级连带删除的子项 */
+  function deletedIds(data) {
+    const out = { cats: new Set(), groups: new Set(), links: new Set(), inbox: new Set() };
+    ((data && data.categories) || []).forEach(cat => {
+      if (!cat || !cat.id) return;
+      const catDel = isDeleted(cat);
+      if (catDel) out.cats.add(cat.id);
+      (cat.columns || []).forEach(col => {
+        (col.groups || []).forEach(g => {
+          if (!g || !g.id) return;
+          const gDel = catDel || isDeleted(g);
+          if (gDel) out.groups.add(g.id);
+          (g.links || []).forEach(l => {
+            if (l && l.id && (gDel || isDeleted(l))) out.links.add(l.id);
+          });
+        });
+      });
+    });
+    ((data && data.inbox) || []).forEach(it => {
+      if (it && it.id && isDeleted(it)) out.inbox.add(it.id);
+    });
+    return out;
+  }
+
+  /* 检测本地与远端的同 id 内容差异（不负责合并）。
+     任一端已软删的实体不参与冲突比较：删除优先于修改。 */
   function detectConflicts(remote) {
     const li = indexEntities(state);
     const ri = indexEntities(remote);
+    const ld = deletedIds(state);
+    const rd = deletedIds(remote);
     const out = { cats: [], groups: [], links: [], inbox: [] };
 
     li.cats.forEach((lc, id) => {
+      if (ld.cats.has(id) || rd.cats.has(id)) return;
       const rc = ri.cats.get(id);
       if (rc && String(rc.name || "") !== String(lc.name || "")) {
         out.cats.push({ id, local: lc.name, remote: rc.name });
@@ -886,6 +1026,7 @@
     });
 
     li.groups.forEach((a, id) => {
+      if (ld.groups.has(id) || rd.groups.has(id)) return;
       const b = ri.groups.get(id);
       if (!b) return;
       const lg = a.group, rg = b.group;
@@ -904,6 +1045,7 @@
     });
 
     li.links.forEach((a, id) => {
+      if (ld.links.has(id) || rd.links.has(id)) return;
       const b = ri.links.get(id);
       if (!b) return;
       const ll = a.link, rl = b.link;
@@ -920,6 +1062,7 @@
     });
 
     li.inbox.forEach((a, id) => {
+      if (ld.inbox.has(id) || rd.inbox.has(id)) return;
       const b = ri.inbox.get(id);
       if (!b) return;
       if (String(b.text || "") !== String(a.text || "")) {
@@ -1025,38 +1168,210 @@
       : mergeWithBase(localState, remote);
   }
 
-  /* 剔除远端中已被本地删除（墓碑）的实体：删除不会被并集合并复活 */
-  function stripTombstoned(remote, tomb) {
-    const data = cloneJSON(remote);
-    data.categories = (data.categories || []).filter(cat => cat && cat.id && !tomb.cats[cat.id]);
-    data.categories.forEach(cat => {
+  /* 实体 id → 实体对象（含软删项），合并删除状态时用 */
+  function indexItems(data) {
+    const out = { cats: new Map(), groups: new Map(), links: new Map(), inbox: new Map() };
+    ((data && data.categories) || []).forEach(cat => {
+      if (!cat || !cat.id) return;
+      out.cats.set(cat.id, cat);
       (cat.columns || []).forEach(col => {
-        col.groups = (col.groups || []).filter(g => g && g.id && !tomb.groups[g.id]);
-        col.groups.forEach(g => {
-          g.links = (g.links || []).filter(l => l && l.id && !tomb.links[l.id]);
+        (col.groups || []).forEach(g => {
+          if (!g || !g.id) return;
+          out.groups.set(g.id, g);
+          (g.links || []).forEach(l => { if (l && l.id) out.links.set(l.id, l); });
         });
       });
     });
-    data.inbox = (data.inbox || []).filter(it => it && it.id && !tomb.inbox[it.id]);
+    ((data && data.inbox) || []).forEach(it => { if (it && it.id) out.inbox.set(it.id, it); });
+    return out;
+  }
+
+  /* 任一端删除即删除；时间取较早的一次，软删时长从第一次删除算起 */
+  function mergeDeletedAt(a, b) {
+    const x = delTime(a), y = delTime(b);
+    if (x && y) return Math.min(x, y);
+    return x || y || 0;
+  }
+
+  /* 把两端的删除状态写进合并结果；旧版本墓碑作为删除指令一并应用 */
+  function reconcileDeletedAt(data, li, ri, legacy) {
+    const setAt = (entity, kind) => {
+      const l = li[kind].get(entity.id);
+      const r = ri[kind].get(entity.id);
+      let at = mergeDeletedAt(l, r);
+      if (!at && legacy && legacy[kind] && legacy[kind][entity.id]) {
+        at = legacy[kind][entity.id];
+      }
+      entity.deletedAt = at;
+    };
+    (data.categories || []).forEach(cat => {
+      setAt(cat, "cats");
+      (cat.columns || []).forEach(col => {
+        (col.groups || []).forEach(g => {
+          setAt(g, "groups");
+          (g.links || []).forEach(l => setAt(l, "links"));
+        });
+      });
+    });
+    (data.inbox || []).forEach(it => setAt(it, "inbox"));
     return data;
   }
 
-  /* 统计结构数量，用于同步前后的对比提示 */
-  function countAll(data) {
-    const cats = (data.categories || []).length;
-    let groups = 0, links = 0;
-    (data.categories || []).forEach(cat =>
-      (cat.columns || []).forEach(col =>
+  /* 本地软删、远端完全没有这一项（连软删记录都没有）：远端已清理，本地彻底删除。
+     若远端还引用它的子项（例如子项被移动出去过），保留软删标记，避免误判为丢失。 */
+  function dropRemoteCleaned(data, li, ri) {
+    data.categories = (data.categories || []).filter(cat => {
+      const l = li.cats.get(cat.id);
+      if (!l || !isDeleted(l)) return true;
+      if (ri.cats.has(cat.id)) return true;
+      let childOnRemote = false;
+      (l.columns || []).forEach(col => (col.groups || []).forEach(g => {
+        if (ri.groups.has(g.id)) childOnRemote = true;
+        (g.links || []).forEach(lk => { if (ri.links.has(lk.id)) childOnRemote = true; });
+      }));
+      return childOnRemote;
+    });
+
+    data.categories.forEach(cat => {
+      (cat.columns || []).forEach(col => {
+        col.groups = (col.groups || []).filter(g => {
+          const l = li.groups.get(g.id);
+          if (!l || !isDeleted(l)) return true;
+          if (ri.groups.has(g.id)) return true;
+          return (l.links || []).some(lk => ri.links.has(lk.id));
+        });
         (col.groups || []).forEach(g => {
-          groups++;
-          links += (g.links || []).length;
-        })));
-    return { cats, groups, links, inbox: (data.inbox || []).length };
+          g.links = (g.links || []).filter(lk => {
+            const l = li.links.get(lk.id);
+            if (!l || !isDeleted(l)) return true;
+            return ri.links.has(lk.id);
+          });
+        });
+      });
+    });
+
+    data.inbox = (data.inbox || []).filter(it => {
+      const l = li.inbox.get(it.id);
+      if (!l || !isDeleted(l)) return true;
+      return ri.inbox.has(it.id);
+    });
+    return data;
   }
 
-  /* 同步只合并不删除：找出合并结果里缺失的实体（任一方独有的分类 / 分组 / 条目 / 收集箱） */
-  function lostEntities(merged, sources) {
+  /* 统计可见内容数量，用于同步前后的对比提示 */
+  function countAll(data) {
+    let cats = 0, groups = 0, links = 0;
+    (data.categories || []).forEach(cat => {
+      if (isDeleted(cat)) return;
+      cats++;
+      (cat.columns || []).forEach(col =>
+        (col.groups || []).forEach(g => {
+          if (isDeleted(g)) return;
+          groups++;
+          links += (g.links || []).filter(l => !isDeleted(l)).length;
+        }));
+    });
+    return {
+      cats, groups, links,
+      inbox: (data.inbox || []).filter(it => !isDeleted(it)).length
+    };
+  }
+
+  /* 当前软删数据数量（仅统计仍留在数据里的已删实体） */
+  function countSoftDeleted(data) {
+    const src = data || state;
+    const out = { cats: 0, groups: 0, links: 0, inbox: 0, total: 0 };
+    ((src && src.categories) || []).forEach(cat => {
+      if (isDeleted(cat)) out.cats++;
+      (cat.columns || []).forEach(col => {
+        (col.groups || []).forEach(g => {
+          if (isDeleted(g)) out.groups++;
+          out.links += (g.links || []).filter(l => isDeleted(l)).length;
+        });
+      });
+    });
+    out.inbox = ((src && src.inbox) || []).filter(it => isDeleted(it)).length;
+    out.total = out.cats + out.groups + out.links + out.inbox;
+    return out;
+  }
+
+  /* 手动清理：把所有软删实体从数据里彻底移除（不可恢复）。
+     用户不点这个按钮，软删数据会一直保留。 */
+  function purgeSoftDeleted() {
+    const removed = { cats: 0, groups: 0, links: 0, inbox: 0, total: 0 };
+    const purged = normalizePurged(state.purged);
+
+    state.categories = (state.categories || []).filter(cat => {
+      if (!isDeleted(cat)) return true;
+      removed.cats++;
+      markPurged(purged, "cats", cat.id);
+      (cat.columns || []).forEach(col => (col.groups || []).forEach(g => {
+        removed.groups++;
+        markPurged(purged, "groups", g.id);
+        (g.links || []).forEach(l => {
+          removed.links++;
+          markPurged(purged, "links", l.id);
+        });
+      }));
+      return false;
+    });
+
+    state.categories.forEach(cat => {
+      (cat.columns || []).forEach(col => {
+        col.groups = (col.groups || []).filter(g => {
+          if (!isDeleted(g)) return true;
+          removed.groups++;
+          markPurged(purged, "groups", g.id);
+          (g.links || []).forEach(l => markPurged(purged, "links", l.id));
+          removed.links += (g.links || []).length;
+          return false;
+        });
+        (col.groups || []).forEach(g => {
+          g.links = (g.links || []).filter(l => {
+            if (!isDeleted(l)) return true;
+            removed.links++;
+            markPurged(purged, "links", l.id);
+            return false;
+          });
+        });
+      });
+    });
+
+    state.inbox = (state.inbox || []).filter(it => {
+      if (!isDeleted(it)) return true;
+      removed.inbox++;
+      markPurged(purged, "inbox", it.id);
+      return false;
+    });
+
+    /* 清理后没有可见分类时补一个空分类，避免界面空白 */
+    if (!state.categories.some(c => !isDeleted(c))) {
+      state.categories.push(seed().categories[0]);
+    }
+
+    state.purged = purged;
+    state = normalize(state);
+    removed.total = removed.cats + removed.groups + removed.links + removed.inbox;
+    commit();
+    return removed;
+  }
+
+  /* 同步写回成功后调用：清理抑制表，本次清理不会再影响之后的合并 */
+  function clearPurged() {
+    if (!state || !state.purged) return;
+    const p = state.purged;
+    const has = ["cats", "groups", "links", "inbox"]
+      .some(k => Object.keys(p[k] || {}).length);
+    if (!has) return;
+    state.purged = emptyPurged();
+    commit();
+  }
+
+  /* 同步只做并集：找出合并结果里缺失的实体（分类 / 分组 / 条目 / 收集箱）。
+     skip 是合并过程中判定为“应删除”的实体 id（含父级连带删除），不参与丢失校验。 */
+  function lostEntities(merged, sources, skip) {
     const mi = indexEntities(merged);
+    const gone = (kind, id) => !!(skip && skip[kind] && skip[kind].has(id));
     let total = 0;
     const sample = [];
     const note = (label, name) => {
@@ -1067,19 +1382,25 @@
       if (!src) return;
       (src.categories || []).forEach(cat => {
         if (!cat) return;
-        if (cat.id && !mi.cats.has(cat.id)) note("分类", cat.name);
+        const catGone = gone("cats", cat.id);
+        if (cat.id && !mi.cats.has(cat.id) && !catGone) note("分类", cat.name);
         (cat.columns || []).forEach(col => {
           (col.groups || []).forEach(g => {
             if (!g) return;
-            if (g.id && !mi.groups.has(g.id)) note("分组", g.title);
+            const groupGone = catGone || gone("groups", g.id);
+            if (g.id && !mi.groups.has(g.id) && !groupGone) note("分组", g.title);
             (g.links || []).forEach(l => {
-              if (l && l.id && !mi.links.has(l.id)) note("条目", l.name);
+              if (l && l.id && !mi.links.has(l.id) && !groupGone && !gone("links", l.id)) {
+                note("条目", l.name);
+              }
             });
           });
         });
       });
       (src.inbox || []).forEach(it => {
-        if (it && it.id && !mi.inbox.has(it.id)) note("收集箱条目", it.text || it.title);
+        if (it && it.id && !mi.inbox.has(it.id) && !gone("inbox", it.id)) {
+          note("收集箱条目", it.text || it.title);
+        }
       });
     });
     return { total, sample };
@@ -1088,6 +1409,11 @@
   /* 合并远程数据并落盘；prefer 决定同 id 冲突字段取哪边：
      "local"（默认）保留本地，"remote" 用远端覆盖；
      也可传 { cats, groups, links, inbox }（实体 id → "local" | "remote"）逐项指定。
+     软删规则（deletedAt 时间戳）优先于内容冲突：
+       1. 远端 deletedAt 非 0 → 采用远端，本地也标记删除；
+       2. 远端未删、本地 deletedAt 非 0 → 采用本地，保持删除；
+       3. 远端完全没有这一项（连软删记录都没有）→ 远端已清理，本地彻底删除。
+     软删数据不会因时间自动清理，只在用户点「清理软删数据」时彻底删除。
      远端结构不合法时抛错，不改动本地。 */
   function mergeRemote(remote, prefer) {
     if (!remote || !Array.isArray(remote.categories)) {
@@ -1096,14 +1422,37 @@
     const perItem = !!prefer && typeof prefer === "object" && !Array.isArray(prefer);
     const side = perItem ? "local" : (prefer === "remote" ? "remote" : "local");
     const before = countAll(state);
-    /* 本地删除过的实体不参与合并，删除操作才能真正生效 */
-    const pulled = stripTombstoned(remote, normalizeTombstones(state.tombstones));
+
+    const li = indexItems(state);
+    /* 本地刚手动清理掉的项：先挡掉远端副本，避免同一次同步又被并回来 */
+    const localPurged = normalizePurged(state.purged);
+    const pulled = filterPurged(cloneJSON(remote), localPurged);
+    const ri = indexItems(pulled);
+    const legacy = readLegacyTombstones(pulled.tombstones);
+
     let merged = mergeStates(state, pulled, side);
     if (perItem) merged = applySides(merged, pulled, prefer);
+
+    /* 1) / 2) 合并两端删除状态：任一端删除都算删除 */
+    reconcileDeletedAt(merged, li, ri, legacy);
+    cascadeDeletedAt(merged);
+    /* 记录本轮判定为删除的实体（含父级连带），硬删时不误报丢失 */
+    const skip = deletedIds(merged);
+    /* 3) 远端已彻底清理的本地软删项：本地也彻底删除 */
+    dropRemoteCleaned(merged, li, ri);
+
+    /* 所有分类都被删除 / 清理时补一个空分类，避免界面没有可展示的分类 */
+    if (!merged.categories.some(c => !isDeleted(c))) {
+      merged.categories.push(seed().categories[0]);
+    }
+
+    /* 清理抑制表只属于本机，继续保留到同步写回成功 */
+    merged.purged = localPurged;
     merged = normalize(merged);
 
-    /* 硬校验：同步只做并集，合并结果缺少任何一方的内容就中止，不落盘也不写回 */
-    const lost = lostEntities(merged, [state, pulled]);
+    /* 硬校验：合并结果缺少任何一方的内容就中止，不落盘也不写回。
+       被软删标记覆盖的实体属于预期删除，不计入丢失。 */
+    const lost = lostEntities(merged, [state, pulled], skip);
     if (lost.total > 0) {
       throw new Error(
         `合并结果会丢失 ${lost.total} 项内容（${lost.sample.join("、")}…），已中止同步，本地与远端均未修改`
@@ -1175,7 +1524,7 @@
     addLink, updateLink, removeLink, moveLink,
     detectUrl, titleFromUrl, parseInput, clipTitle, MAX_LINK_TITLE,
     inbox, addInbox, removeInbox, updateInbox, clearInbox, inboxToLink,
-    mergeRemote, detectConflicts, countAll,
-    rebalance, exportJSON, importJSON, reset
+    mergeRemote, detectConflicts, countAll, countSoftDeleted, purgeSoftDeleted, clearPurged,
+    rebalance, exportJSON, importJSON, replaceAll, reset
   };
 })();

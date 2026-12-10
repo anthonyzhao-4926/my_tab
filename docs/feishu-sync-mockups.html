@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>飞书同步 · 设置面板 UI 方案</title>
+<style>
+  :root {
+    --ink: #142a48;
+    --ink-2: #3d5675;
+    --ink-3: #8797ab;
+    --line: rgba(20, 42, 72, .09);
+    --accent: #2563eb;
+    --danger: #d0564e;
+    --ok: #2f9e44;
+    --panel: rgba(250, 253, 252, .98);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    padding: 38px 26px 76px;
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    background:
+      radial-gradient(1100px 520px at 8% -8%, #e2ebf7 0%, rgba(226, 235, 247, 0) 60%),
+      radial-gradient(900px 520px at 100% 0%, #e9eff8 0%, rgba(233, 239, 248, 0) 55%),
+      #eef2f8;
+    min-height: 100vh;
+  }
+  .head { max-width: 1120px; margin: 0 auto 26px; }
+  .kicker {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 10px; letter-spacing: .16em; text-transform: uppercase;
+    color: var(--ink-3); font-weight: 650; margin-bottom: 10px;
+  }
+  .kicker::before {
+    content: ""; width: 18px; height: 1px; background: rgba(20, 42, 72, .25);
+  }
+  .head h1 { margin: 0 0 8px; font-size: 24px; letter-spacing: -.015em; }
+  .head p { margin: 0; max-width: 720px; font-size: 13px; line-height: 1.8; color: var(--ink-2); }
+  .head p b { color: var(--ink); font-weight: 600; }
+  .grid {
+    max-width: 1120px; margin: 0 auto;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 26px;
+  }
+  @media (max-width: 1000px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: rgba(255, 255, 255, .58);
+    border: 1px solid rgba(20, 42, 72, .08);
+    border-radius: 24px;
+    padding: 18px 18px 20px;
+  }
+  .card-h { display: flex; align-items: center; gap: 10px; }
+  .badge {
+    width: 24px; height: 24px; flex: none; border-radius: 8px;
+    display: grid; place-items: center;
+    font-size: 12px; font-weight: 700; color: #fff;
+    background: linear-gradient(180deg, #3b6cf6, #2563eb);
+    box-shadow: 0 6px 14px -8px rgba(37, 99, 235, .8);
+  }
+  .badge.gray { background: linear-gradient(180deg, #64748b, #475569); box-shadow: none; }
+  .card h2 { margin: 0; font-size: 15px; letter-spacing: -.01em; }
+  .tag {
+    margin-left: auto; font-size: 9.5px; font-weight: 650;
+    letter-spacing: .06em; color: var(--accent);
+    background: rgba(37, 99, 235, .08);
+    border: 1px solid rgba(37, 99, 235, .16);
+    padding: 3px 8px; border-radius: 999px;
+  }
+  .desc {
+    margin: 8px 0 14px; font-size: 12px; line-height: 1.75; color: var(--ink-2);
+  }
+  .desc b { color: var(--ink); font-weight: 600; }
+
+  /* ---------- 抽屉外壳 ---------- */
+  .drawer {
+    width: 392px; max-width: 100%; margin: 0 auto;
+    border-radius: 18px;
+    border: 1px solid rgba(20, 42, 72, .1);
+    background: var(--panel);
+    box-shadow:
+      0 30px 70px -38px rgba(13, 32, 54, .5),
+      0 2px 8px rgba(13, 32, 54, .05);
+    overflow: hidden;
+  }
+  .dhead {
+    display: flex; align-items: center; gap: 10px;
+    padding: 16px 18px 14px;
+    border-bottom: 1px solid #edf2f7;
+  }
+  .dhead h3 { margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+  .dhead .sub {
+    margin-left: auto; font-size: 10px; letter-spacing: .08em; color: var(--ink-3);
+  }
+  .dhead .x {
+    width: 26px; height: 26px; flex: none; border-radius: 8px;
+    border: 1px solid var(--line); background: #fff; color: var(--ink-2);
+    display: grid; place-items: center; font-size: 11px; line-height: 1;
+  }
+  .dbody {
+    padding: 12px 14px 16px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .ghost {
+    display: flex; align-items: center; gap: 8px;
+    height: 36px; padding: 0 13px;
+    border: 1px solid rgba(20, 42, 72, .07);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, .6);
+    color: var(--ink-3); font-size: 10.5px; letter-spacing: .06em;
+  }
+  .ghost .chev { margin-left: auto; opacity: .55; display: grid; place-items: center; }
+  .ghost svg { width: 11px; height: 11px; }
+
+  /* ---------- 分区 ---------- */
+  .sec {
+    border: 1px solid rgba(20, 42, 72, .07);
+    border-radius: 14px;
+    background: #fff;
+    padding: 14px;
+    box-shadow: 0 1px 2px rgba(17, 37, 66, .03);
+  }
+  .sechead {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 10px; letter-spacing: .16em; text-transform: uppercase;
+    color: var(--ink-3); font-weight: 650;
+    margin-bottom: 10px;
+  }
+  .sechead .line { flex: 1; height: 1px; background: var(--line); }
+  .pill {
+    flex: none; display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 7px; border-radius: 999px;
+    font-size: 9px; letter-spacing: .02em; font-weight: 600;
+    text-transform: none;
+  }
+  .pill::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+  .pill.ok { color: #2f9e44; background: rgba(47, 158, 68, .09); }
+  .pill.off { color: #a26a1a; background: rgba(224, 161, 63, .12); }
+
+  /* ---------- 连接行 ---------- */
+  .connrow { display: flex; align-items: center; gap: 10px; padding: 2px 0 12px; }
+  .docicon {
+    width: 30px; height: 30px; flex: none; border-radius: 9px;
+    display: grid; place-items: center;
+    color: var(--accent); background: rgba(37, 99, 235, .08);
+  }
+  .docicon svg { width: 15px; height: 15px; }
+  .conntext { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .conntext b {
+    font-size: 12px; font-weight: 650; color: var(--ink);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .conntext i { font-style: normal; font-size: 10px; color: var(--ink-3); letter-spacing: .01em; }
+  .linkbtn {
+    margin-left: auto; flex: none;
+    border: 0; background: none; padding: 2px 0;
+    color: var(--accent); font-family: inherit; font-size: 11px;
+    font-weight: 600; cursor: pointer;
+  }
+  .linkbtn:hover { opacity: .72; }
+  .hr { height: 1px; background: #eef2f7; margin: 0 0 12px; }
+
+  /* ---------- 按钮 ---------- */
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn {
+    height: 36px; border-radius: 9px;
+    border: 1px solid rgba(20, 42, 72, .12);
+    background: #fff; color: var(--ink-2);
+    font-family: inherit; font-size: 11.5px; font-weight: 600;
+    cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    transition: .16s;
+  }
+  .btn:hover { border-color: rgba(20, 42, 72, .24); color: var(--ink); }
+  .btn.primary {
+    background: var(--accent); border-color: var(--accent); color: #fff;
+    box-shadow: 0 6px 14px -8px rgba(37, 99, 235, .7);
+  }
+  .btn.primary:hover { filter: brightness(1.07); color: #fff; }
+  .btn.danger {
+    color: #c94840; border-color: rgba(208, 86, 78, .3);
+    background: rgba(208, 86, 78, .07);
+  }
+  .btn.danger:hover { border-color: rgba(208, 86, 78, .5); background: rgba(208, 86, 78, .12); }
+  .btn.ghost { background: rgba(255, 255, 255, .7); }
+  .btn.tiny {
+    height: 26px; padding: 0 12px; font-size: 10.5px; border-radius: 999px;
+  }
+
+  /* ---------- 状态行 ---------- */
+  .statusline {
+    display: flex; align-items: center; gap: 6px;
+    margin-top: 11px; font-size: 10.5px; line-height: 1.6;
+    color: var(--ink-3); letter-spacing: .01em;
+  }
+  .statusline .dot {
+    width: 5px; height: 5px; border-radius: 50%; flex: none; background: #b8c4d4;
+  }
+  .statusline.ok { color: #2f9e44; }
+  .statusline.ok .dot { background: #2f9e44; }
+
+  /* ---------- Tab ---------- */
+  .tabs { display: flex; gap: 20px; border-bottom: 1px solid #eef2f7; margin: 2px 0 12px; }
+  .tab {
+    border: 0; background: none; padding: 8px 0 9px;
+    font-family: inherit; font-size: 11.5px; color: var(--ink-3);
+    border-bottom: 2px solid transparent; cursor: pointer;
+    letter-spacing: .01em;
+  }
+  .tab.on { color: var(--ink); border-bottom-color: var(--accent); font-weight: 650; }
+
+  /* ---------- 键值行 ---------- */
+  .list { display: flex; flex-direction: column; }
+  .lrow {
+    display: flex; align-items: center; gap: 10px;
+    min-height: 38px; padding: 7px 0;
+    border-bottom: 1px solid #f0f4f8;
+  }
+  .lrow:last-child { border-bottom: 0; }
+  .lk { flex: none; width: 58px; font-size: 10.5px; color: var(--ink-3); letter-spacing: .02em; }
+  .lv {
+    min-width: 0; flex: 1; font-size: 11.5px; font-weight: 600; color: var(--ink);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .lv.sub { font-weight: 400; color: var(--ink-3); font-size: 10.5px; }
+  .lrow .linkbtn { margin-left: auto; }
+
+  /* ---------- 齿轮按钮 ---------- */
+  .iconbtn {
+    flex: none; width: 24px; height: 24px; border-radius: 7px;
+    border: 1px solid transparent; background: none; color: var(--ink-3);
+    display: grid; place-items: center; cursor: pointer;
+  }
+  .iconbtn:hover { background: rgba(20, 42, 72, .05); color: var(--ink-2); }
+  .iconbtn svg { width: 13px; height: 13px; }
+
+  /* ---------- 弹窗预览 ---------- */
+  .previewlabel {
+    margin: 16px auto 8px; width: 392px; max-width: 100%;
+    display: flex; align-items: center; gap: 8px;
+    font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--ink-3); font-weight: 650;
+  }
+  .previewlabel::after { content: ""; flex: 1; height: 1px; background: rgba(20, 42, 72, .1); }
+  .modal {
+    width: 336px; max-width: 100%; margin: 0 auto;
+    background: #fff; border-radius: 16px;
+    border: 1px solid rgba(20, 42, 72, .08);
+    box-shadow: 0 24px 48px -28px rgba(13, 32, 54, .45);
+    padding: 16px;
+  }
+  .modal h4 { margin: 0 0 12px; font-size: 13px; font-weight: 650; }
+  .field { margin-bottom: 10px; }
+  .field label {
+    display: block; margin-bottom: 4px;
+    font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--ink-3); font-weight: 650;
+  }
+  .input {
+    height: 32px; padding: 0 10px; border-radius: 8px;
+    border: 1px solid rgba(20, 42, 72, .13); background: #fff;
+    display: flex; align-items: center;
+    font-size: 11px; color: var(--ink-2);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .input.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: -.02em; }
+  .modal .actions { margin-top: 14px; }
+  .modal .actions .btn { height: 34px; font-size: 11px; }
+  .modallink {
+    display: inline-block; margin-top: 10px;
+    font-size: 10.5px; color: var(--ink-3); letter-spacing: .01em;
+  }
+
+  /* ---------- 备注 ---------- */
+  .notes {
+    margin: 14px auto 0; width: 392px; max-width: 100%;
+    padding: 0; list-style: none;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .notes li {
+    position: relative; padding-left: 15px;
+    font-size: 11px; line-height: 1.7; color: var(--ink-2);
+  }
+  .notes li::before {
+    content: ""; position: absolute; left: 2px; top: 8px;
+    width: 4px; height: 4px; border-radius: 50%; background: rgba(37, 99, 235, .45);
+  }
+  .notes b { font-weight: 600; color: var(--ink); }
+
+  /* ---------- 对比 ---------- */
+  .compare {
+    max-width: 1120px; margin: 34px auto 0;
+    background: rgba(255, 255, 255, .62);
+    border: 1px solid rgba(20, 42, 72, .08);
+    border-radius: 24px; padding: 22px 24px;
+  }
+  .compare h2 { margin: 0 0 14px; font-size: 15px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #eef2f7; vertical-align: top; }
+  th { font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); font-weight: 650; }
+  td:first-child { font-weight: 650; color: var(--ink); white-space: nowrap; }
+  td { color: var(--ink-2); line-height: 1.65; }
+  tr:last-child td { border-bottom: 0; }
+  .recommend {
+    margin: 14px 0 0; padding: 12px 14px; border-radius: 12px;
+    background: rgba(37, 99, 235, .06);
+    border: 1px solid rgba(37, 99, 235, .14);
+    font-size: 12px; line-height: 1.75; color: var(--ink-2);
+  }
+  .recommend b { color: var(--accent); }
+</style>
+</head>
+<body>
+
+<header class="head">
+  <div class="kicker">My Tab · Settings Drawer</div>
+  <h1>飞书同步区 · 4 个布局方案</h1>
+  <p>
+    核心问题是<b>大圈套小圈</b>：抽屉里套分区卡片，分区里又套一个「连接配置」卡片。
+    下面 4 个方案都取消了这种二级卡片边框，只在最外层保留分区；连接配置不再常驻，
+    改成弹窗、Tab、齿轮或键值行。<b>所有预览都是 392px 抽屉宽度，和真实界面一致。</b>
+  </p>
+</header>
+
+<main class="grid">
+
+  <!-- ================= 方案 A ================= -->
+  <section class="card">
+    <div class="card-h">
+      <span class="badge">A</span>
+      <h2>扁平状态行 + 弹窗配置</h2>
+      <span class="tag">推荐</span>
+    </div>
+    <p class="desc">
+      分区里只保留<b>连接状态 + 两个动作</b>。4 个凭证字段收进「修改」弹窗，用完即走，不再占用面板高度。
+    </p>
+
+    <div class="drawer">
+      <div class="dhead"><h3>设置</h3><span class="sub">MY TAB</span><span class="x">✕</span></div>
+      <div class="dbody">
+        <div class="ghost">布局<span class="chev">⌄</span></div>
+        <div class="ghost">搜索<span class="chev">⌄</span></div>
+        <div class="ghost">浏览器书签<span class="chev">›</span></div>
+
+        <section class="sec">
+          <div class="sechead">飞书同步<span class="pill ok">已连接</span><span class="line"></span></div>
+
+          <div class="connrow">
+            <span class="docicon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+                <path d="M14 3v5h5" /><path d="M9 13h6M9 17h4" />
+              </svg>
+            </span>
+            <span class="conntext">
+              <b>云端数据</b>
+              <i>上次同步 · 今天 21:05</i>
+            </span>
+            <button class="linkbtn">修改</button>
+          </div>
+
+          <div class="hr"></div>
+
+          <div class="actions">
+            <button class="btn primary">同步数据</button>
+            <button class="btn danger">使用云端覆盖本地</button>
+          </div>
+
+          <div class="statusline ok"><span class="dot"></span>同步完成 · 分类 5 · 分组 12 · 条目 118</div>
+        </section>
+
+        <div class="ghost">数据<span class="chev">›</span></div>
+      </div>
+    </div>
+
+    <div class="previewlabel">点「修改」后</div>
+    <div class="modal">
+      <h4>飞书连接配置</h4>
+      <div class="field"><label>App ID</label><div class="input mono">cli_a1b2c3d4e5f6g7h8</div></div>
+      <div class="field"><label>App Secret</label><div class="input mono">••••••••••••••••</div></div>
+      <div class="field"><label>Document ID</label><div class="input mono">doxcnA1b2C3d4E5f6G7h8</div></div>
+      <div class="field"><label>Block ID</label><div class="input mono">blkcnX9y8Z7w6V5u4</div></div>
+      <div class="actions">
+        <button class="btn primary">保存配置</button>
+        <button class="btn ghost">校验连接</button>
+      </div>
+      <span class="modallink">飞书同步配置教程 ↗</span>
+    </div>
+
+    <ul class="notes">
+      <li><b>最干净</b>：分区里只有一行连接状态和两个动作。</li>
+      <li>配置入口明确（「修改」），不用猜齿轮含义。</li>
+      <li>弹窗复用现有设置弹窗，字段多也不会撑高面板。</li>
+    </ul>
+  </section>
+
+  <!-- ================= 方案 B ================= -->
+  <section class="card">
+    <div class="card-h">
+      <span class="badge gray">B</span>
+      <h2>Tab 切换：同步 / 连接配置</h2>
+    </div>
+    <p class="desc">
+      分区内部用<b>下划线 Tab</b> 分两页，不套第二层卡片。默认停在「同步」，
+      需要改配置时切到「连接配置」，表单和保存/校验都待在这一页。
+    </p>
+
+    <div class="drawer">
+      <div class="dhead"><h3>设置</h3><span class="sub">MY TAB</span><span class="x">✕</span></div>
+      <div class="dbody">
+        <div class="ghost">布局<span class="chev">⌄</span></div>
+        <div class="ghost">搜索<span class="chev">⌄</span></div>
+        <div class="ghost">浏览器书签<span class="chev">›</span></div>
+
+        <section class="sec">
+          <div class="sechead">飞书同步<span class="pill ok">已连接</span><span class="line"></span></div>
+
+          <div class="tabs">
+            <button class="tab on">同步</button>
+            <button class="tab">连接配置</button>
+          </div>
+
+          <div class="kvrow">
+            <div class="lrow"><span class="lk">云端文档</span><b class="lv">云端数据</b></div>
+            <div class="lrow"><span class="lk">上次同步</span><b class="lv">今天 21:05</b></div>
+          </div>
+
+          <div class="actions" style="margin-top:12px">
+            <button class="btn primary">同步数据</button>
+            <button class="btn danger">使用云端覆盖本地</button>
+          </div>
+
+          <div class="statusline ok"><span class="dot"></span>同步完成 · 分类 5 · 分组 12 · 条目 118</div>
+        </section>
+
+        <div class="ghost">数据<span class="chev">›</span></div>
+      </div>
+    </div>
+
+    <div class="previewlabel">「连接配置」Tab 内</div>
+    <div class="modal">
+      <div class="tabs" style="margin-top:0">
+        <button class="tab">同步</button>
+        <button class="tab on">连接配置</button>
+      </div>
+      <div class="field"><label>App ID</label><div class="input mono">cli_a1b2c3d4e5f6g7h8</div></div>
+      <div class="field"><label>App Secret</label><div class="input mono">••••••••••••••••</div></div>
+      <div class="field"><label>Document ID</label><div class="input mono">doxcnA1b2C3d4E5f6G7h8</div></div>
+      <div class="field"><label>Block ID</label><div class="input mono">blkcnX9y8Z7w6V5u4</div></div>
+      <div class="actions">
+        <button class="btn primary">保存配置</button>
+        <button class="btn ghost">校验连接</button>
+      </div>
+      <span class="modallink">飞书同步配置教程 ↗</span>
+    </div>
+
+    <ul class="notes">
+      <li>配置入口最好找，也最容易理解。</li>
+      <li>两页都不长，切换后不会有两套结构。</li>
+      <li>仍然有一个 Tab 控件，但比“卡片套卡片”轻。</li>
+    </ul>
+  </section>
+
+  <!-- ================= 方案 C ================= -->
+  <section class="card">
+    <div class="card-h">
+      <span class="badge gray">C</span>
+      <h2>操作优先 + 齿轮配置</h2>
+      <span class="tag">最简</span>
+    </div>
+    <p class="desc">
+      分区里只留<b>一行状态 + 两个动作</b>，配置入口缩成标题右侧一个小齿轮，点开还是方案 A 的弹窗。
+      适合“配好一次就再也不看”的人。
+    </p>
+
+    <div class="drawer">
+      <div class="dhead"><h3>设置</h3><span class="sub">MY TAB</span><span class="x">✕</span></div>
+      <div class="dbody">
+        <div class="ghost">布局<span class="chev">⌄</span></div>
+        <div class="ghost">搜索<span class="chev">⌄</span></div>
+        <div class="ghost">浏览器书签<span class="chev">›</span></div>
+
+        <section class="sec">
+          <div class="sechead">
+            飞书同步
+            <span class="pill ok">已连接</span>
+            <span class="line"></span>
+            <button class="iconbtn" title="连接配置">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+                <circle cx="16" cy="7" r="2.1" /><circle cx="8" cy="17" r="2.1" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="statusline" style="margin:0 0 12px; color:var(--ink-2)">
+            <span class="dot" style="background:#2f9e44"></span>
+            云端数据 · 今天 21:05
+          </div>
+
+          <div class="actions">
+            <button class="btn primary">同步数据</button>
+            <button class="btn danger">使用云端覆盖本地</button>
+          </div>
+
+          <div class="statusline ok"><span class="dot"></span>同步完成 · 分类 5 · 分组 12 · 条目 118</div>
+        </section>
+
+        <div class="ghost">数据<span class="chev">›</span></div>
+      </div>
+    </div>
+
+    <ul class="notes">
+      <li><b>占用最小</b>：飞书区常年只有三行。</li>
+      <li>齿轮入口低调，第一次配置可能要找一下。</li>
+      <li>弹窗和方案 A 完全一致，维护成本低。</li>
+    </ul>
+  </section>
+
+  <!-- ================= 方案 D ================= -->
+  <section class="card">
+    <div class="card-h">
+      <span class="badge gray">D</span>
+      <h2>扁平键值行</h2>
+    </div>
+    <p class="desc">
+      像系统设置一样，一行一个信息；<b>没有大按钮</b>，同步 / 覆盖变成行尾小按钮。
+      信息密度最高，也最“平”。
+    </p>
+
+    <div class="drawer">
+      <div class="dhead"><h3>设置</h3><span class="sub">MY TAB</span><span class="x">✕</span></div>
+      <div class="dbody">
+        <div class="ghost">布局<span class="chev">⌄</span></div>
+        <div class="ghost">搜索<span class="chev">⌄</span></div>
+        <div class="ghost">浏览器书签<span class="chev">›</span></div>
+
+        <section class="sec">
+          <div class="sechead">飞书同步<span class="pill ok">已连接</span><span class="line"></span></div>
+
+          <div class="list">
+            <div class="lrow">
+              <span class="lk">云端文档</span>
+              <b class="lv">云端数据</b>
+              <button class="linkbtn">修改</button>
+            </div>
+            <div class="lrow">
+              <span class="lk">上次同步</span>
+              <span class="lv sub">今天 21:05</span>
+            </div>
+            <div class="lrow">
+              <span class="lk">同步数据</span>
+              <span class="lv sub">把本地合并到云端</span>
+              <button class="btn tiny primary">同步</button>
+            </div>
+            <div class="lrow">
+              <span class="lk">云端覆盖</span>
+              <span class="lv sub">用云端整体替换本地</span>
+              <button class="btn tiny danger">覆盖</button>
+            </div>
+          </div>
+
+          <div class="statusline ok"><span class="dot"></span>上次同步成功 · 5 分类 / 12 分组 / 118 条目</div>
+        </section>
+
+        <div class="ghost">数据<span class="chev">›</span></div>
+      </div>
+    </div>
+
+    <ul class="notes">
+      <li>最扁平，没有大色块按钮，适合喜欢极简列表的人。</li>
+      <li>同步 / 覆盖的点击面积变小，误触风险略高。</li>
+      <li>「覆盖」是危险操作，行尾小按钮的警示感不如红色大按钮。</li>
+    </ul>
+  </section>
+
+</main>
+
+<section class="compare">
+  <h2>怎么选</h2>
+  <table>
+    <thead>
+      <tr><th>方案</th><th>面板占用</th><th>配置入口</th><th>特点 / 风险</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>A 扁平状态行</td>
+        <td>最小</td>
+        <td>「修改」→ 弹窗</td>
+        <td>分区最干净，入口明确；弹窗复用现有 Dialog 样式。</td>
+      </tr>
+      <tr>
+        <td>B Tab 切换</td>
+        <td>中等</td>
+        <td>「连接配置」Tab</td>
+        <td>最好理解、最好找；多一个 Tab 控件。</td>
+      </tr>
+      <tr>
+        <td>C 齿轮配置</td>
+        <td>最小</td>
+        <td>标题右侧齿轮</td>
+        <td>最简洁；齿轮入口对第一次配置的人略隐蔽。</td>
+      </tr>
+      <tr>
+        <td>D 键值行</td>
+        <td>中等</td>
+        <td>行内「修改」</td>
+        <td>信息密度高、最扁平；按钮小，危险操作警示较弱。</td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="recommend">
+    我的建议：<b>A</b> 作为主方案——默认状态最干净，配置入口又比齿轮明显；
+    如果你更在意“一眼能找到配置”，选 <b>B</b>；如果你希望常年只看到两三个动作，选 <b>C</b>。
+    也可以组合：A 的弹窗 + C 的齿轮只留一个入口即可。
+  </p>
+</section>
+
+</body>
+</html>
