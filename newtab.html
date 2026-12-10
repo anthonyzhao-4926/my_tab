@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>新标签页 · 工作台</title>
-  <link rel="stylesheet" href="newtab.css?v=2026120614" />
+  <link rel="stylesheet" href="newtab.css?v=2026121042" />
 </head>
 
 <body class="booting">
@@ -120,8 +120,8 @@
 
     <div class="dbody">
       <!-- 布局 -->
-      <section class="sec">
-        <h4>布局</h4>
+      <section class="sec" data-sec="layout">
+        <h4 class="secHead">布局</h4>
 
         <div class="row">
           <div class="lab"><span>单列宽度</span><b id="vColw">220 px</b></div>
@@ -142,8 +142,8 @@
       </section>
 
       <!-- 搜索 -->
-      <section class="sec">
-        <h4>搜索</h4>
+      <section class="sec" data-sec="search">
+        <h4 class="secHead">搜索</h4>
         <div class="row">
           <div class="lab"><span>默认搜索引擎</span><b id="vEngine">Google</b></div>
           <div class="engines" id="engineList"></div>
@@ -151,18 +151,9 @@
         </div>
       </section>
 
-      <!-- 侧栏 -->
-      <section class="sec">
-        <h4>左侧栏</h4>
-        <div class="switch" id="swRail">
-          <span>收起侧栏</span>
-          <span class="knob"></span>
-        </div>
-      </section>
-
       <!-- 背景 -->
-      <section class="sec">
-        <h4>背景</h4>
+      <section class="sec" data-sec="bg">
+        <h4 class="secHead">背景</h4>
         <div class="bgrid" id="bgrid"></div>
 
         <div class="row" style="margin-top:14px">
@@ -182,8 +173,8 @@
       </section>
 
       <!-- 书签导入 -->
-      <section class="sec">
-        <h4>浏览器书签</h4>
+      <section class="sec" data-sec="bookmarks">
+        <h4 class="secHead">浏览器书签</h4>
         <div class="btns">
           <button id="btnBookmarks">从浏览器书签导入…</button>
         </div>
@@ -193,69 +184,45 @@
       </section>
 
       <!-- 飞书同步 -->
-      <section class="sec">
-        <h4>飞书同步</h4>
+      <section class="sec" data-sec="feishu">
+        <h4 class="secHead">飞书同步<span class="secSum" id="fsSecSummary">未配置</span></h4>
 
-        <a class="fsguide" href="https://my.feishu.cn/docx/E9Uddt6E5oIG4SxPVXOcqphvnAf"
-          target="_blank" rel="noopener" title="打开《飞书同步配置教程》（新标签页）">
-          <span class="gi" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
-              stroke-linejoin="round">
+        <div class="fsconn">
+          <span class="fsdocicon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+              stroke-linecap="round" stroke-linejoin="round">
               <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
               <path d="M14 3v5h5" />
               <path d="M9 13h6M9 17h4" />
             </svg>
           </span>
-          <span class="gt">
-            <b>飞书同步配置教程</b>
-            <i>从建应用、开权限到取 Block ID</i>
+          <span class="fsconnText">
+            <b>云端数据</b>
+            <i id="fsConnSub">未配置 · 点「修改」填写连接信息</i>
           </span>
-          <span class="ga" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
-              stroke-linejoin="round">
-              <path d="M4.5 12h14" />
-              <path d="M13 6.5 18.5 12 13 17.5" />
-            </svg>
-          </span>
-        </a>
-
-        <div class="fld">
-          <label>App ID</label>
-          <input id="fsAppId" spellcheck="false" autocomplete="off" placeholder="cli_xxxxxxxxxxxxxxxx" />
+          <button type="button" class="fsedit" id="btnFsConfig">修改</button>
         </div>
 
-        <div class="fld">
-          <label>App Secret</label>
-          <input id="fsAppSecret" type="password" spellcheck="false" autocomplete="off" placeholder="应用密钥，仅保存在本机" />
-        </div>
-
-        <div class="fld">
-          <label>Document ID</label>
-          <input id="fsDoc" spellcheck="false" autocomplete="off" placeholder="输入 document_id" />
-        </div>
-
-        <div class="fld">
-          <label>Block ID</label>
-          <input id="fsBlock" spellcheck="false" autocomplete="off" placeholder="输入 代码块 block_id" />
-        </div>
+        <div class="fsdivider"></div>
 
         <div class="fsbtns">
-          <button id="btnFeishuSave">保存配置</button>
-          <button id="btnFeishuVerify">校验连接</button>
           <button id="btnFeishuSync" class="primary">同步数据</button>
+          <button id="btnFeishuOverwrite" class="danger">使用云端覆盖本地</button>
         </div>
 
         <div class="fshint" id="fsStatus"></div>
       </section>
 
       <!-- 数据 -->
-      <section class="sec">
-        <h4>数据</h4>
+      <section class="sec" data-sec="data">
+        <h4 class="secHead">数据</h4>
         <div class="btns">
           <button id="btnExport">导出数据（JSON）</button>
           <button id="btnImport">导入数据</button>
+          <button id="btnPurgeSoft" class="danger">清理软删数据</button>
           <button id="btnReset" class="danger">重置为空结构</button>
         </div>
+        <div class="hint" id="purgeHint" style="margin-top:8px"></div>
       </section>
     </div>
   </aside>
@@ -268,10 +235,10 @@
   <script src="bridge.js?v=2026121010"></script>
   <script src="imageStore.js?v=2026121010"></script>
   <script src="data.js?v=2026121010"></script>
-  <script src="feishu.js?v=2026121010"></script>
-  <script src="store.js?v=2026121010"></script>
+  <script src="feishu.js?v=2026121042"></script>
+  <script src="store.js?v=2026121022"></script>
   <script src="linkMeta.js?v=2026121010"></script>
-  <script src="newtab.js?v=2026121010"></script>
+  <script src="newtab.js?v=2026121042"></script>
 </body>
 
 </html>

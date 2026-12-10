@@ -16,6 +16,9 @@ function toast(msg) {
 const randomTone = () => Store.TONES[Math.floor(Math.random() * Store.TONES.length)];
 const root = document.documentElement;
 
+/* 软删：deletedAt 非 0 表示已删除，界面按此隐藏（数据仍保留给同步） */
+const softDeleted = e => !!(e && Number(e.deletedAt) > 0);
+
 /* ===================== 设置持久化 ===================== */
 const PREF_KEY = "mytab.prefs.v1";
 const PRESETS = [
@@ -35,7 +38,10 @@ const DEFAULTS = {
   railCollapsed: false,
   bgIndex: 4, bgValue: "", bgCustom: false,
   scrim: 0,
-  engine: "google"
+  engine: "google",
+  secOpen: {},
+  fsLastSync: 0,
+  fsDocLink: ""
 };
 
 let prefs = { ...DEFAULTS };
@@ -57,6 +63,9 @@ function loadPrefs() {
   if (!Number.isInteger(prefs.bgIndex) || prefs.bgIndex < 0 || prefs.bgIndex >= PRESETS.length) {
     prefs.bgIndex = DEFAULTS.bgIndex;
   }
+  /* 独立拷贝分区折叠状态，避免修改 DEFAULTS 里的共享对象 */
+  prefs.secOpen = (prefs.secOpen && typeof prefs.secOpen === "object")
+    ? { ...prefs.secOpen } : {};
 }
 function savePrefs() {
   const json = JSON.stringify(prefs);
@@ -64,6 +73,63 @@ function savePrefs() {
     if (typeof Bridge !== "undefined") Bridge.set(PREF_KEY, json);
     else localStorage.setItem(PREF_KEY, json);
   } catch (e) { }
+}
+
+/* ===================== 设置分区折叠 ===================== */
+/* 默认展开常用外观设置，背景 / 书签 / 飞书 / 数据默认收起，控制面板高度 */
+const SEC_DEFAULT_OPEN = {
+  layout: true, search: false,
+  bg: false, bookmarks: false,
+  feishu: false, data: false
+};
+
+function initSections() {
+  document.querySelectorAll(".dbody > .sec").forEach(sec => {
+    const key = sec.dataset.sec;
+    const head = sec.querySelector("h4");
+    if (!key || !head) return;
+
+    /* 标题之后的内容包进可折叠容器 */
+    if (!sec.querySelector(":scope > .secBody")) {
+      const body = document.createElement("div");
+      body.className = "secBody";
+      let node = head.nextSibling;
+      while (node) {
+        const next = node.nextSibling;
+        body.appendChild(node);
+        node = next;
+      }
+      sec.appendChild(body);
+    }
+
+    /* 折叠箭头 */
+    if (!head.querySelector(".secChev")) {
+      head.insertAdjacentHTML("beforeend",
+        `<span class="secChev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" ` +
+        `stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">` +
+        `<path d="m6 9 6 6 6-6"/></svg></span>`);
+    }
+
+    const saved = prefs.secOpen && key in prefs.secOpen ? !!prefs.secOpen[key] : null;
+    const open = saved === null ? SEC_DEFAULT_OPEN[key] !== false : saved;
+    sec.classList.toggle("collapsed", !open);
+    head.setAttribute("role", "button");
+    head.setAttribute("tabindex", "0");
+    head.setAttribute("aria-expanded", String(open));
+
+    const toggle = () => {
+      const willOpen = sec.classList.contains("collapsed");
+      sec.classList.toggle("collapsed", !willOpen);
+      head.setAttribute("aria-expanded", String(willOpen));
+      if (!prefs.secOpen) prefs.secOpen = {};
+      prefs.secOpen[key] = willOpen;
+      savePrefs();
+    };
+    head.addEventListener("click", toggle);
+    head.addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); }
+    });
+  });
 }
 
 /* ===================== 应用设置 ===================== */
@@ -80,7 +146,6 @@ function applyLayout() {
   document.getElementById("sBlkAlpha").value = prefs.blkAlpha;
 
   document.body.classList.toggle("collapsed", !!prefs.railCollapsed);
-  document.getElementById("swRail").classList.toggle("on", !!prefs.railCollapsed);
 
   syncStageWidth();
 }
@@ -88,7 +153,8 @@ function applyLayout() {
 /* 内容总宽度 = 列数 × 列宽 + 间隔；搜索栏与列共用这个宽度并居中 */
 function syncStageWidth() {
   const cat = Store.findCategory(current);
-  const n = cat ? cat.columns.length : 1;
+  const liveCols = cat ? cat.columns.filter(col => col.groups.some(g => !softDeleted(g))) : [];
+  const n = liveCols.length;
   /* 一列都没有时按整行宽度排，否则搜索栏会跟着缩成一条细带 */
   if (!n) {
     root.style.setProperty("--stagew", "100%");
@@ -257,10 +323,6 @@ document.getElementById("sBlkAlpha").oninput = e => {
 document.getElementById("sScrim").oninput = e => {
   prefs.scrim = Number(e.target.value); savePrefs(); applyBg();
 };
-document.getElementById("swRail").onclick = () => {
-  prefs.railCollapsed = !prefs.railCollapsed;
-  savePrefs(); applyLayout();
-};
 document.getElementById("collapse").onclick = () => {
   prefs.railCollapsed = !prefs.railCollapsed;
   savePrefs(); applyLayout();
@@ -322,7 +384,7 @@ if (bgClearBtn) {
 const drawer = document.getElementById("drawer");
 const dmask = document.getElementById("dmask");
 
-function openDrawer() { closeInbox(); drawer.classList.add("open"); dmask.classList.add("open"); }
+function openDrawer() { closeInbox(); drawer.classList.add("open"); dmask.classList.add("open"); refreshPurgeHint(); }
 function closeDrawer() { drawer.classList.remove("open"); dmask.classList.remove("open"); }
 
 document.getElementById("fab").onclick = openDrawer;
@@ -945,7 +1007,7 @@ function renderGroup(g, colId) {
                 title="${collapsed ? "展开分组" : "折叠分组"}"
                 aria-expanded="${collapsed ? "false" : "true"}">${CHEV_SVG}</button>
       </div>
-      <div class="items" data-group="${g.id}">${g.links.map(l => renderLink(l, g)).join("")}</div>
+      <div class="items" data-group="${g.id}">${g.links.filter(l => !softDeleted(l)).map(l => renderLink(l, g)).join("")}</div>
     </section>`;
 }
 
@@ -970,13 +1032,18 @@ function renderFlow() {
   if (!cat) return;
 
   const flow = document.getElementById("flow");
+  /* 软删项保留在数据里，但界面上不占列 / 不占位 */
+  const liveCols = cat.columns
+    .map(col => ({ col, groups: col.groups.filter(g => !softDeleted(g)) }))
+    .filter(x => x.groups.length);
+
   /* 0 列时 grid 的 repeat(0, …) 不合法，先按 1 列排 */
-  flow.style.setProperty("--cols", Math.max(1, cat.columns.length));
+  flow.style.setProperty("--cols", Math.max(1, liveCols.length));
 
   syncStageWidth();
 
-  /* 分类里一列都没有：空列不留在数据里，界面给一个新建入口 */
-  if (!cat.columns.length) {
+  /* 分类里没有可见的分组：界面给一个新建入口 */
+  if (!liveCols.length) {
     flow.innerHTML = `
       <div class="flow-empty">
         <div class="fe-t">这个分类还没有分组</div>
@@ -986,9 +1053,9 @@ function renderFlow() {
     return;
   }
 
-  flow.innerHTML = cat.columns.map(col => `
+  flow.innerHTML = liveCols.map(({ col, groups }) => `
       <div class="col" data-col="${col.id}">
-        ${col.groups.map(g => renderGroup(g, col.id)).join("")}
+        ${groups.map(g => renderGroup(g, col.id)).join("")}
         <button class="coladd" data-act="addgroup" data-id="${col.id}" title="在此列添加分组">＋</button>
       </div>`).join("");
 
@@ -1085,7 +1152,7 @@ flow?.addEventListener("click", e => {
   if (act === "delgroup") {
     const hit = Store.locateGroup(id);
     if (!hit) return;
-    confirmDialog("删除分组", `「${hit.group.title}」及其 ${hit.group.links.length} 个条目会被删除。`, () => {
+    confirmDialog("删除分组", `「${hit.group.title}」及其 ${hit.group.links.filter(l => !softDeleted(l)).length} 个条目会被删除。`, () => {
       Store.removeGroup(id);
       Store.pruneEmptyColumns(current);
       renderFlow(); toast("已删除分组");
@@ -1643,6 +1710,45 @@ document.getElementById("btnReset").onclick = () => {
     });
 };
 
+/* ---- 清理软删数据 ---- */
+const purgeHintEl = document.getElementById("purgeHint");
+
+function refreshPurgeHint() {
+  if (!purgeHintEl) return;
+  const c = Store.countSoftDeleted();
+  purgeHintEl.textContent = c.total
+    ? `软删数据：分类 ${c.cats} · 分组 ${c.groups} · 条目 ${c.links} · 收集箱 ${c.inbox}`
+    : "暂无软删数据";
+}
+
+document.getElementById("btnPurgeSoft").onclick = () => {
+  const c = Store.countSoftDeleted();
+  if (!c.total) {
+    toast("没有需要清理的软删数据");
+    return;
+  }
+  const syncNote = autoSyncCfg() ? "清理结果会在下一次同步时写回云端。" : "";
+  confirmDialog(
+    "清理软删数据",
+    `将彻底删除 ${c.cats} 个分类、${c.groups} 个分组、${c.links} 个条目、${c.inbox} 条收集箱内容，且无法恢复。${syncNote}确定吗？`,
+    () => {
+      const r = Store.purgeSoftDeleted();
+      if (!Store.findCategory(current)) {
+        const cats = Store.categories();
+        current = cats.length ? cats[0].id : null;
+      }
+      renderNav(); renderFlow(); renderInbox();
+      refreshPurgeHint();
+      toast(`已清理 ${r.total} 项软删数据`);
+    }
+  );
+};
+
+/* 面板打开时软删数量可能已变化，实时刷新提示 */
+Store.subscribe(() => {
+  if (drawer.classList.contains("open")) refreshPurgeHint();
+});
+
 /* ===================== 浏览器书签导入 ===================== */
 /* 递归读取书签树，收集所有含链接的文件夹 */
 function collectFolders(node, path, out) {
@@ -1764,12 +1870,12 @@ document.getElementById("btnBookmarks").onclick = async () => {
       chosen.forEach(f => {
         /* 每个文件夹优先占用全空的列；都不空则追加到最后一列 */
         let col = cat.columns.find(c => !usedCols.has(c.id) &&
-          c.groups.every(g => !g.links.length));
+          c.groups.every(g => !g.links.some(l => !softDeleted(l))));
         if (!col) col = cat.columns[cat.columns.length - 1];
         usedCols.add(col.id);
 
         /* 空列里的占位块直接改造成文件夹分组 */
-        const slot = col.groups.find(g => !g.links.length);
+        const slot = col.groups.find(g => !g.links.some(l => !softDeleted(l)));
         const tone = Store.TONES[added % Store.TONES.length];
         let g;
         if (slot) {
@@ -1833,30 +1939,368 @@ document.getElementById("btnBookmarks").onclick = async () => {
 };
 
 /* ===================== 飞书同步 ===================== */
-const fsAppIdEl = document.getElementById("fsAppId");
-const fsAppSecretEl = document.getElementById("fsAppSecret");
-const fsDocEl = document.getElementById("fsDoc");
-const fsBlockEl = document.getElementById("fsBlock");
 const fsStatusEl = document.getElementById("fsStatus");
-const fsBtns = ["btnFeishuSave", "btnFeishuVerify", "btnFeishuSync"]
-  .map(id => document.getElementById(id));
+const fsSecSummary = document.getElementById("fsSecSummary");
+const fsConnSub = document.getElementById("fsConnSub");
+const fsEditBtn = document.getElementById("btnFsConfig");
+const fsSyncBtn = document.getElementById("btnFeishuSync");
+const fsOverwriteBtn = document.getElementById("btnFeishuOverwrite");
+const fsBtns = [fsSyncBtn, fsOverwriteBtn, fsEditBtn].filter(Boolean);
 
-function loadFeishuForm() {
+function fsConfigured(cfg) {
+  return !!(cfg && cfg.appId && cfg.appSecret && cfg.documentId && cfg.blockId);
+}
+
+/* 上次同步时间：今天 / 昨天 / 月-日 */
+function fsLastSyncText() {
+  const ts = Number(prefs.fsLastSync) || 0;
+  if (!ts) return "尚未同步";
+  const d = new Date(ts), now = new Date();
+  const p = n => String(n).padStart(2, "0");
+  const hm = `${p(d.getHours())}:${p(d.getMinutes())}`;
+  if (d.toDateString() === now.toDateString()) return `上次同步 今天 ${hm}`;
+  const y = new Date(now);
+  y.setDate(now.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return `上次同步 昨天 ${hm}`;
+  return `上次同步 ${d.getMonth() + 1}-${p(d.getDate())} ${hm}`;
+}
+
+function markFsSynced() {
+  prefs.fsLastSync = Date.now();
+  savePrefs();
+  updateFsConnection();
+}
+
+/* 连接行 + 标题胶囊：云端数据 / 已连接 / 上次同步 */
+function updateFsConnection() {
+  const ok = fsConfigured(Feishu.load());
+  fsSecSummary.textContent = ok ? "已连接" : "未配置";
+  fsSecSummary.classList.toggle("ok", ok);
+  fsConnSub.textContent = ok
+    ? fsLastSyncText()
+    : "未配置 · 点「修改」填写连接信息";
+}
+
+/* 连接配置弹窗：贴文档链接 → 读取代码块 → 选择 / 新建 → 保存 */
+function openFsConfigDialog() {
   const cfg = Feishu.load();
-  fsAppIdEl.value = cfg.appId;
-  fsAppSecretEl.value = cfg.appSecret;
-  fsDocEl.value = cfg.documentId;
-  fsBlockEl.value = cfg.blockId;
+  const savedDocId = cfg.documentId || "";
+  const savedBlockId = cfg.blockId || "";
+  const initialLink = (savedDocId && prefs.fsDocLink && Feishu.parseDocLink(prefs.fsDocLink) === savedDocId)
+    ? prefs.fsDocLink
+    : (savedDocId ? `https://my.feishu.cn/docx/${savedDocId}` : "");
+
+  let pickedBlock = savedBlockId;
+  let loadedDocId = (savedDocId && savedBlockId) ? savedDocId : "";
+  let codeBlocks = [];
+
+  dlg.innerHTML = `
+      <h3>飞书连接配置</h3>
+      <div class="body">
+        <div class="fld">
+          <label>App ID</label>
+          <input id="fsdAppId" spellcheck="false" autocomplete="off"
+                 value="${esc(cfg.appId)}" placeholder="cli_xxxxxxxxxxxxxxxx" />
+        </div>
+        <div class="fld">
+          <label>App Secret</label>
+          <input id="fsdAppSecret" type="password" spellcheck="false" autocomplete="off"
+                 value="${esc(cfg.appSecret)}" placeholder="应用密钥，仅保存在本机" />
+        </div>
+        <div class="fld">
+          <label>飞书文档链接</label>
+          <input id="fsdLink" spellcheck="false" autocomplete="off"
+                 value="${esc(initialLink)}" placeholder="如 https://xxx.feishu.cn/docx/xxxxxxxx" />
+        </div>
+
+        <button type="button" class="fsreadbtn" id="fsReadBlocks">读取文档代码块</button>
+        <div class="fsblockarea" id="fsBlockArea"></div>
+
+        <a class="dlgfsguide" href="https://my.feishu.cn/docx/E9Uddt6E5oIG4SxPVXOcqphvnAf"
+           target="_blank" rel="noopener">飞书同步配置教程 ↗</a>
+        <div class="fsdlgmsg" id="fsDlgMsg"></div>
+      </div>
+      <div class="acts">
+        <button id="dlgCancel">取消</button>
+        <button class="primary" id="dlgSave">保存配置</button>
+      </div>`;
+  mask.classList.add("open");
+
+  const q = id => dlg.querySelector("#" + id);
+  const saveBtn = q("dlgSave");
+  const readBtn = q("fsReadBlocks");
+  const blockArea = q("fsBlockArea");
+  const linkInput = q("fsdLink");
+
+  const readBase = () => ({
+    appId: q("fsdAppId").value.trim(),
+    appSecret: q("fsdAppSecret").value.trim(),
+    link: linkInput.value.trim()
+  });
+  const currentDocId = () => Feishu.parseDocLink(readBase().link);
+
+  const setMsg = (text, kind) => {
+    const el = q("fsDlgMsg");
+    if (!el) return;   // 弹窗可能已被关闭
+    el.textContent = text || "";
+    el.className = "fsdlgmsg" + (kind ? " " + kind : "");
+  };
+
+  const updateSaveState = () => {
+    saveBtn.disabled = !pickedBlock || !currentDocId();
+  };
+
+  const blockLabel = b => {
+    if (b.isData) return "My Tab 数据";
+    if (!String(b.text || "").trim()) return "空代码块";
+    return "代码块";
+  };
+
+  const previewText = b => {
+    const raw = String(b.text || "");
+    if (!raw.trim()) return "暂无内容";
+    const t = raw.replace(/\r\n/g, "\n").replace(/[ \t]+/g, " ").trim();
+    const chars = Array.from(t);
+    return chars.length > 320 ? chars.slice(0, 320).join("") + "…" : t;
+  };
+
+  const renderBlocks = () => {
+    if (!codeBlocks.length) {
+      blockArea.innerHTML = `
+        <div class="fsblockempty">
+          <span>文档里还没有代码块</span>
+          <button type="button" id="fsCreateBlock">＋ 新建数据代码块</button>
+        </div>`;
+      const createBtn = q("fsCreateBlock");
+      if (createBtn) createBtn.onclick = createBlock;
+      updateSaveState();
+      return;
+    }
+
+    blockArea.innerHTML = `
+      <div class="fsblockhead">找到 <b>${codeBlocks.length}</b> 个代码块，点击卡片选择</div>
+      <div class="fscarousel">
+        <button type="button" class="fsarrow" id="fsPrev" aria-label="上一个代码块" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+            stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7" /></svg>
+        </button>
+        <div class="fstrack" id="fsBlockTrack">
+          ${codeBlocks.map(b => `
+            <button type="button" class="fscard${b.id === pickedBlock ? " on" : ""}"
+                    data-id="${esc(b.id)}" aria-pressed="${b.id === pickedBlock}">
+              <span class="fscardTop">
+                <b>${blockLabel(b)}</b>
+                ${b.id === savedBlockId ? `<em class="fsblockTag">当前</em>` : ""}
+                <span class="fscardCheck" aria-hidden="true">✓</span>
+              </span>
+              <span class="fscardText">${esc(previewText(b))}</span>
+            </button>`).join("")}
+        </div>
+        <button type="button" class="fsarrow" id="fsNext" aria-label="下一个代码块">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+            stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7" /></svg>
+        </button>
+      </div>`;
+
+    const track = q("fsBlockTrack");
+    const prevBtn = q("fsPrev");
+    const nextBtn = q("fsNext");
+
+    const stepWidth = () => {
+      const card = track.querySelector(".fscard");
+      if (!card) return track.clientWidth;
+      const gap = parseFloat(getComputedStyle(track).gap) || 0;
+      return card.getBoundingClientRect().width + gap;
+    };
+    const syncCarousel = () => {
+      const n = codeBlocks.length;
+      const step = stepWidth();
+      const idx = step ? Math.round(track.scrollLeft / step) : 0;
+      prevBtn.disabled = idx <= 0;
+      nextBtn.disabled = idx >= n - 1;
+    };
+    const goto = i => {
+      const n = codeBlocks.length;
+      const clamped = Math.max(0, Math.min(n - 1, i));
+      track.scrollTo({ left: clamped * stepWidth(), behavior: "smooth" });
+    };
+
+    track.addEventListener("click", e => {
+      const card = e.target.closest(".fscard");
+      if (!card) return;
+      pickedBlock = card.dataset.id;
+      track.querySelectorAll(".fscard").forEach(el => {
+        const on = el === card;
+        el.classList.toggle("on", on);
+        el.setAttribute("aria-pressed", String(on));
+      });
+      updateSaveState();
+      setMsg("");
+    });
+    track.addEventListener("scroll", () => {
+      if (track.__raf) return;
+      track.__raf = requestAnimationFrame(() => {
+        track.__raf = 0;
+        syncCarousel();
+      });
+    });
+    prevBtn.onclick = () => goto(Math.round(track.scrollLeft / stepWidth()) - 1);
+    nextBtn.onclick = () => goto(Math.round(track.scrollLeft / stepWidth()) + 1);
+
+    /* 初次渲染定位到当前选中的卡片（没有选中则从第一张开始） */
+    const startIdx = Math.max(0, codeBlocks.findIndex(b => b.id === pickedBlock));
+    requestAnimationFrame(() => {
+      track.scrollLeft = startIdx * stepWidth();
+      syncCarousel();
+    });
+    updateSaveState();
+  };
+
+  const readBlocks = async () => {
+    const { appId, appSecret, link } = readBase();
+    const docId = Feishu.parseDocLink(link);
+    if (!docId) {
+      setMsg("链接格式不对，请粘贴包含 /docx/ 的飞书文档链接", "err");
+      return;
+    }
+    if (!appId || !appSecret) {
+      setMsg("请先填写 App ID 与 App Secret", "err");
+      return;
+    }
+
+    readBtn.disabled = true;
+    saveBtn.disabled = true;
+    readBtn.textContent = "读取中…";
+    blockArea.innerHTML = `<div class="fsblockloading">正在读取文档代码块…</div>`;
+    setMsg("");
+    try {
+      const list = await Feishu.listCodeBlocks({
+        appId, appSecret, documentId: docId, blockId: ""
+      });
+      loadedDocId = docId;
+      codeBlocks = list;
+      /* 换了文档后，旧的块选择不再有效 */
+      if (!codeBlocks.some(b => b.id === pickedBlock)) pickedBlock = "";
+      renderBlocks();
+    } catch (err) {
+      codeBlocks = [];
+      if (loadedDocId !== docId) pickedBlock = "";
+      blockArea.innerHTML = "";
+      setMsg(fsErrorText(err), "err");
+    } finally {
+      readBtn.disabled = false;
+      readBtn.textContent = "读取文档代码块";
+      updateSaveState();
+    }
+  };
+
+  const createBlock = async () => {
+    const { appId, appSecret, link } = readBase();
+    const docId = Feishu.parseDocLink(link);
+    if (!docId) {
+      setMsg("链接格式不对，请粘贴包含 /docx/ 的飞书文档链接", "err");
+      return;
+    }
+    if (!appId || !appSecret) {
+      setMsg("请先填写 App ID 与 App Secret", "err");
+      return;
+    }
+
+    const btn = q("fsCreateBlock");
+    if (btn) { btn.disabled = true; btn.textContent = "创建中…"; }
+    setMsg("");
+    try {
+      const created = await Feishu.createCodeBlock({
+        appId, appSecret, documentId: docId, blockId: ""
+      });
+      loadedDocId = docId;
+      pickedBlock = created.block_id;
+      codeBlocks = [{ id: created.block_id, text: Feishu.blockText(created), isData: false }];
+      renderBlocks();
+      setMsg("已新建代码块，保存后即可使用。", "ok");
+    } catch (err) {
+      setMsg(fsErrorText(err) + "；也可以手动在文档里插入代码块后重新读取。", "err");
+      if (btn) { btn.disabled = false; btn.textContent = "＋ 新建数据代码块"; }
+    }
+  };
+
+  saveBtn.onclick = async () => {
+    const { appId, appSecret, link } = readBase();
+    const docId = Feishu.parseDocLink(link);
+    if (!docId) {
+      setMsg("链接格式不对，请粘贴包含 /docx/ 的飞书文档链接", "err");
+      return;
+    }
+    if (!appId || !appSecret) {
+      setMsg("请先填写 App ID 与 App Secret", "err");
+      return;
+    }
+    if (!pickedBlock) {
+      setMsg("请先读取并选择一个代码块", "err");
+      return;
+    }
+    if (loadedDocId && loadedDocId !== docId) {
+      setMsg("链接已修改，请重新读取代码块", "err");
+      return;
+    }
+
+    saveBtn.disabled = true;
+    try {
+      const prev = Feishu.load();
+      const targetChanged = prev.documentId !== docId || prev.blockId !== pickedBlock;
+      await Feishu.save({ appId, appSecret, documentId: docId, blockId: pickedBlock });
+      prefs.fsDocLink = link;
+      /* 换了文档 / 代码块后，旧的“上次同步”不再适用 */
+      if (targetChanged) prefs.fsLastSync = 0;
+      savePrefs();
+      updateFsConnection();
+      closeDialog();
+      toast("飞书配置已保存");
+    } catch (err) {
+      saveBtn.disabled = false;
+      setMsg(fsErrorText(err), "err");
+    }
+  };
+
+  q("dlgCancel").onclick = closeDialog;
+  readBtn.onclick = readBlocks;
+
+  linkInput.addEventListener("input", () => {
+    const docId = currentDocId();
+    if (docId !== loadedDocId) {
+      pickedBlock = "";
+      codeBlocks = [];
+      blockArea.innerHTML = "";
+      setMsg("链接已修改，请重新读取代码块。", "busy");
+    }
+    updateSaveState();
+  });
+
+  /* 已有配置时先显示当前使用的块，不主动请求接口 */
+  if (pickedBlock) {
+    blockArea.innerHTML = `
+      <div class="fscurrent">
+        <span>当前已选一个代码块</span>
+        <em>点上方「读取文档代码块」可预览 / 更换</em>
+      </div>`;
+  }
+  updateSaveState();
+
+  dlg.querySelectorAll("input").forEach(inp => {
+    inp.onkeydown = e => {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      if (inp.id === "fsdLink") readBtn.click();
+      else saveBtn.click();
+    };
+  });
+  setTimeout(() => {
+    const first = q("fsdAppId");
+    if (first) { first.focus(); first.select(); }
+  }, 30);
 }
 
-function readFeishuForm() {
-  return {
-    appId: fsAppIdEl.value.trim(),
-    appSecret: fsAppSecretEl.value.trim(),
-    documentId: fsDocEl.value.trim(),
-    blockId: fsBlockEl.value.trim()
-  };
-}
+fsEditBtn.onclick = openFsConfigDialog;
 
 function setFsStatus(msg, kind) {
   fsStatusEl.textContent = msg || "";
@@ -1930,33 +2374,18 @@ async function pushLocalData(cfg) {
   const json = Store.exportJSON();
   const out = await Feishu.writeText(cfg, json);
   await Feishu.save(cfg);
+  markFsSynced();
+  /* 清理结果已写回远端，抑制表可以清空 */
+  Store.clearPurged();
   lastPushedJSON = json;
   return out;
 }
 
-fsBtns[0].onclick = async () => {
-  await Feishu.save(readFeishuForm());
-  setFsStatus("配置已保存到本机", "ok");
-  toast("飞书配置已保存");
-};
-
-fsBtns[1].onclick = () => withFsBusy(async () => {
-  const cfg = readFeishuForm();
-  const doc = await Feishu.getDocument(cfg);
-  let line = `连接成功 · 《${doc.title || "未命名文档"}》· revision ${doc.revision_id}`;
-  if (cfg.blockId) {
-    const block = await Feishu.getBlock(cfg);
-    line += `\n目标块：${Feishu.blockTypeName(block.block_type)}`;
-  }
-  await Feishu.save(cfg);
-  setFsStatus(line, "ok");
-  toast("飞书连接正常");
-});
-
-/* 拉取：读回块内 JSON 并集合并，同 id 冲突弹窗逐项裁决（决定合并进本地用哪边的值）。
+/* 拉取：读回块内 JSON 并集合并（软删优先：任一端删除都会同步标记；软删数据保留，需手动清理），
+   同 id 冲突弹窗逐项裁决（决定合并进本地用哪边的值）。
    推送：用合并后的本地全量直接覆盖写回块；远端块为空时用本地数据完成首次写入。 */
-fsBtns[2].onclick = () => withFsBusy(async () => {
-  const cfg = readFeishuForm();
+fsSyncBtn.onclick = () => withFsBusy(async () => {
+  const cfg = Feishu.load();
   const { text } = await Feishu.readBlockText(cfg);
 
   const remote = parseRemoteData(text);
@@ -2004,6 +2433,9 @@ fsBtns[2].onclick = () => withFsBusy(async () => {
     throw e2;
   }
   await Feishu.save(cfg);
+  markFsSynced();
+  /* 清理结果已写回远端，抑制表可以清空 */
+  Store.clearPurged();
   lastPushedJSON = mergedJSON;
 
   const mode = !choice ? ""
@@ -2013,6 +2445,49 @@ fsBtns[2].onclick = () => withFsBusy(async () => {
   setFsStatus(`同步完成${mode} · ${fsStatsText(stats)}\n已覆盖写回 revision ${out.revisionId}`, "ok");
   toast("已合并远端并覆盖写回飞书");
 });
+
+/* 云端覆盖本地：读取远端 → 整体替换本地，不写回远端。
+   破坏性操作，先确认；远端数据无效时本地保持不变。 */
+fsOverwriteBtn.onclick = () => {
+  const cfg = Feishu.load();
+  if (!cfg.documentId || !cfg.blockId) {
+    setFsStatus("请先在「修改」里填写 document_id 和 block_id", "err");
+    toast("请先配置飞书连接");
+    return;
+  }
+  confirmDialog(
+    "使用云端覆盖本地",
+    "将读取飞书数据块并整体覆盖本机：本地未同步的修改会全部丢失，且不会写回云端。确定继续吗？",
+    () => { runCloudOverwrite(cfg); }
+  );
+};
+
+async function runCloudOverwrite(cfg) {
+  await withFsBusy(async () => {
+    const { text } = await Feishu.readBlockText(cfg);
+    const remote = parseRemoteData(text);
+    if (!remote || !Array.isArray(remote.categories)) {
+      throw new Error(String(text || "").trim()
+        ? "远端块内容不是有效的 My Tab 数据，已取消覆盖，本地未修改"
+        : "远端数据块为空，无法覆盖本地");
+    }
+
+    /* 一切以云端为准：不并集、不保留本地独有内容 */
+    Store.replaceAll(remote);
+    afterMergeRender();
+    /* 这次是云端 → 本地，不反向写回；记录已对齐，避免自动同步立刻回写 */
+    lastPushedJSON = Store.exportJSON();
+    await Feishu.save(cfg);
+    markFsSynced();
+
+    const n = Store.countAll(Store.get());
+    setFsStatus(
+      `已用云端覆盖本地 · 分类 ${n.cats} · 分组 ${n.groups} · 条目 ${n.links} · 收集箱 ${n.inbox}`,
+      "ok"
+    );
+    toast("已用云端覆盖本地");
+  });
+}
 
 /* ---------------- 自动同步：修改后 1 秒内合并写回飞书 ---------------- */
 /* 成功静默（不 toast / 不改状态）；失败静默 30 秒限频提示。
@@ -2039,7 +2514,7 @@ function scheduleAutoSync() {
   autoSyncTimer = setTimeout(runAutoSync, AUTO_SYNC_DELAY);
 }
 
-/* 自动同步与手动同步同语义：先读远端 → 并集合并（同 id 冲突保留本地）→ 写回。
+/* 自动同步与手动同步同语义：先读远端 → 并集合并（软删优先，同 id 冲突保留本地）→ 写回。
    绝不拿本地数据直接覆盖远端；远端读取失败或内容不合法时跳过本轮。 */
 function runAutoSync() {
   if (autoSyncPromise) return autoSyncPromise;
@@ -2089,6 +2564,9 @@ async function doAutoSync() {
     const json = Store.exportJSON();
     if (json === lastPushedJSON) return;
     await Feishu.writeText(cfg, json);
+    markFsSynced();
+    /* 清理结果已写回远端，抑制表可以清空 */
+    Store.clearPurged();
     lastPushedJSON = json;
   } catch (err) {
     const now = Date.now();
@@ -2147,6 +2625,7 @@ async function boot() {
     if (!current && initialCats.length) current = initialCats[0].id;
 
     loadPrefs();
+    initSections();
     applyLayout();
     applyBg();
     restoreCustomBg();   // 不 await：先用缩略图完成首屏渲染，高清图就绪后无缝替换
@@ -2154,7 +2633,8 @@ async function boot() {
     renderNav();
     renderFlow();
     renderInbox();
-    loadFeishuForm();
+    updateFsConnection();
+    refreshPurgeHint();
 
     /* 首次渲染完成后开启自动同步，避免启动阶段的 commit 触发写回 */
     lastPushedJSON = Store.exportJSON();

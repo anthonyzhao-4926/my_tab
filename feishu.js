@@ -225,9 +225,89 @@
     };
   }
 
+  /* ---------------- 文档链接 / 代码块管理 ---------------- */
+  /* 接受任意飞书域名下的 /docx/<document_id> 链接（可带查询串 / 锚点） */
+  const DOC_LINK_RE = /^https:\/\/[^\/\s]+\/docx\/([A-Za-z0-9_-]+)\/?(?:[?#].*)?$/i;
+
+  function parseDocLink(link) {
+    const m = String(link || "").trim().match(DOC_LINK_RE);
+    return m ? m[1] : "";
+  }
+
+  /* 获取文档所有块（自动翻页） */
+  async function listBlocks(cfg) {
+    cfg = normalizeConfig(cfg);
+    assertReady(cfg, false);
+    const token = await authToken(cfg);
+    const items = [];
+    let pageToken = "";
+
+    for (let page = 0; page < 20; page++) {
+      const qs = new URLSearchParams({
+        page_size: "500",
+        document_revision_id: "-1"
+      });
+      if (pageToken) qs.set("page_token", pageToken);
+      const data = await request(docPath(cfg) + "/blocks?" + qs.toString(), { token });
+      (data.items || []).forEach(b => { if (b) items.push(b); });
+      if (!data.has_more || !data.page_token) break;
+      pageToken = data.page_token;
+    }
+    return items;
+  }
+
+  /* 文档里的所有代码块 + 内容预览；isData 表示块里已经是 My Tab JSON */
+  async function listCodeBlocks(cfg) {
+    const blocks = await listBlocks(cfg);
+    return blocks
+      .filter(b => b && b.block_type === SUPPORTED_BLOCK_TYPE)
+      .map(b => {
+        const text = blockText(b);
+        let isData = false;
+        try {
+          const parsed = JSON.parse(text);
+          isData = !!(parsed && Array.isArray(parsed.categories));
+        } catch (e) { /* 不是 JSON，按普通代码块处理 */ }
+        return { id: b.block_id, text, isData, block: b };
+      });
+  }
+
+  /* 在文档末尾新建一个空的代码块作为数据块 */
+  async function createCodeBlock(cfg) {
+    cfg = normalizeConfig(cfg);
+    assertReady(cfg, false);
+    const token = await authToken(cfg);
+
+    /* 对文档根节点创建子块时，父块 id 用 document_id */
+    const data = await request(
+      docPath(cfg) + "/blocks/" + encodeURIComponent(cfg.documentId) + "/children?document_revision_id=-1",
+      {
+        method: "POST",
+        token,
+        body: {
+          children: [{
+            block_type: SUPPORTED_BLOCK_TYPE,
+            code: {
+              style: { language: 1 },
+              elements: [{ text_run: { content: " " } }]
+            }
+          }]
+        }
+      }
+    );
+
+    const created = (data.children || []).find(b => b && b.block_type === SUPPORTED_BLOCK_TYPE)
+      || (data.children || [])[0];
+    if (!created || !created.block_id) {
+      throw new Error("创建代码块失败：接口没有返回 block_id");
+    }
+    return created;
+  }
+
   window.Feishu = {
     KEY, load, save,
     getDocument, getBlock, readBlockText, writeText,
+    parseDocLink, listBlocks, listCodeBlocks, createCodeBlock,
     blockText, blockTypeName
   };
 })();

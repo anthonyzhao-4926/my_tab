@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "My Tab · 自定义主页",
-  "version": "1.1.0",
+  "version": "1.9.0",
   "description": "可自定义背景的新标签页：分类书签面板、拖拽排序、收集箱、多搜索引擎。",
   "minimum_chrome_version": "102",
 
