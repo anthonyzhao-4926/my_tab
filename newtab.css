@@ -1410,6 +1410,20 @@
     word-break: break-word;
   }
 
+  /* 链接块：标题做链接文字，域名单独一行 */
+  .ibxitem .bd .lk {
+    display: block;
+    margin-top: 2px;
+  }
+
+  .ibxitem .bd .txt {
+    margin-bottom: 2px;
+  }
+
+  .ibxitem .bd .lk + .lk {
+    margin-top: 8px;
+  }
+
   .ibxitem .bd a {
     color: var(--accent);
     font-weight: 500;
@@ -1420,11 +1434,16 @@
     opacity: .75
   }
 
+  /* 标题正在读取中：先显示兜底标题，读到后替换 */
+  .ibxitem.pending .bd .lk a {
+    opacity: .55;
+  }
+
   .ibxitem .bd .host {
     display: block;
     font-size: 10px;
     color: var(--ink-3);
-    margin-top: 3px;
+    margin-top: 2px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
