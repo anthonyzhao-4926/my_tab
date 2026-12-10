@@ -90,12 +90,7 @@
     data.tombstones = normalizeTombstones(data.tombstones);
 
     if (!Array.isArray(data.inbox)) data.inbox = [];
-    data.inbox.forEach(it => {
-      it.id = it.id || uid("ibx");
-      it.text = String(it.text || "");
-      it.createdAt = it.createdAt || Date.now();
-      it.url = it.url || detectUrl(it.text) || "";
-    });
+    data.inbox = data.inbox.map(normalizeInboxItem).filter(Boolean);
 
     data.categories.forEach(cat => {
       cat.id = cat.id || uid("cat");
@@ -487,26 +482,123 @@
   }
 
   /* ---------------- 链接识别 ---------------- */
-  /* 从任意文本中识别链接：支持带协议、裸域名、以及夹在文字里的链接 */
-  function detectUrl(text) {
-    const s = String(text || "").trim();
-    if (!s) return "";
+  const MAX_LINK_TITLE = 50;
 
-    // 1) 显式协议
-    const withScheme = s.match(/https?:\/\/[^\s<>"'）)】\]]+/i);
-    if (withScheme) return withScheme[0];
+  /* 裸域名：前面不能紧挨字母 / 数字 / @ . _ / -（避免把 email、路径、文件后缀当成域名） */
+  const BARE_URL_SRC = String.raw`(?<![a-z0-9@._\/-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?![a-z0-9-])(?::\d{2,5})?(?:\/[^\s<>"'）)】\]，。；、]*)?`;
 
-    // 2) 裸域名（含端口/路径/查询），且不能是纯数字或含空格
-    const bare = s.match(/(?:^|[\s（(【\[])([a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)+(?::\d{2,5})?(?:\/[^\s<>"'）)】\]]*)?)/i);
-    if (bare) {
-      const host = bare[1].split("/")[0].split(":")[0].toLowerCase();
-      const tld = host.split(".").pop();
-      // 需要像域名后缀：至少 2 位字母，排除 1.2.3.4 这类
-      if (/^[a-z]{2,}$/.test(tld) && !/^\d+$/.test(host.replace(/\./g, ""))) {
-        return "https://" + bare[1];
-      }
+  /* 看起来像文件名的结尾（README.md、index.html 等）不当作裸域名 */
+  const FILE_LIKE_TAIL = /\.(?:html?|xhtml|php\d?|aspx?|jsp|md|markdown|txt|json5?|js|mjs|cjs|ts|tsx|jsx|css|scss|less|xml|ya?ml|toml|ini|conf|cfg|log|csv|tsv|png|jpe?g|gif|webp|avif|svg|ico|bmp|pdf|zip|rar|7z|gz|tgz|tar|mp3|mp4|m4a|wav|mov|avi|mkv|docx?|xlsx?|pptx?|key|numbers|pages|dmg|exe|apk|ipa|py|rb|go|rs|java|kt|c|h|cpp|cs|sh|bat|ps1|sql|lock)$/i;
+
+  /* 句末的 ASCII 标点不并入链接 */
+  function trimUrlTail(url) {
+    return String(url || "").replace(/[.,;:!?'"”’]+$/, "");
+  }
+
+  /* 找出文本里的全部链接（带协议 / 裸域名），按出现位置排序 */
+  function findUrls(input) {
+    const s = String(input || "");
+    const found = [];
+
+    const schemeRe = /https?:\/\/[^\s<>"'）)】\]，。；、]+/gi;
+    let m;
+    while ((m = schemeRe.exec(s))) {
+      const raw = trimUrlTail(m[0]);
+      if (raw) found.push({ start: m.index, end: m.index + m[0].length, url: raw });
     }
-    return "";
+
+    const bareRe = new RegExp(BARE_URL_SRC, "gi");
+    while ((m = bareRe.exec(s))) {
+      const raw = trimUrlTail(m[0]);
+      if (!raw) continue;
+      const host = raw.split("/")[0].split(":")[0].toLowerCase();
+      const tld = host.split(".").pop();
+      if (!/^[a-z]{2,}$/.test(tld)) continue;
+      if (FILE_LIKE_TAIL.test(host)) continue;
+      const start = m.index;
+      if (found.some(f => start < f.end && start + raw.length > f.start)) continue;
+      found.push({ start, end: start + m[0].length, url: "https://" + raw });
+    }
+
+    found.sort((a, b) => a.start - b.start);
+    return found;
+  }
+
+  /* 去掉链接后整理剩余文字：合并空白、去掉首尾残留的标点 */
+  function tidyText(text) {
+    return String(text || "")
+      .replace(/[ \t\u00a0]+/g, " ")
+      .replace(/^[\s:：,，;；、|·•\-–—<>]+/, "")
+      .replace(/[\s:：,，;；、。！？!?|·•\-–—<>]+$/, "")
+      .trim();
+  }
+
+  /* 移除链接后可能留下的孤立句号 / 逗号，例如 “Check example.com. It's …” */
+  function cleanupLinkArtifacts(text) {
+    return String(text || "")
+      .replace(/\s+[.,;:!?]+\s+/g, " ")
+      .replace(/^[.,;:!?]+\s+/g, "")
+      .replace(/\s+[.,;:!?]+$/g, "");
+  }
+
+  /* 把任意输入拆成「用户文字 + 链接列表」，文字和链接都保留 */
+  function parseInput(raw) {
+    let s = String(raw || "").trim();
+    if (!s) return { text: "", links: [] };
+
+    // Markdown 链接 [标题](https://…) → 保留标题，避免只留下一对空括号
+    s = s.replace(/\[([^\]\n]{1,300})\]\(\s*(https?:\/\/[^)\s]+)\s*\)/g, "$1 $2");
+
+    const found = findUrls(s);
+    const links = [];
+    const seen = new Set();
+    found.forEach(f => {
+      if (seen.has(f.url)) return;
+      seen.add(f.url);
+      links.push({ url: f.url, title: "", state: "pending" });
+    });
+
+    let text = "";
+    let last = 0;
+    found.forEach(f => {
+      const before = s.slice(last, f.start);
+      text += before;
+      // 链接两侧都是英文 / 数字时补一个空格，中文紧邻时保持原样
+      if (/[a-z0-9]$/i.test(before) && /[a-z0-9]/i.test(s.charAt(f.end))) text += " ";
+      last = f.end;
+    });
+    text += s.slice(last);
+
+    if (found.length) text = cleanupLinkArtifacts(text);
+    return { text: tidyText(text), links };
+  }
+
+  /* 生成不超过 max 个字符的短文本：优先在标点 / 空格处断开 */
+  function clipTitle(input, max) {
+    const limit = Math.max(4, Number(max) || MAX_LINK_TITLE);
+    const s = String(input || "").replace(/\s+/g, " ").trim();
+    if (!s) return "";
+    const chars = Array.from(s);
+    if (chars.length <= limit) return s;
+
+    const head = chars.slice(0, limit - 1);
+    let cut = -1;
+    for (let i = head.length - 1; i >= 6; i--) {
+      if (/[ \u3000，。；、,.;:：!?！？|｜·•\-–—/]/.test(head[i])) { cut = i; break; }
+    }
+    if (cut >= 6) {
+      const kept = head.slice(0, cut).join("")
+        .replace(/[ \u3000，。；、,.;:：|｜·•\-–—/]+$/, "")
+        .trim();
+      if (kept) return kept + "…";
+    }
+    return head.join("").replace(/\s+$/, "") + "…";
+  }
+
+  /* 从任意文本里识别第一个链接（兼容旧调用） */
+  function detectUrl(text) {
+    const first = findUrls(text)[0];
+    return first ? first.url : "";
   }
 
   /* 把链接整理成可读标题：域名 + 路径尾段 */
@@ -526,15 +618,92 @@
   /* ---------------- 收集箱 ---------------- */
   function inbox() { return (state && state.inbox) ? state.inbox : []; }
 
-  function addInbox(text) {
-    const raw = String(text || "").trim();
+  /* 单条链接：标题为空时用域名 / 路径生成可读文字，保证永远不把链接本身当文字 */
+  function normalizeInboxLink(raw) {
     if (!raw) return null;
-    const url = detectUrl(raw);
+    let url = String(raw.url || "").trim();
+    if (!url) return null;
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) url = "https://" + url.replace(/^\/+/, "");
+
+    const title = String(raw.title || "").trim();
+    const fullTitle = String(raw.fullTitle || "").trim();
+    const state = raw.state === "pending" || raw.state === "failed" ? raw.state : "done";
+    return {
+      url,
+      title: title ? clipTitle(title, MAX_LINK_TITLE) : clipTitle(titleFromUrl(url), MAX_LINK_TITLE),
+      fullTitle,
+      state
+    };
+  }
+
+  /* 兼容旧字段：url / title 始终指向第一个链接 */
+  function syncInboxPrimary(item) {
+    const first = (item.links && item.links[0]) || null;
+    item.url = first ? first.url : "";
+    item.title = first ? first.title : "";
+  }
+
+  /* 旧数据迁移：text 里可能同时含说明文字和链接；新数据 text 只保留用户文字 */
+  function normalizeInboxItem(it) {
+    if (!it) return null;
+    it.id = it.id || uid("ibx");
+    it.createdAt = it.createdAt || Date.now();
+
+    let text = String(it.text || "");
+    let links = Array.isArray(it.links) ? it.links.map(normalizeInboxLink).filter(Boolean) : [];
+
+    if (!links.length) {
+      const parsed = parseInput(text || it.url || "");
+      if (parsed.links.length) {
+        links = parsed.links.map((l, i) => normalizeInboxLink({
+          url: l.url,
+          title: i === 0 ? (it.title || "") : "",
+          state: "done"
+        })).filter(Boolean);
+        text = parsed.text;
+      } else if (it.url) {
+        const one = normalizeInboxLink({ url: it.url, title: it.title, state: "done" });
+        if (one) links = [one];
+        if (text.trim() === String(it.url || "").trim()) text = "";
+      }
+    }
+
+    it.text = String(text || "");
+    it.links = links;
+    syncInboxPrimary(it);
+    return it;
+  }
+
+  function addInbox(input) {
+    let text = "";
+    let links = [];
+
+    if (typeof input === "string") {
+      const parsed = parseInput(input);
+      text = parsed.text;
+      links = parsed.links;
+    } else if (input && typeof input === "object") {
+      text = String(input.text || "").trim();
+      if (Array.isArray(input.links) && input.links.length) {
+        links = input.links;
+      } else if (input.url) {
+        links = [{ url: input.url, title: input.title || "", state: input.state || "done" }];
+      } else {
+        const parsed = parseInput(text);
+        text = parsed.text;
+        links = parsed.links;
+      }
+    }
+
+    links = links.map(normalizeInboxLink).filter(Boolean);
+    if (!text && !links.length) return null;
+
     const item = {
       id: uid("ibx"),
-      text: raw,
-      url,
-      title: url ? titleFromUrl(url) : "",
+      text,
+      links,
+      url: links.length ? links[0].url : "",
+      title: links.length ? links[0].title : "",
       createdAt: Date.now()
     };
     state.inbox.unshift(item);
@@ -552,11 +721,21 @@
 
   function updateInbox(id, patch) {
     const item = state.inbox.find(x => x.id === id);
-    if (!item) return;
-    Object.assign(item, patch);
-    if (patch.text !== undefined) {
-      item.url = detectUrl(item.text);
-      item.title = item.url ? titleFromUrl(item.url) : "";
+    if (!item || !patch) return;
+
+    if (Array.isArray(patch.links)) {
+      item.links = patch.links.map(normalizeInboxLink).filter(Boolean);
+      syncInboxPrimary(item);
+    }
+    Object.keys(patch).forEach(k => {
+      if (k === "links" || k === "url" || k === "title") return;
+      item[k] = patch[k];
+    });
+    if (patch.text !== undefined && !Array.isArray(patch.links)) {
+      const parsed = parseInput(String(patch.text || ""));
+      item.text = parsed.text;
+      item.links = parsed.links.map(normalizeInboxLink).filter(Boolean);
+      syncInboxPrimary(item);
     }
     commit();
   }
@@ -572,9 +751,10 @@
     const item = state.inbox.find(x => x.id === id);
     const hit = locateGroup(groupId);
     if (!item || !hit) return null;
+    const first = (item.links && item.links[0]) || null;
     const link = {
       id: uid("lnk"),
-      name: item.title || item.url || item.text.slice(0, 24),
+      name: item.title || (first && first.title) || item.text.slice(0, 24) || "未命名",
       url: item.url || "#"
     };
     markDeleted("inbox", id);
@@ -743,7 +923,7 @@
       const b = ri.inbox.get(id);
       if (!b) return;
       if (String(b.text || "") !== String(a.text || "")) {
-        out.inbox.push({ id, local: a.text, remote: b.text });
+        out.inbox.push({ id, local: a.text || a.title, remote: b.text || b.title });
       }
     });
 
@@ -899,7 +1079,7 @@
         });
       });
       (src.inbox || []).forEach(it => {
-        if (it && it.id && !mi.inbox.has(it.id)) note("收集箱条目", it.text);
+        if (it && it.id && !mi.inbox.has(it.id)) note("收集箱条目", it.text || it.title);
       });
     });
     return { total, sample };
@@ -993,7 +1173,7 @@
     addColumn, addColumnWithGroup, createColumnWith, removeColumn, pruneEmptyColumns,
     addGroup, updateGroup, removeGroup, moveGroup, moveGroupToCategory, moveLinkToCategory,
     addLink, updateLink, removeLink, moveLink,
-    detectUrl, titleFromUrl,
+    detectUrl, titleFromUrl, parseInput, clipTitle, MAX_LINK_TITLE,
     inbox, addInbox, removeInbox, updateInbox, clearInbox, inboxToLink,
     mergeRemote, detectConflicts, countAll,
     rebalance, exportJSON, importJSON, reset

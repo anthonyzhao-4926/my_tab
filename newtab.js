@@ -365,6 +365,23 @@ const ICON_TEXT = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
     <path d="M4 6h16M4 12h12M4 18h8"/>
   </svg>`;
 
+const hasLinkMeta = () => typeof LinkMeta !== "undefined";
+
+/* 正在读取标题的条目 id：只影响当次页面的“读取中”淡显，刷新后不再残留 */
+const fetchingInbox = new Set();
+
+/* 输入框里出现链接时，停顿一下先读取网页标题，预览和收集都用这份结果 */
+let previewTimer = 0;
+function schedulePreview(url) {
+  clearTimeout(previewTimer);
+  if (!url || !hasLinkMeta() || !LinkMeta.canFetch() || LinkMeta.peek(url)) return;
+  previewTimer = setTimeout(() => {
+    LinkMeta.prefetch(url).then(() => {
+      if (inboxEl.classList.contains("open")) updateDetect();
+    });
+  }, 550);
+}
+
 function updateDetect() {
   const v = ibxText.value.trim();
 
@@ -376,10 +393,17 @@ function updateDetect() {
     return;
   }
 
-  const url = Store.detectUrl(v);
-  if (url) {
+  const parsed = Store.parseInput(v);
+
+  if (parsed.links.length) {
+    const first = parsed.links[0].url;
+    const meta = hasLinkMeta() ? LinkMeta.peek(first) : null;
+    const title = (meta && meta.title) || Store.titleFromUrl(first);
+    const rest = parsed.links.length > 1 ? ` +${parsed.links.length - 1}` : "";
     ibxDetect.className = "ibxhint hit";
-    ibxDetect.innerHTML = `${ICON_LINK}<span>将存为链接 ·</span><b>${esc(Store.titleFromUrl(url))}</b>`;
+    ibxDetect.innerHTML =
+      `${ICON_LINK}<span>${parsed.text ? "文字 + 链接" : "将存为链接"}${rest} ·</span><b>${esc(Store.clipTitle(title, 50))}</b>`;
+    schedulePreview(first);
   } else {
     ibxDetect.className = "ibxhint";
     ibxDetect.innerHTML =
@@ -406,14 +430,73 @@ ibxText?.addEventListener("keydown", e => {
 ibxText?.addEventListener("paste", () => setTimeout(updateDetect, 0));
 
 function submitInbox() {
-  const v = ibxText.value.trim();
-  if (!v) return;
-  Store.addInbox(v);
+  const raw = ibxText.value.trim();
+  if (!raw) return;
+
+  /* 文字和链接一起保留：链接从文字里摘出来，剩余文字照常存 */
+  const parsed = Store.parseInput(raw);
+  if (!parsed.text && !parsed.links.length) return;
+
+  /* 可选 host 权限的申请必须发生在点击 / 按键的手势里 */
+  const permission = (parsed.links.length && hasLinkMeta())
+    ? LinkMeta.ensurePermission()
+    : Promise.resolve(false);
+
+  const item = Store.addInbox(parsed);
+  if (!item) return;
+  if (parsed.links.length) fetchingInbox.add(item.id);
+
   ibxText.value = "";
   ibxText.style.height = "19px";
   updateDetect();
   renderInbox();
-  toast(Store.detectUrl(v) ? "已收集链接" : "已收集文本");
+
+  if (!parsed.links.length) {
+    toast("已收集文字");
+    return;
+  }
+
+  const n = item.links.length;
+  const canRead = hasLinkMeta() && LinkMeta.hasApi();
+  toast(parsed.text
+    ? `已收集文字 + ${n} 个链接`
+    : (canRead ? "已收集链接，正在读取网页…" : "已收集链接"));
+
+  permission.then(granted => {
+    if (!granted) {
+      fetchingInbox.delete(item.id);
+      failPendingLinks(item);
+      if (hasLinkMeta() && LinkMeta.hasApi()) {
+        toast("未授权读取网页，标题已根据链接生成");
+      }
+      return;
+    }
+    LinkMeta.resolveAll(item.links.map(l => l.url)).then(map => {
+      fetchingInbox.delete(item.id);
+      /* 读取期间条目可能已被删除 */
+      if (!Store.inbox().some(x => x.id === item.id)) return;
+
+      let anyOK = false;
+      const next = item.links.map(l => {
+        const meta = map[l.url];
+        if (!meta || !meta.ok || !meta.title) return { ...l, state: "failed" };
+        anyOK = true;
+        return { ...l, title: meta.title, fullTitle: meta.fullTitle || "", state: "done" };
+      });
+
+      Store.updateInbox(item.id, { links: next });
+      renderInbox();
+      if (!anyOK) toast("未能读取网页，标题已根据链接生成");
+    });
+  });
+}
+
+/* 没有授权 / 读取失败时，让链接退出「读取中」的淡显状态 */
+function failPendingLinks(item) {
+  if (!item || !Store.inbox().some(x => x.id === item.id)) return;
+  const next = item.links.map(l => l.state === "pending" ? { ...l, state: "failed" } : l);
+  Store.updateInbox(item.id, { links: next });
+  renderInbox();
 }
 
 ibxAdd.onclick = submitInbox;
@@ -475,15 +558,26 @@ function renderInbox() {
       ${g.items.map(it => {
     const t = new Date(it.createdAt);
     const time = `${p(t.getHours())}:${p(t.getMinutes())}`;
-    if (it.url) {
-      let host = "";
-      try { host = new URL(it.url).hostname.replace(/^www\./, ""); } catch (e) { host = it.url; }
-      return `<div class="ibxitem islink" data-id="${it.id}">
+    const links = (Array.isArray(it.links) && it.links.length)
+      ? it.links
+      : (it.url ? [{ url: it.url, title: it.title || "" }] : []);
+
+    if (links.length) {
+      const pending = fetchingInbox.has(it.id);
+      const body = [
+        it.text ? `<span class="txt">${esc(it.text)}</span>` : "",
+        ...links.map(l => {
+          const label = l.title || Store.titleFromUrl(l.url);
+          let host = l.url;
+          try { host = new URL(l.url).hostname.replace(/^www\./, ""); } catch (e) { }
+          return `<span class="lk"><a href="${esc(l.url)}" target="_blank" rel="noopener"
+                title="${esc(l.fullTitle || l.url)}">${esc(label)}</a>
+                <span class="host">${esc(host)}</span></span>`;
+        })
+      ].join("");
+      return `<div class="ibxitem islink${pending ? " pending" : ""}" data-id="${it.id}">
             <span class="dot"></span>
-            <span class="bd">
-              <a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title || it.url)}</a>
-              <span class="host">${esc(host)}</span>
-            </span>
+            <span class="bd">${body}</span>
             <span class="tm">${time}</span>
             <button class="del" data-del="${it.id}" title="删除">✕</button>
           </div>`;
@@ -2044,6 +2138,9 @@ async function boot() {
     }
 
     Store.init();
+
+    /* 查询一次「读取网页标题」的可选授权，不阻塞首屏 */
+    if (typeof LinkMeta !== "undefined") LinkMeta.init();
 
     /* 初始化当前分类（Store 就绪后才能取到） */
     const initialCats = Store.categories();
