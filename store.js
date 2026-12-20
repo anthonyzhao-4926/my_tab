@@ -5,7 +5,9 @@
    ============================================================ */
 (function () {
   const KEY = "mytab.data.v2";
-  const MAX_COLUMNS = 5;
+  const MAX_COLUMNS = 10;              // 硬上限：设置里最多可配到 10 列
+  const DEFAULT_MAX_COLUMNS = 5;       // 未配置时的默认上限
+  let maxColumns = DEFAULT_MAX_COLUMNS;
   const SCHEMA = 4;   // 数据结构版本，用于迁移
 
   const TONES = [
@@ -28,6 +30,40 @@
       target.h += estimate(g);
     });
     return buckets.map(b => ({ id: uid("col"), groups: b.groups }));
+  }
+
+  /* ---------------- 列数上限 ---------------- */
+  /* 上限由设置决定（1 ~ 10）。超过上限的列不丢弃内容：整列的分组合并进
+     最后一列，保证调低上限时分组和条目仍在。 */
+  function clampMaxColumns(n) {
+    const v = Number(n);
+    if (!Number.isFinite(v)) return DEFAULT_MAX_COLUMNS;
+    return Math.max(1, Math.min(MAX_COLUMNS, Math.round(v)));
+  }
+
+  function applyColumnLimit(cat) {
+    if (!cat || !Array.isArray(cat.columns)) return false;
+    if (cat.columns.length <= maxColumns) return false;
+    const keep = cat.columns.slice(0, maxColumns);
+    const last = keep[keep.length - 1];
+    if (!Array.isArray(last.groups)) last.groups = [];
+    cat.columns.slice(maxColumns).forEach(col => {
+      if (col && Array.isArray(col.groups)) last.groups.push(...col.groups);
+    });
+    cat.columns = keep;
+    return true;
+  }
+
+  /* 修改用户可配置的列数上限；当前数据里超出的列会合并进最后一列 */
+  function setMaxColumns(n) {
+    maxColumns = clampMaxColumns(n);
+    if (!state) return maxColumns;
+    let changed = false;
+    (state.categories || []).forEach(cat => {
+      if (applyColumnLimit(cat)) changed = true;
+    });
+    if (changed) commit();
+    return maxColumns;
   }
 
   /* ---------------- 软删标记 ---------------- */
@@ -112,9 +148,9 @@
   }
 
   /* ---------------- 种子数据 ---------------- */
-  /* 首次使用时给一个空白骨架：1 个分类 · 5 列 · 每列 1 个空块 */
+  /* 首次使用时给一个空白骨架：1 个分类 · 上限列数 · 每列 1 个空块 */
   function seed() {
-    const columns = Array.from({ length: MAX_COLUMNS }, (_, i) => ({
+    const columns = Array.from({ length: maxColumns }, (_, i) => ({
       id: uid("col"),
       groups: [{
         id: uid("grp"),
@@ -150,7 +186,9 @@
       cat.name = cat.name || "未命名分类";
       cat.deletedAt = delTime(cat);
       if (!Array.isArray(cat.columns)) cat.columns = [];
-      cat.columns = cat.columns.slice(0, MAX_COLUMNS);
+      cat.columns = cat.columns.filter(c => c && Array.isArray(c.groups));
+      /* 多于上限的列并入最后一列（保留分组），不直接截断丢数据 */
+      applyColumnLimit(cat);
       /* 没有分组的列直接丢弃：空列不留在数据里（允许整个分类一列不剩） */
       cat.columns = cat.columns.filter(c => c && Array.isArray(c.groups) && c.groups.length);
       cat.columns.forEach(col => {
@@ -190,7 +228,7 @@
     /* 父级删除时，子级也补上删除时间戳 */
     cascadeDeletedAt(data);
 
-    /* v3 -> v4：默认结构改为「1 分类 · 5 列 · 每列 1 空块」。
+    /* v3 -> v4：默认结构改为「1 分类 · 多列 · 每列 1 空块」。
        仅当数据仍是未改动的示例数据时才替换，避免误删用户内容。
        这一步必须在 v3 逻辑之前判断，否则 version 已被改写。 */
     if ((data.version || 0) < SCHEMA) {
@@ -200,12 +238,12 @@
     }
 
     /* v2 -> v3：旧版本固定按 min(4, 分组数) 分列，导致永远是 4 列。
-       升级时把分组重新均衡铺开，最多 5 列。 */
+       升级时把分组重新均衡铺开，不超过当前的列数上限。 */
     if ((data.version || 0) < SCHEMA) {
       data.categories.forEach(cat => {
         const all = cat.columns.flatMap(col => col.groups);
         if (!all.length) return;
-        const target = Math.max(1, Math.min(MAX_COLUMNS, all.length));
+        const target = Math.max(1, Math.min(maxColumns, all.length));
         if (cat.columns.length !== target) {
           cat.columns = balanceIntoColumns(all, target);
         }
@@ -346,7 +384,7 @@
     const cat = {
       id: uid("cat"),
       name: name || "新分类",
-      columns: Array.from({ length: MAX_COLUMNS }, (_, i) => ({
+      columns: Array.from({ length: maxColumns }, (_, i) => ({
         id: uid("col"),
         groups: [makePlaceholderGroup(i)]
       })),
@@ -360,7 +398,7 @@
   /* 补一列并带一个默认分组块（书签导入补列用） */
   function addColumnWithGroup(catId) {
     const cat = findCategory(catId);
-    if (!cat || cat.columns.length >= MAX_COLUMNS) return null;
+    if (!cat || cat.columns.length >= maxColumns) return null;
     const col = {
       id: uid("col"),
       groups: [makePlaceholderGroup(cat.columns.length)]
@@ -406,7 +444,7 @@
   function addColumn(catId, index) {
     const cat = findCategory(catId);
     if (!cat) return null;
-    if (cat.columns.length >= MAX_COLUMNS) return null;
+    if (cat.columns.length >= maxColumns) return null;
     const col = { id: uid("col"), groups: [] };
     if (index === undefined || index === null || index < 0 || index > cat.columns.length) {
       cat.columns.push(col);
@@ -922,7 +960,7 @@
     const cat = findCategory(catId);
     if (!cat) return;
     const all = cat.columns.flatMap(col => col.groups);
-    const n = Math.max(1, Math.min(MAX_COLUMNS, colCount || cat.columns.length || 3));
+    const n = Math.max(1, Math.min(maxColumns, colCount || cat.columns.length || 3));
     cat.columns = balanceIntoColumns(all, n);
     commit();
   }
@@ -1116,9 +1154,9 @@
         if (!bcol) {
           /* 远端这一列没有分组：不在本地建空列 */
           if (!Array.isArray(ecol.groups) || !ecol.groups.length) return;
-          if (existing.columns.length >= MAX_COLUMNS) {
+          if (existing.columns.length >= maxColumns) {
             /* 列数已满：远端独有的列并入最后一列，
-               避免 normalize 按 MAX_COLUMNS 裁剪时丢掉列内分组 */
+               避免 normalize 按当前上限合并时丢掉列内分组 */
             bcol = existing.columns[existing.columns.length - 1];
           } else {
             bcol = { id: ecol.id, groups: [] };
@@ -1512,7 +1550,9 @@
   }
 
   window.Store = {
-    MAX_COLUMNS, TONES,
+    MAX_COLUMNS, DEFAULT_MAX_COLUMNS, TONES,
+    getMaxColumns: () => maxColumns,
+    setMaxColumns,
     init,
     subscribe,
     get, categories,
