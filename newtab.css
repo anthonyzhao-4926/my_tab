@@ -1723,6 +1723,89 @@
     display: none
   }
 
+  /* 关于：产品信息与 GitHub Releases 入口 */
+  .aboutcard {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .aboutMark {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    background: var(--accent);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    box-shadow: 0 4px 10px -5px rgba(37, 99, 235, .7);
+  }
+
+  .aboutName {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .aboutName b {
+    font-size: 12.5px;
+    font-weight: 650;
+    color: var(--ink);
+  }
+
+  .aboutName i {
+    font-style: normal;
+    font-size: 10px;
+    color: var(--ink-3);
+  }
+
+  .aboutRelease {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid rgba(37, 99, 235, .19);
+    border-radius: 8px;
+    background: rgba(37, 99, 235, .055);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background .16s, border-color .16s;
+  }
+
+  .aboutRelease svg {
+    flex: none;
+    width: 11px;
+    height: 11px;
+  }
+
+  .aboutRelease:hover {
+    background: rgba(37, 99, 235, .1);
+    border-color: rgba(37, 99, 235, .3);
+  }
+
+  .aboutRelease:focus-visible {
+    outline: 2px solid rgba(37, 99, 235, .35);
+    outline-offset: 2px;
+  }
+
+  .abouthint {
+    margin-top: 9px;
+    font-size: 10px;
+    line-height: 1.6;
+    color: var(--ink-3);
+  }
+
   .row {
     display: flex;
     flex-direction: column;
@@ -1965,33 +2048,115 @@
   }
 
   .fsreadbtn {
-    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
     height: 34px;
-    padding: 0 14px;
-    border: 1px solid rgba(37, 99, 235, .22);
+    padding: 0 13px;
+    border: 1px solid rgba(37, 99, 235, .19);
     border-radius: 9px;
-    background: rgba(37, 99, 235, .06);
+    background: rgba(37, 99, 235, .055);
     color: var(--accent);
     font-family: inherit;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
     cursor: pointer;
     transition: .16s;
   }
 
-  .fsreadbtn:hover {
-    background: rgba(37, 99, 235, .11)
+  .fsreadbtn:not(.is-disabled):hover {
+    background: rgba(37, 99, 235, .1);
+    border-color: rgba(37, 99, 235, .3);
   }
 
-  .fsreadbtn:disabled {
+  .fsreadbtn:focus-visible {
+    outline: 2px solid rgba(37, 99, 235, .35);
+    outline-offset: 2px;
+  }
+
+  .fsreadbtn:disabled,
+  .fsreadbtn.is-disabled {
     opacity: .55;
-    cursor: default
+    cursor: default;
+    box-shadow: none;
+  }
+
+  .fsreadbtn.is-disabled:hover {
+    background: rgba(37, 99, 235, .055);
+    border-color: rgba(37, 99, 235, .19);
+  }
+
+  .fscontrols {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .fsactions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .fsactions .dlgfsguide {
+    margin-left: auto;
+    align-self: center;
+    white-space: nowrap;
+  }
+
+  .fsperm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 5px;
+    color: var(--ink-3);
+    font-size: 10px;
+    line-height: 1.6;
+  }
+
+  .fspermlabel {
+    flex-basis: 100%;
+  }
+
+  .fsperm code {
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: #f3f6fa;
+    color: #77889c;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 9.5px;
+    white-space: nowrap;
+  }
+
+  .fsperm .sep {
+    color: #c4cedb;
+  }
+
+  .fsbody .fld {
+    gap: 6px;
+  }
+
+  .fsbody .fld label {
+    color: #68788a;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .015em;
+    text-transform: none;
   }
 
   .fsblockarea {
     display: flex;
     flex-direction: column;
     gap: 7px;
+  }
+
+  .fsblockarea:empty {
+    display: none;
   }
 
   .fsblockloading {
@@ -2155,57 +2320,66 @@
     cursor: default;
   }
 
-  .fsblockempty {
+  .fsresult {
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-    padding: 10px 11px;
-    border: 1px dashed rgba(20, 42, 72, .16);
-    border-radius: 9px;
-    background: rgba(248, 251, 253, .8);
-    font-size: 11px;
-    color: var(--ink-3);
+    gap: 10px;
+    padding: 11px 12px;
+    border: 1px solid transparent;
+    border-radius: 11px;
+    font-size: 11.5px;
+    line-height: 1.55;
+    text-align: left;
   }
 
-  .fsblockempty button {
-    height: 30px;
-    padding: 0 12px;
-    border: 1px solid rgba(37, 99, 235, .22);
-    border-radius: 8px;
-    background: rgba(37, 99, 235, .07);
-    color: var(--accent);
-    font-family: inherit;
-    font-size: 11px;
-    font-weight: 600;
-    cursor: pointer;
+  .fsresult.ok {
+    border-color: rgba(16, 145, 111, .16);
+    background: rgba(16, 145, 111, .065);
+    color: #3a6357;
   }
 
-  .fsblockempty button:hover {
-    background: rgba(37, 99, 235, .12)
+  .fsresult.quiet {
+    border-color: #e8eef6;
+    background: #f7f9fc;
+    color: var(--ink-2);
   }
 
-  .fsblockempty button:disabled {
-    opacity: .55;
-    cursor: default
+  .fsresultIco {
+    flex: none;
+    width: 19px;
+    height: 19px;
+    margin-top: 1px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    font-size: 10.5px;
+    font-weight: 700;
   }
 
-  .fscurrent {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    padding: 8px 10px;
-    border-radius: 9px;
-    background: rgba(20, 42, 72, .035);
-    font-size: 10px;
-    color: var(--ink-3);
+  .fsresult.ok .fsresultIco {
+    background: #2b9b78;
+    color: #fff;
   }
 
-  .fscurrent em {
-    font-style: normal;
-    flex-basis: 100%;
-    opacity: .8;
+  .fsresult.quiet .fsresultIco {
+    background: #dfe8f4;
+    color: #65809c;
+  }
+
+  .fsresultText {
+    min-width: 0;
+  }
+
+  .fsresultText b {
+    display: block;
+    color: inherit;
+    font-size: 11.5px;
+    font-weight: 650;
+  }
+
+  .fsresultText span {
+    display: block;
+    opacity: .84;
+    font-size: 10.5px;
   }
 
   .dlg .acts button:disabled {
@@ -2245,6 +2419,60 @@
   .fshint.busy:not(:empty) {
     color: var(--accent);
     background: rgba(37, 99, 235, .08)
+  }
+
+  /* 权限不足 / 报错里的申请授权链接 */
+  .fshelp {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  .fsauthbtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 28px;
+    padding: 0 12px;
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    background: var(--accent);
+    color: #fff;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 650;
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: 0 3px 9px -4px rgba(37, 99, 235, .55);
+    transition: background .16s, border-color .16s, transform .16s;
+  }
+
+  .fsauthbtn:hover {
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+  }
+
+  .fsauthbtn.is-disabled {
+    opacity: .45;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+
+  .fsauthbtn.is-disabled:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .fsauthbtn:active {
+    transform: translateY(1px);
+  }
+
+  .fsauthbtn:focus-visible {
+    outline: 2px solid rgba(37, 99, 235, .35);
+    outline-offset: 2px;
   }
 
   .switch {

@@ -1,0 +1,711 @@
+<!doctype html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>飞书连接配置 · UI 调整预览</title>
+  <style>
+    :root {
+      --ink: #182433;
+      --ink-2: #566475;
+      --ink-3: #94a2b3;
+      --line: rgba(24, 44, 74, .11);
+      --accent: #2563eb;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { margin: 0; min-height: 100%; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+        "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(1100px 600px at 8% 0%, #e7effb 0%, rgba(231, 239, 251, 0) 60%),
+        radial-gradient(900px 600px at 100% 0%, #eef3fb 0%, rgba(238, 243, 251, 0) 55%),
+        #eef2f8;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    button, input { font: inherit; }
+    [hidden] { display: none !important; }
+
+    .pv-head {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 38px 26px 20px;
+    }
+
+    .pv-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 9px;
+      color: var(--ink-3);
+      font-size: 10px;
+      font-weight: 650;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    .pv-kicker::before {
+      content: "";
+      width: 18px;
+      height: 1px;
+      background: rgba(24, 44, 74, .25);
+    }
+
+    .pv-head h1 {
+      margin: 0 0 8px;
+      font-size: 25px;
+      letter-spacing: -.02em;
+    }
+
+    .pv-head p {
+      margin: 0;
+      max-width: 720px;
+      color: var(--ink-2);
+      font-size: 12.5px;
+      line-height: 1.8;
+    }
+
+    .pv-layout {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0 26px 54px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      gap: 32px;
+      align-items: start;
+    }
+
+    @media (max-width: 980px) {
+      .pv-layout { grid-template-columns: 1fr; }
+    }
+
+    /* ---------- 弹窗舞台 ---------- */
+    .pv-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+      padding: 22px 22px 32px;
+      border: 1px solid rgba(255, 255, 255, .8);
+      border-radius: 26px;
+      background: rgba(255, 255, 255, .38);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8);
+    }
+
+    .pv-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 4px;
+      padding: 4px;
+      border: 1px solid rgba(24, 44, 74, .07);
+      border-radius: 11px;
+      background: rgba(255, 255, 255, .5);
+    }
+
+    .pv-tabs button {
+      height: 28px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--ink-3);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: .16s;
+    }
+
+    .pv-tabs button:hover { color: var(--ink-2); }
+
+    .pv-tabs button.on {
+      background: #fff;
+      color: var(--ink);
+      box-shadow: 0 2px 8px -3px rgba(17, 37, 66, .16);
+    }
+
+    .pv-tabs button:focus-visible {
+      outline: 2px solid rgba(37, 99, 235, .35);
+      outline-offset: 1px;
+    }
+
+    /* ---------- 弹窗本体 ---------- */
+    .pv-dlg {
+      width: 420px;
+      max-width: 100%;
+      overflow: hidden;
+      border-radius: 18px;
+      background: #fff;
+      box-shadow:
+        0 32px 70px -32px rgba(10, 26, 45, .42),
+        0 1px 3px rgba(10, 26, 45, .06),
+        0 0 0 1px rgba(20, 42, 72, .04);
+    }
+
+    .pv-dlg h3 {
+      margin: 0;
+      padding: 19px 22px 15px;
+      border-bottom: 1px solid var(--line);
+      font-size: 15px;
+      font-weight: 650;
+      letter-spacing: -.01em;
+    }
+
+    .pv-body {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 17px 22px 18px;
+    }
+
+    .pv-fld {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .pv-fld label {
+      color: #68788a;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .015em;
+    }
+
+    .pv-fld input {
+      width: 100%;
+      height: 38px;
+      padding: 0 12px;
+      border: 1px solid rgba(20, 42, 72, .13);
+      border-radius: 10px;
+      outline: none;
+      background: #fff;
+      color: var(--ink);
+      font-size: 13px;
+      transition: border-color .16s, box-shadow .16s;
+    }
+
+    .pv-fld input:hover { border-color: rgba(20, 42, 72, .24); }
+
+    .pv-fld input:focus {
+      border-color: rgba(37, 99, 235, .55);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, .09);
+    }
+
+    .pv-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .pv-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pv-btn2 {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 34px;
+      padding: 0 13px;
+      border: 1px solid rgba(37, 99, 235, .19);
+      border-radius: 9px;
+      background: rgba(37, 99, 235, .055);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1;
+      text-decoration: none;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background .16s, border-color .16s, box-shadow .16s;
+    }
+
+    .pv-btn2:hover {
+      border-color: rgba(37, 99, 235, .3);
+      background: rgba(37, 99, 235, .1);
+    }
+
+    .pv-btn2:focus-visible {
+      outline: 2px solid rgba(37, 99, 235, .35);
+      outline-offset: 2px;
+    }
+
+    .pv-btn2.is-disabled {
+      opacity: .45;
+      cursor: not-allowed;
+    }
+
+    .pv-guide {
+      margin-left: auto;
+      color: var(--ink-3);
+      font-size: 10.5px;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .pv-guide:hover { color: var(--accent); }
+
+    .pv-perm {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 5px;
+      color: var(--ink-3);
+      font-size: 10px;
+      line-height: 1.6;
+    }
+
+    .pv-permlabel {
+      flex-basis: 100%;
+    }
+
+    .pv-perm code {
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: #f3f6fa;
+      color: #77889c;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 9.5px;
+      white-space: nowrap;
+    }
+
+    .pv-perm .sep { color: #c4cedb; }
+
+    .pv-result {
+      display: flex;
+      gap: 10px;
+      padding: 11px 12px;
+      border: 1px solid transparent;
+      border-radius: 11px;
+      font-size: 11.5px;
+      line-height: 1.55;
+      text-align: left;
+    }
+
+    .pv-result.ok {
+      border-color: rgba(16, 145, 111, .16);
+      background: rgba(16, 145, 111, .065);
+      color: #3a6357;
+    }
+
+    .pv-result.quiet {
+      border-color: #e8eef6;
+      background: #f7f9fc;
+      color: var(--ink-2);
+    }
+
+    .pv-rico {
+      flex: none;
+      width: 19px;
+      height: 19px;
+      margin-top: 1px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+
+    .pv-result.ok .pv-rico {
+      background: #2b9b78;
+      color: #fff;
+    }
+
+    .pv-result.quiet .pv-rico {
+      background: #dfe8f4;
+      color: #65809c;
+    }
+
+    .pv-result b {
+      display: block;
+      color: inherit;
+      font-size: 11.5px;
+      font-weight: 650;
+    }
+
+    .pv-result span {
+      display: block;
+      opacity: .84;
+      font-size: 10.5px;
+    }
+
+    .pv-loading {
+      padding: 2px 0;
+      color: var(--ink-3);
+      font-size: 11px;
+    }
+
+    .pv-err {
+      color: #c94840;
+      font-size: 11px;
+      line-height: 1.65;
+      overflow-wrap: break-word;
+    }
+
+    .pv-errlinks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .pv-authlinkbtn {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      padding: 0 12px;
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 650;
+      line-height: 1;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .pv-authlinkbtn:hover { background: #1d4ed8; }
+
+    .pv-acts {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding: 14px 22px;
+      border-top: 1px solid var(--line);
+      background: #fafcfc;
+    }
+
+    .pv-acts button {
+      height: 32px;
+      padding: 0 15px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: #fff;
+      color: var(--ink-2);
+      font-size: 12px;
+      cursor: pointer;
+      transition: .16s;
+    }
+
+    .pv-acts button:hover { background: #eef5fc; color: var(--ink); }
+
+    .pv-acts .primary {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .pv-acts .primary:hover { background: #1d4ed8; color: #fff; }
+
+    .pv-caption {
+      margin: 0;
+      color: var(--ink-3);
+      font-size: 10.5px;
+    }
+
+    /* ---------- 右侧说明 ---------- */
+    .pv-notes {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .pv-notecard {
+      padding: 18px 18px 19px;
+      border: 1px solid rgba(24, 44, 74, .08);
+      border-radius: 18px;
+      background: rgba(255, 255, 255, .62);
+    }
+
+    .pv-notekicker {
+      margin-bottom: 6px;
+      color: var(--ink-3);
+      font-size: 9.5px;
+      font-weight: 650;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    .pv-notehead {
+      margin: 0 0 13px;
+      font-size: 16px;
+      letter-spacing: -.015em;
+    }
+
+    .pv-notes ol {
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      counter-reset: pv;
+    }
+
+    .pv-notes li {
+      counter-increment: pv;
+      position: relative;
+      padding-left: 27px;
+    }
+
+    .pv-notes li::before {
+      content: counter(pv);
+      position: absolute;
+      top: 1px;
+      left: 0;
+      width: 19px;
+      height: 19px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: rgba(37, 99, 235, .08);
+      color: var(--accent);
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .pv-notes li b {
+      display: block;
+      margin-bottom: 3px;
+      font-size: 12px;
+      font-weight: 650;
+    }
+
+    .pv-notes li span {
+      display: block;
+      color: var(--ink-2);
+      font-size: 11px;
+      line-height: 1.7;
+    }
+
+    .pv-keep {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .pv-keep b { font-size: 11.5px; font-weight: 650; }
+    .pv-keep span { color: var(--ink-3); font-size: 10.5px; line-height: 1.7; }
+
+    .pv-toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translate(-50%, 12px);
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(24, 36, 51, .86);
+      color: #fff;
+      font-size: 11px;
+      opacity: 0;
+      pointer-events: none;
+      transition: .2s;
+    }
+
+    .pv-toast.show { opacity: 1; transform: translate(-50%, 0); }
+  </style>
+</head>
+
+<body>
+  <header class="pv-head">
+    <div class="pv-kicker">MY TAB · UI PREVIEW</div>
+    <h1>飞书连接配置 · 调整预览</h1>
+    <p>只调整排布和视觉层级，功能和链接都不变。切换上方状态，或点「检查数据文件」看看反馈效果。</p>
+  </header>
+
+  <main class="pv-layout">
+    <section class="pv-stage" aria-label="弹窗预览">
+      <div class="pv-tabs" role="tablist" aria-label="弹窗状态预览">
+        <button type="button" class="on" data-state="default" aria-pressed="true">默认</button>
+        <button type="button" data-state="found" aria-pressed="false">已找到</button>
+        <button type="button" data-state="empty" aria-pressed="false">未找到</button>
+        <button type="button" data-state="error" aria-pressed="false">权限不足</button>
+      </div>
+
+      <div class="pv-dlg" role="dialog" aria-modal="true" aria-labelledby="pvTitle">
+        <h3 id="pvTitle">飞书连接配置</h3>
+        <div class="pv-body">
+          <div class="pv-fld">
+            <label for="pvAppId">App ID</label>
+            <input id="pvAppId" value="cli_ab99d9e7f5b9dcb5" spellcheck="false" autocomplete="off" />
+          </div>
+
+          <div class="pv-fld">
+            <label for="pvAppSecret">App Secret</label>
+            <input id="pvAppSecret" type="password" value="demo-secret-0123456789abcdef"
+              spellcheck="false" autocomplete="off" />
+          </div>
+
+          <div class="pv-fld">
+            <label for="pvLink">飞书文档链接</label>
+            <input id="pvLink" spellcheck="false" autocomplete="off"
+              value="https://my.feishu.cn/docx/OnRTdlQO3opUBFxdl3bccck5nG" />
+          </div>
+
+          <div class="pv-controls">
+            <div class="pv-actions">
+              <button type="button" class="pv-btn2" id="pvCheck">检查数据文件</button>
+              <a class="pv-btn2" id="pvAuth" target="_blank" rel="noopener noreferrer"
+                href="https://open.feishu.cn/app/cli_ab99d9e7f5b9dcb5/auth?q=docx:document:write_only,docs:doc,docx:document:readonly&amp;op_from=openapi&amp;token_type=tenant">前往飞书授权 ↗</a>
+              <a class="pv-guide" href="https://my.feishu.cn/docx/E9Uddt6E5oIG4SxPVXOcqphvnAf"
+                target="_blank" rel="noopener noreferrer">配置教程 ↗</a>
+            </div>
+            <div class="pv-perm">
+              <span class="pv-permlabel">同步所需权限</span>
+              <code>docx:document:write_only</code><span class="sep">·</span>
+              <code>docs:doc</code><span class="sep">·</span>
+              <code>docx:document:readonly</code>
+            </div>
+          </div>
+
+          <div class="pv-result ok" data-panel="found" hidden>
+            <span class="pv-rico">✓</span>
+            <div>
+              <b>已找到 2 个 my-tab-data.json，将使用最后一个</b>
+              <span>同步时先与本地合并，再上传新文件并删除旧文件。</span>
+            </div>
+          </div>
+
+          <div class="pv-result quiet" data-panel="empty" hidden>
+            <span class="pv-rico">i</span>
+            <div>
+              <b>文档里还没有 my-tab-data.json</b>
+              <span>保存后点「同步数据」，首次同步会用本地数据自动上传一个。</span>
+            </div>
+          </div>
+
+          <div class="pv-loading" data-panel="loading" hidden>正在查找 my-tab-data.json…</div>
+
+          <div class="pv-err" data-panel="error" hidden>
+            Access denied. One of the following scopes is required: [docx:document] · code 99991672 · log_id logA
+            <div class="pv-errlinks">
+              <a class="pv-authlinkbtn" href="#" target="_blank" rel="noopener noreferrer">前往飞书授权 ↗</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="pv-acts">
+          <button type="button" id="pvCancel">取消</button>
+          <button type="button" class="primary" id="pvSave">保存配置</button>
+        </div>
+      </div>
+
+      <p class="pv-caption">实际弹窗宽 420px · 示例中为已有配置打开时的默认状态</p>
+    </section>
+
+    <aside class="pv-notes">
+      <div class="pv-noteCard">
+        <div class="pv-notekicker">调整重点</div>
+        <h2 class="pv-notehead">更轻，也更整齐</h2>
+        <ol>
+          <li>
+            <b>授权按钮归队</b>
+            <span>从 App ID 下方挪到文档链接下方的操作区，与「检查数据文件」并排；统一成浅色次按钮，只留「保存配置」一个主按钮。</span>
+          </li>
+          <li>
+            <b>权限说明不再挤压换行</b>
+            <span>三个权限放到操作区下方，各自用小标签完整展示，不再被按钮挤成奇怪的断行。</span>
+          </li>
+          <li>
+            <b>去掉初始的灰色占位块</b>
+            <span>「当前已配置文档」提示不再常驻；点击「检查数据文件」后才出现结果卡片。</span>
+          </li>
+          <li>
+            <b>字段标题更自然</b>
+            <span>APP ID / APP SECRET 改回 App ID / App Secret，去掉全大写和宽字距。</span>
+          </li>
+        </ol>
+      </div>
+
+      <div class="pv-noteCard pv-keep">
+        <b>不动的内容</b>
+        <span>字段、三个权限范围、授权链接、检查文件与合并 / 上传流程都不变。权限不足时的授权按钮也保留。</span>
+      </div>
+    </aside>
+  </main>
+
+  <div class="pv-toast" id="pvToast"></div>
+
+  <script>
+    (function () {
+      const SCOPES = ["docx:document:write_only", "docs:doc", "docx:document:readonly"];
+      const tabs = [...document.querySelectorAll(".pv-tabs button")];
+      const panels = [...document.querySelectorAll("[data-panel]")];
+      const appId = document.getElementById("pvAppId");
+      const auth = document.getElementById("pvAuth");
+      const check = document.getElementById("pvCheck");
+      const toast = document.getElementById("pvToast");
+      let checkTimer = 0;
+      let toastTimer = 0;
+
+      function showState(name) {
+        tabs.forEach(t => {
+          const on = t.dataset.state === name;
+          t.classList.toggle("on", on);
+          t.setAttribute("aria-pressed", String(on));
+        });
+        panels.forEach(p => { p.hidden = p.dataset.panel !== name; });
+      }
+
+      function updateAuth() {
+        const id = appId.value.trim();
+        if (!id) {
+          auth.removeAttribute("href");
+          auth.classList.add("is-disabled");
+          auth.setAttribute("aria-disabled", "true");
+          return;
+        }
+        auth.href = "https://open.feishu.cn/app/" + encodeURIComponent(id) +
+          "/auth?q=" + SCOPES.join(",") + "&op_from=openapi&token_type=tenant";
+        auth.classList.remove("is-disabled");
+        auth.removeAttribute("aria-disabled");
+      }
+
+      function say(text) {
+        toast.textContent = text;
+        toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove("show"), 1600);
+      }
+
+      tabs.forEach(t => t.addEventListener("click", () => {
+        clearTimeout(checkTimer);
+        showState(t.dataset.state);
+      }));
+
+      check.addEventListener("click", () => {
+        showState("loading");
+        clearTimeout(checkTimer);
+        checkTimer = setTimeout(() => showState("found"), 650);
+      });
+
+      appId.addEventListener("input", updateAuth);
+      auth.addEventListener("click", e => {
+        if (!appId.value.trim()) {
+          e.preventDefault();
+          say("请先填写 App ID，再前往飞书授权");
+          appId.focus();
+        }
+      });
+      document.getElementById("pvCancel").addEventListener("click", () => say("这是 HTML 预览，不会真的关闭弹窗"));
+      document.getElementById("pvSave").addEventListener("click", () => say("这是 HTML 预览，不会真的保存配置"));
+
+      updateAuth();
+    })();
+  </script>
+</body>
+
+</html>

@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>新标签页 · 工作台</title>
-  <link rel="stylesheet" href="newtab.css?v=2026121042" />
+  <link rel="stylesheet" href="newtab.css?v=2026122121" />
 </head>
 
 <body class="booting">
@@ -124,6 +124,12 @@
         <h4 class="secHead">布局</h4>
 
         <div class="row">
+          <div class="lab"><span>最多列数</span><b id="vMaxcols">5 列</b></div>
+          <input type="range" id="sMaxcols" min="1" max="10" step="1" value="5" />
+          <div class="hint">每个分类最多可放的列数，可设置 1–10 列；调小后超出的列会并入最后一列。</div>
+        </div>
+
+        <div class="row">
           <div class="lab"><span>单列宽度</span><b id="vColw">220 px</b></div>
           <input type="range" id="sColw" min="180" max="460" step="4" value="220" />
           <div class="hint">列宽与列数共同决定内容区总宽度，整体自动居中。</div>
@@ -224,6 +230,28 @@
         </div>
         <div class="hint" id="purgeHint" style="margin-top:8px"></div>
       </section>
+
+      <!-- 关于 -->
+      <section class="sec" data-sec="about">
+        <h4 class="secHead">关于<span class="secSum" id="aboutVersion">v1.11.0</span></h4>
+        <div class="aboutcard">
+          <span class="aboutMark" aria-hidden="true">M</span>
+          <span class="aboutName">
+            <b>My Tab</b>
+            <i>自定义新标签页</i>
+          </span>
+          <a class="aboutRelease" href="https://github.com/anthonyzhao-4926/my_tab/releases"
+             target="_blank" rel="noopener noreferrer" title="在 GitHub 查看版本发布记录"
+             aria-label="在 GitHub 查看 My Tab 版本记录">
+            <span>版本记录</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7 17 17 7M9 7h8v8" />
+            </svg>
+          </a>
+        </div>
+        <div class="abouthint">发布说明与历史版本在 GitHub Releases 查看。</div>
+      </section>
     </div>
   </aside>
 
@@ -235,10 +263,10 @@
   <script src="bridge.js?v=2026121010"></script>
   <script src="imageStore.js?v=2026121010"></script>
   <script src="data.js?v=2026121010"></script>
-  <script src="feishu.js?v=2026121042"></script>
-  <script src="store.js?v=2026121022"></script>
+  <script src="feishu.js?v=2026122110"></script>
+  <script src="store.js?v=2026122018"></script>
   <script src="linkMeta.js?v=2026121010"></script>
-  <script src="newtab.js?v=2026121042"></script>
+  <script src="newtab.js?v=2026122018"></script>
 </body>
 
 </html>
