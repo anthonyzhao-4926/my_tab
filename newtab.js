@@ -1153,11 +1153,7 @@ function renderFlow() {
   if (!cat) {
     flow.style.setProperty("--cols", 1);
     syncStageWidth();
-    flow.innerHTML = `
-      <div class="flow-empty">
-        <div class="fe-t">还没有分类</div>
-        <button class="fe-add" data-act="addfirstcat">＋ 新建分类</button>
-      </div>`;
+    flow.innerHTML = "";
     measureNarrow();
     return;
   }
@@ -1232,11 +1228,6 @@ flow?.addEventListener("click", e => {
 
   const act = op.dataset.act;
   const id = op.dataset.id;
-
-  if (act === "addfirstcat") {
-    document.getElementById("addcat").click();
-    return;
-  }
 
   if (act === "addgroup") {
     openDialog({
