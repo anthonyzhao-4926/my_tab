@@ -220,30 +220,84 @@ function resolveDefaultCategoryId(cats) {
 }
 
 function renderDefaultCategory() {
-  const sel = document.getElementById("sDefaultCat");
+  const pick = document.getElementById("defaultCatPick");
+  const btn = document.getElementById("sDefaultCat");
+  const menu = document.getElementById("defaultCatMenu");
   const label = document.getElementById("vDefaultCat");
-  if (!sel) return;
+  if (!pick || !btn || !menu) return;
   const list = Store.categories();
   if (prefs.defaultCategoryId && !list.some(c => c.id === prefs.defaultCategoryId)) {
     prefs.defaultCategoryId = "";
     savePrefs();
   }
   const curId = prefs.defaultCategoryId || "";
-  sel.innerHTML = `<option value="">自动（第一个分类）</option>` +
-    list.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
-  sel.value = curId;
-  if (label) {
-    const hit = list.find(c => c.id === curId);
-    label.textContent = hit ? hit.name : "自动";
+  const cur = list.find(c => c.id === curId);
+  const autoName = "自动（第一个分类）";
+  const displayName = cur ? cur.name : autoName;
+  const arrow = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
+  btn.innerHTML = `
+      <span class="cs-ic">${esc(displayName.slice(0, 1))}</span>
+      <span class="cs-nm">${esc(displayName)}</span>
+      <span class="cs-arrow">${arrow}</span>`;
+  if (label) label.textContent = cur ? cur.name : "自动";
+
+  const options = [{ id: "", name: autoName }, ...list.map(c => ({ id: c.id, name: c.name }))];
+  menu.innerHTML = options.map(o => {
+    const on = o.id === curId;
+    return `<button type="button" class="catselect-opt${on ? " on" : ""}" data-cat-id="${esc(o.id)}"
+        role="option" aria-selected="${on ? "true" : "false"}">
+      <span class="cs-ic">${esc(o.name.slice(0, 1))}</span>
+      <span class="cs-nm">${esc(o.name)}</span>
+      <span class="cs-ck">✓</span>
+    </button>`;
+  }).join("");
+}
+
+const defaultCatPick = document.getElementById("defaultCatPick");
+const defaultCatBtn = document.getElementById("sDefaultCat");
+const defaultCatMenu = document.getElementById("defaultCatMenu");
+
+function setDefaultCategoryMenu(open) {
+  if (!defaultCatPick || !defaultCatBtn) return;
+  defaultCatPick.classList.toggle("open", !!open);
+  defaultCatBtn.setAttribute("aria-expanded", String(!!open));
+  if (open && defaultCatMenu) {
+    const cur = defaultCatMenu.querySelector(".catselect-opt.on");
+    if (cur) setTimeout(() => cur.scrollIntoView({ block: "nearest" }), 0);
   }
 }
 
-document.getElementById("sDefaultCat")?.addEventListener("change", e => {
-  prefs.defaultCategoryId = e.target.value || "";
+function closeDefaultCategoryMenu() {
+  if (!defaultCatPick || !defaultCatPick.classList.contains("open")) return false;
+  setDefaultCategoryMenu(false);
+  return true;
+}
+
+function chooseDefaultCategory(id) {
+  prefs.defaultCategoryId = id || "";
   savePrefs();
   renderDefaultCategory();
+  setDefaultCategoryMenu(false);
   const hit = Store.findCategory(prefs.defaultCategoryId);
   toast(hit ? `默认分类已设为「${hit.name}」` : "默认分类已设为自动");
+}
+
+defaultCatBtn?.addEventListener("click", e => {
+  e.stopPropagation();
+  setDefaultCategoryMenu(!defaultCatPick.classList.contains("open"));
+});
+
+defaultCatMenu?.addEventListener("click", e => {
+  const opt = e.target.closest("[data-cat-id]");
+  if (!opt) return;
+  chooseDefaultCategory(opt.dataset.catId);
+});
+
+document.addEventListener("click", e => {
+  if (!defaultCatPick || !defaultCatPick.classList.contains("open")) return;
+  if (defaultCatPick.contains(e.target)) return;
+  setDefaultCategoryMenu(false);
 });
 
 function applyBg() {
@@ -449,7 +503,7 @@ const drawer = document.getElementById("drawer");
 const dmask = document.getElementById("dmask");
 
 function openDrawer() { closeInbox(); drawer.classList.add("open"); dmask.classList.add("open"); refreshPurgeHint(); }
-function closeDrawer() { drawer.classList.remove("open"); dmask.classList.remove("open"); }
+function closeDrawer() { closeDefaultCategoryMenu(); drawer.classList.remove("open"); dmask.classList.remove("open"); }
 
 document.getElementById("fab").onclick = openDrawer;
 document.getElementById("closeDrawer").onclick = closeDrawer;
@@ -741,6 +795,7 @@ mask?.addEventListener("mousedown", e => { if (e.target === mask) closeDialog();
 
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
+  if (closeDefaultCategoryMenu()) return;
   if (mask.classList.contains("open")) { closeDialog(); return; }
   if (drawer.classList.contains("open")) { closeDrawer(); return; }
   if (inboxEl.classList.contains("open")) closeInbox();

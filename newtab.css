@@ -2030,29 +2030,160 @@
     box-shadow: 0 1px 4px rgba(17, 37, 66, .28);
   }
 
-  .row select {
-    width: 100%;
-    height: 34px;
-    border: 1px solid var(--line);
-    border-radius: 9px;
-    padding: 0 10px;
-    background: rgba(255, 255, 255, .7);
-    color: var(--ink);
-    font-family: inherit;
-    font-size: 12px;
-    outline: none;
-    cursor: pointer;
-    transition: border-color .16s, box-shadow .16s, background .16s;
+  /* 默认分类：与设置面板卡片 / 引擎选择器统一风格的自定义下拉 */
+  .catselect {
+    position: relative;
   }
 
-  .row select:hover {
+  .catselect-btn {
+    width: 100%;
+    min-height: 38px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 6px 9px;
+    background: rgba(255, 255, 255, .7);
+    color: var(--ink-2);
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 12px;
+    text-align: left;
+    transition: .16s;
+  }
+
+  .catselect-btn:hover {
     background: #fff;
+    color: var(--ink);
     border-color: rgba(20, 42, 72, .22);
   }
 
-  .row select:focus {
+  .catselect-btn:focus-visible {
+    outline: none;
     border-color: var(--accent);
     box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
+  }
+
+  .catselect.open .catselect-btn {
+    background: #fff;
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, .09);
+  }
+
+  .catselect-btn .cs-ic,
+  .catselect-opt .cs-ic {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    background: rgba(20, 42, 72, .06);
+    color: var(--ink-2);
+    font-size: 10px;
+    font-weight: 650;
+  }
+
+  .catselect-btn .cs-ic {
+    background: rgba(37, 99, 235, .14);
+    color: var(--accent);
+  }
+
+  .catselect-btn .cs-nm,
+  .catselect-opt .cs-nm {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .catselect-btn .cs-arrow {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    display: grid;
+    place-items: center;
+    color: var(--ink-3);
+    transition: transform .18s;
+  }
+
+  .catselect-btn .cs-arrow svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  .catselect.open .catselect-btn .cs-arrow {
+    transform: rotate(180deg);
+    color: var(--accent);
+  }
+
+  .catselect-menu {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 30;
+    display: none;
+    max-height: 236px;
+    overflow: auto;
+    padding: 5px;
+    border: 1px solid rgba(20, 42, 72, .1);
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 18px 38px -18px rgba(17, 37, 66, .4), 0 2px 6px rgba(17, 37, 66, .06);
+  }
+
+  .catselect.open .catselect-menu {
+    display: block;
+    animation: fadein .14s ease both;
+  }
+
+  .catselect-opt {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: 0;
+    border-radius: 8px;
+    padding: 7px 8px;
+    background: none;
+    color: var(--ink-2);
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 12px;
+    text-align: left;
+    transition: background .14s, color .14s;
+  }
+
+  .catselect-opt:hover {
+    background: var(--soft);
+    color: var(--ink);
+  }
+
+  .catselect-opt.on {
+    background: rgba(37, 99, 235, .09);
+    color: var(--accent);
+  }
+
+  .catselect-opt.on .cs-ic {
+    background: rgba(37, 99, 235, .16);
+    color: var(--accent);
+  }
+
+  .catselect-opt .cs-ck {
+    margin-left: auto;
+    flex: none;
+    font-size: 10px;
+    color: var(--accent);
+    opacity: 0;
+    transition: opacity .14s;
+  }
+
+  .catselect-opt.on .cs-ck {
+    opacity: 1;
   }
 
   #vDefaultCat {
