@@ -1,5 +1,8 @@
 # My Tab · 自定义新标签页
 
+[![版本](https://img.shields.io/github/v/release/anthonyzhao-4926/my_tab?style=flat-square&label=%E7%89%88%E6%9C%AC)](https://github.com/anthonyzhao-4926/my_tab/releases)
+[![下载](https://img.shields.io/github/downloads/anthonyzhao-4926/my_tab/total?style=flat-square&label=%E4%B8%8B%E8%BD%BD)](https://github.com/anthonyzhao-4926/my_tab/releases)
+
 把浏览器新标签页变成一张真正顺手的书签工作台：分类收纳、分组摆放、拖拽整理，还能收集临时链接、换喜欢的背景，并可选把数据同步到飞书。
 
 ![My Tab 新标签页：多列分组书签工作台](docs/screenshot.png)
@@ -23,7 +26,7 @@
 
 > 需要 Chrome 102+；Edge、Brave 等 Chromium 内核浏览器同样可用。
 
-1. 下载并解压本项目，放到一个固定位置（加载后不要删除或移动这个文件夹）。
+1. 前往 [Releases](https://github.com/anthonyzhao-4926/my_tab/releases) 下载最新的 zip 包并解压（也可以直接克隆本仓库），放到一个固定位置（加载后不要删除或移动这个文件夹）。
 2. 打开 `chrome://extensions/`，开启右上角「开发者模式」。
 3. 点击「加载已解压的扩展程序」，选择项目文件夹。
 4. 打开新标签页即可使用；也可以点击工具栏的 My Tab 图标随时打开。
