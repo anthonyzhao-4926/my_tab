@@ -1031,7 +1031,9 @@ function renderNav() {
         </button>
         <span class="catops">
           <button data-act="renamecat" data-id="${c.id}" title="重命名">✎</button>
-          <button data-act="delcat" data-id="${c.id}" title="删除分类">✕</button>
+          <button data-act="delcat" data-id="${c.id}"
+                  title="${list.length <= 1 ? "至少保留一个分类" : "删除分类"}"
+                  ${list.length <= 1 ? "disabled" : ""}>✕</button>
         </span>
       </li>`).join("");
   renderDefaultCategory();
@@ -1052,8 +1054,15 @@ document.getElementById("navlist")?.addEventListener("click", e => {
         onSave: v => { Store.renameCategory(id, v.name); renderNav(); renderFlow(); }
       });
     } else {
+      if (Store.categories().length <= 1) {
+        toast("至少保留一个分类");
+        return;
+      }
       confirmDialog("删除分类", `「${cat.name}」及其下所有分组与条目都会被删除，确定吗？`, () => {
-        Store.removeCategory(id);
+        if (!Store.removeCategory(id)) {
+          toast("至少保留一个分类");
+          return;
+        }
         renderNav(); renderFlow();
         toast("已删除分类");
       });

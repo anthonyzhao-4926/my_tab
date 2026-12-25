@@ -450,7 +450,9 @@
 
   function removeCategory(catId) {
     const cat = state.categories.find(c => c.id === catId && !isDeleted(c));
-    if (!cat) return;
+    if (!cat) return false;
+    /* 至少保留一个可见分类：最后一个分类不允许删除 */
+    if (!state.categories.some(c => c.id !== catId && !isDeleted(c))) return false;
     const at = Date.now();
     markSoftDeleted(cat, at);
     (cat.columns || []).forEach(col => (col.groups || []).forEach(g => {
@@ -458,6 +460,7 @@
       (g.links || []).forEach(l => markSoftDeleted(l, at));
     }));
     commit();
+    return true;
   }
 
   /* 调整分类顺序：toIndex 是拖动分类在「其余可见分类」中的落点下标。

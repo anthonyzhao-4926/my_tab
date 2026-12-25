@@ -331,6 +331,16 @@
     color: #d0564e
   }
 
+  .nav li .catops button:disabled {
+    opacity: .35;
+    cursor: not-allowed;
+  }
+
+  .nav li .catops button:disabled:hover {
+    background: rgba(20, 42, 72, .08);
+    color: var(--ink-2);
+  }
+
   .nav .addcat {
     margin-top: 6px;
     width: 100%;
