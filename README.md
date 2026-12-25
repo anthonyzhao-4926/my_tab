@@ -2,6 +2,7 @@
 
 [![版本](https://img.shields.io/github/v/release/anthonyzhao-4926/my_tab?style=flat&label=%E7%89%88%E6%9C%AC&labelColor=182433&color=2563eb&cacheSeconds=3600)](https://github.com/anthonyzhao-4926/my_tab/releases)
 [![总下载](https://img.shields.io/github/downloads/anthonyzhao-4926/my_tab/total?style=flat&label=%E6%80%BB%E4%B8%8B%E8%BD%BD&labelColor=182433&color=2563eb&cacheSeconds=3600)](https://github.com/anthonyzhao-4926/my_tab/releases)
+[![开源协议](https://img.shields.io/github/license/anthonyzhao-4926/my_tab?style=flat&label=%E5%BC%80%E6%BA%90%E5%8D%8F%E8%AE%AE&labelColor=182433&color=2563eb&cacheSeconds=3600)](LICENSE)
 
 把浏览器新标签页变成一张真正顺手的书签工作台：分类收纳、分组摆放、拖拽整理，还能收集临时链接、换喜欢的背景，并可选把数据同步到飞书。
 
@@ -101,6 +102,10 @@
 - **一键升级失败？** 确认选择的是加载扩展时使用的文件夹（里面直接有 `manifest.json`）；如果扩展文件夹被移动或删除，重新点「一键升级」选择一次即可。若浏览器不支持网页写入目录，可点「查看更新说明」前往 GitHub Releases 手动下载覆盖。
 - **数据会丢吗？** 卸载扩展或清除浏览器数据会丢，建议定期导出或开启飞书同步。
 - **可以多台电脑共用吗？** 可以用导出 / 导入 JSON，或开启飞书同步。
+
+## 开源协议
+
+本项目采用 [GNU General Public License v3.0（GPL-3.0）](LICENSE) 开源，详见 [LICENSE](LICENSE) 文件。
 
 ---
 
