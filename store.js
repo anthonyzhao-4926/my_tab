@@ -291,11 +291,6 @@
       data.version = SCHEMA;
     }
 
-    /* 所有分类都被软删（或导入的数据没有分类）时补一个空分类，避免界面空白 */
-    if (!data.categories.some(c => !isDeleted(c))) {
-      data.categories.push(seed().categories[0]);
-    }
-
     return data;
   }
 
@@ -462,10 +457,6 @@
       markSoftDeleted(g, at);
       (g.links || []).forEach(l => markSoftDeleted(l, at));
     }));
-    /* 所有分类都软删后，补一个空分类，避免界面没有可展示的分类 */
-    if (!state.categories.some(c => !isDeleted(c))) {
-      state.categories.push(seed().categories[0]);
-    }
     commit();
   }
 
@@ -1472,11 +1463,6 @@
       return false;
     });
 
-    /* 清理后没有可见分类时补一个空分类，避免界面空白 */
-    if (!state.categories.some(c => !isDeleted(c))) {
-      state.categories.push(seed().categories[0]);
-    }
-
     state.purged = purged;
     state = normalize(state);
     removed.total = removed.cats + removed.groups + removed.links + removed.inbox;
@@ -1568,11 +1554,6 @@
     const skip = deletedIds(merged);
     /* 3) 远端已彻底清理的本地软删项：本地也彻底删除 */
     dropRemoteCleaned(merged, li, ri);
-
-    /* 所有分类都被删除 / 清理时补一个空分类，避免界面没有可展示的分类 */
-    if (!merged.categories.some(c => !isDeleted(c))) {
-      merged.categories.push(seed().categories[0]);
-    }
 
     /* 清理抑制表只属于本机，继续保留到同步写回成功 */
     merged.purged = localPurged;

@@ -1149,9 +1149,19 @@ function toggleGroupCollapse(id) {
 
 function renderFlow() {
   const cat = Store.findCategory(current);
-  if (!cat) return;
-
   const flow = document.getElementById("flow");
+  if (!cat) {
+    flow.style.setProperty("--cols", 1);
+    syncStageWidth();
+    flow.innerHTML = `
+      <div class="flow-empty">
+        <div class="fe-t">还没有分类</div>
+        <button class="fe-add" data-act="addfirstcat">＋ 新建分类</button>
+      </div>`;
+    measureNarrow();
+    return;
+  }
+
   /* 软删项保留在数据里，但界面上不占列 / 不占位 */
   const liveCols = cat.columns
     .map(col => ({ col, groups: col.groups.filter(g => !softDeleted(g)) }))
@@ -1222,6 +1232,11 @@ flow?.addEventListener("click", e => {
 
   const act = op.dataset.act;
   const id = op.dataset.id;
+
+  if (act === "addfirstcat") {
+    document.getElementById("addcat").click();
+    return;
+  }
 
   if (act === "addgroup") {
     openDialog({
