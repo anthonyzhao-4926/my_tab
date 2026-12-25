@@ -150,6 +150,7 @@ function initSections() {
    并在关于区显示轻量文字，不弹窗、不 toast、不自动打开设置 */
 const aboutVersionEl = document.getElementById("aboutVersion");
 const fabSettingsEl = document.getElementById("fab");
+const aboutUpdateEl = document.getElementById("aboutUpdate");
 const updateStatusEl = document.getElementById("updateStatus");
 const updateActionsEl = document.getElementById("updateActions");
 const btnCheckUpdate = document.getElementById("btnCheckUpdate");
@@ -203,6 +204,7 @@ function renderUpdateIndicator() {
     fabSettingsEl.classList.toggle("has-update", newer);
     fabSettingsEl.title = newer ? `设置 · 发现新版本 ${verLabel}` : "设置";
   }
+  if (aboutUpdateEl) aboutUpdateEl.classList.toggle("has-update", newer);
   if (updateActionsEl) updateActionsEl.hidden = !newer;
   if (updateNotesLink) {
     updateNotesLink.href = newer && prefs.updateLatestUrl
@@ -252,7 +254,7 @@ async function checkForUpdate({ manual = false } = {}) {
     } else if (manual) {
       setUpdateStatus(`已是最新版本 v${appVersion()}`, "ok");
     } else if (updateStatusEl && updateStatusEl.classList.contains("new")) {
-      setUpdateStatus("", "");
+      setUpdateStatus("检查是否有新版本", "");
     }
   } catch (err) {
     /* 自动检查失败保持静默；记录本次尝试时间，避免每次打开新标签页都请求 */
