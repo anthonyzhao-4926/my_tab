@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>新标签页 · 工作台</title>
-  <link rel="stylesheet" href="newtab.css?v=2026122607" />
+  <link rel="stylesheet" href="newtab.css?v=2026122610" />
 </head>
 
 <body class="booting">
@@ -124,6 +124,12 @@
         <h4 class="secHead">布局</h4>
 
         <div class="row">
+          <div class="lab"><span>默认分类</span><b id="vDefaultCat">自动</b></div>
+          <select id="sDefaultCat" aria-label="默认分类"></select>
+          <div class="hint">打开新标签页时默认进入该分类；选择「自动」时进入排在最前的分类。</div>
+        </div>
+
+        <div class="row">
           <div class="lab"><span>最多列数</span><b id="vMaxcols">5 列</b></div>
           <input type="range" id="sMaxcols" min="1" max="10" step="1" value="5" />
           <div class="hint">每个分类最多可放的列数，可设置 1–10 列；调小后超出的列会并入最后一列。</div>
@@ -233,7 +239,7 @@
 
       <!-- 关于 -->
       <section class="sec" data-sec="about">
-        <h4 class="secHead">关于<span class="secSum" id="aboutVersion">v1.12.0</span></h4>
+        <h4 class="secHead">关于<span class="secSum" id="aboutVersion">v1.13.0</span></h4>
         <div class="aboutcard">
           <span class="aboutMark" aria-hidden="true">M</span>
           <span class="aboutName">
@@ -264,9 +270,9 @@
   <script src="imageStore.js?v=2026121010"></script>
   <script src="data.js?v=2026121010"></script>
   <script src="feishu.js?v=2026122110"></script>
-  <script src="store.js?v=2026122604"></script>
+  <script src="store.js?v=2026122610"></script>
   <script src="linkMeta.js?v=2026121010"></script>
-  <script src="newtab.js?v=2026122605"></script>
+  <script src="newtab.js?v=2026122610"></script>
 </body>
 
 </html>

@@ -240,6 +240,9 @@
     color: var(--ink-2);
     font-size: 12px;
     transition: .16s;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
   }
 
   .nav li button.cat .ic {
@@ -279,6 +282,10 @@
     background: rgba(37, 99, 235, .16);
     color: var(--accent);
     box-shadow: inset 0 0 0 1.5px rgba(37, 99, 235, .55);
+  }
+
+  .nav li button.cat.cat-dragging {
+    opacity: .32
   }
 
   .nav li button.cat.on .ic {
@@ -664,6 +671,69 @@
 
   .drag-ghost.over-page {
     opacity: .82
+  }
+
+  /* 左栏分类拖拽：跟随指针的分类副本与插入位置横线 */
+  .drag-ghost.cat-drag-ghost {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 8px;
+    border: 1px solid rgba(37, 99, 235, .28);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, .96);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 12px;
+    text-align: left;
+    cursor: grabbing;
+  }
+
+  .cat-drag-ghost .ic {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    background: var(--accent);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 650;
+  }
+
+  .cat-drag-ghost .nm {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cat-insert-line {
+    position: fixed;
+    z-index: 260;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--accent);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .7);
+    pointer-events: none;
+    display: none;
+  }
+
+  .cat-insert-line.on {
+    display: block;
+  }
+
+  .cat-insert-line::before {
+    content: "";
+    position: absolute;
+    left: -2px;
+    top: -2px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
   }
 
   /* 拖分组时的插入位置提示：横线 + 「松开放在这里」标签 */
@@ -1958,6 +2028,38 @@
     border: 1.5px solid var(--accent);
     cursor: grab;
     box-shadow: 0 1px 4px rgba(17, 37, 66, .28);
+  }
+
+  .row select {
+    width: 100%;
+    height: 34px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 0 10px;
+    background: rgba(255, 255, 255, .7);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 12px;
+    outline: none;
+    cursor: pointer;
+    transition: border-color .16s, box-shadow .16s, background .16s;
+  }
+
+  .row select:hover {
+    background: #fff;
+    border-color: rgba(20, 42, 72, .22);
+  }
+
+  .row select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
+  }
+
+  #vDefaultCat {
+    max-width: 55%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .row .hint {

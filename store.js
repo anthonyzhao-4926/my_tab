@@ -472,13 +472,24 @@
     commit();
   }
 
-  function moveCategory(catId, delta) {
-    const i = state.categories.findIndex(c => c.id === catId);
-    const j = i + delta;
-    if (i < 0 || j < 0 || j >= state.categories.length) return;
-    const [cat] = state.categories.splice(i, 1);
-    state.categories.splice(j, 0, cat);
+  /* 调整分类顺序：toIndex 是拖动分类在「其余可见分类」中的落点下标。
+     软删分类保留在原数组槽位里，只重排可见分类，界面与同步都按可见顺序。 */
+  function moveCategory(catId, toIndex) {
+    const live = state.categories.filter(c => !isDeleted(c));
+    const cat = live.find(c => c.id === catId);
+    if (!cat) return false;
+    const from = live.indexOf(cat);
+    const others = live.filter(c => c !== cat);
+    let at = (toIndex === undefined || toIndex === null)
+      ? others.length : Math.round(Number(toIndex));
+    if (!Number.isFinite(at)) at = others.length;
+    at = Math.max(0, Math.min(others.length, at));
+    if (at === from) return false;
+    others.splice(at, 0, cat);
+    let k = 0;
+    state.categories = state.categories.map(c => isDeleted(c) ? c : others[k++]);
     commit();
+    return true;
   }
 
   /* ---------------- 列 ---------------- */
