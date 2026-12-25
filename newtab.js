@@ -43,7 +43,12 @@ const DEFAULTS = {
   defaultCategoryId: "",
   secOpen: {},
   fsLastSync: 0,
-  fsDocLink: ""
+  fsDocLink: "",
+  updateLastCheck: 0,
+  updateLatestVersion: "",
+  updateLatestTag: "",
+  updateLatestUrl: "",
+  updateLatestDate: ""
 };
 
 let prefs = { ...DEFAULTS };
@@ -140,16 +145,192 @@ function initSections() {
   });
 }
 
+/* ===================== 关于 · 版本检查与弱提示 ===================== */
+/* 自动检查每天最多一次；发现新版本只在设置按钮 / 关于标题上点一个小圆点，
+   并在关于区显示轻量文字，不弹窗、不 toast、不自动打开设置 */
+const aboutVersionEl = document.getElementById("aboutVersion");
+const fabSettingsEl = document.getElementById("fab");
+const aboutUpdateEl = document.getElementById("aboutUpdate");
+const updateStatusEl = document.getElementById("updateStatus");
+const updateActionsEl = document.getElementById("updateActions");
+const btnCheckUpdate = document.getElementById("btnCheckUpdate");
+const btnUpgrade = document.getElementById("btnUpgrade");
+const updateNotesLink = document.getElementById("updateNotesLink");
+const UPDATE_RELEASES_URL = "https://github.com/anthonyzhao-4926/my_tab/releases";
+const UPDATE_CHECK_INTERVAL = 24 * 60 * 60 * 1000;
+const UPDATE_AUTO_DELAY = 1600;
+
+let updateChecking = false;
+let updateUpgrading = false;
+
+function appVersion() {
+  const v = (typeof Updater !== "undefined" && Updater.currentVersion)
+    ? Updater.currentVersion() : "";
+  if (v) return v;
+  return aboutVersionEl ? aboutVersionEl.textContent.replace(/^v/i, "").trim() : "";
+}
+
 /* 关于区显示扩展清单里的真实版本号；普通网页预览时保留 HTML 默认文本 */
 function applyAboutVersion() {
-  const el = document.getElementById("aboutVersion");
-  if (!el) return;
+  const v = appVersion();
+  if (aboutVersionEl && v) aboutVersionEl.textContent = "v" + v;
+}
+
+function hasNewerVersion() {
+  if (typeof Updater === "undefined") return false;
+  const current = appVersion();
+  const latest = prefs.updateLatestVersion || "";
+  return !!latest && !!current && Updater.compareVersions(latest, current) > 0;
+}
+
+function setUpdateStatus(text, kind) {
+  if (!updateStatusEl) return;
+  updateStatusEl.textContent = text || "";
+  updateStatusEl.className = "updateStatus" + (kind ? " " + kind : "");
+}
+
+function renderUpdateIndicator() {
+  const current = appVersion();
+  if (aboutVersionEl && current) aboutVersionEl.textContent = "v" + current;
+  const latest = prefs.updateLatestVersion || "";
+  const newer = hasNewerVersion();
+  const verLabel = newer ? "v" + latest : "";
+
+  if (aboutVersionEl) {
+    aboutVersionEl.classList.toggle("has-update", newer);
+    aboutVersionEl.title = newer ? `发现新版本 ${verLabel}` : "";
+  }
+  if (fabSettingsEl) {
+    fabSettingsEl.classList.toggle("has-update", newer);
+    fabSettingsEl.title = newer ? `设置 · 发现新版本 ${verLabel}` : "设置";
+  }
+  if (aboutUpdateEl) aboutUpdateEl.classList.toggle("has-update", newer);
+  if (updateActionsEl) updateActionsEl.hidden = !newer;
+  if (updateNotesLink) {
+    updateNotesLink.href = newer && prefs.updateLatestUrl
+      ? prefs.updateLatestUrl : UPDATE_RELEASES_URL;
+    updateNotesLink.textContent = newer
+      ? `查看 v${latest} 更新说明 ↗` : "查看版本记录 ↗";
+  }
+  if (btnUpgrade && !updateUpgrading) {
+    btnUpgrade.disabled = !newer;
+    btnUpgrade.textContent = "一键升级";
+  }
+  if (btnCheckUpdate && !updateChecking && !updateUpgrading) {
+    btnCheckUpdate.disabled = false;
+    btnCheckUpdate.textContent = "检查更新";
+  }
+}
+
+function saveUpdateInfo(rel) {
+  prefs.updateLastCheck = Date.now();
+  if (rel) {
+    prefs.updateLatestVersion = rel.version || "";
+    prefs.updateLatestTag = rel.tag || rel.version || "";
+    prefs.updateLatestUrl = rel.url || "";
+    prefs.updateLatestDate = rel.publishedAt || "";
+  }
+  savePrefs();
+}
+
+async function checkForUpdate({ manual = false } = {}) {
+  if (updateChecking || updateUpgrading) return;
+  if (typeof Updater === "undefined") {
+    if (manual) setUpdateStatus("更新模块未加载", "err");
+    return;
+  }
+  updateChecking = true;
+  if (btnCheckUpdate) {
+    btnCheckUpdate.disabled = true;
+    btnCheckUpdate.textContent = "检查中…";
+  }
+  if (manual) setUpdateStatus("正在检查最新版本…", "busy");
   try {
-    const manifest = (typeof chrome !== "undefined" && chrome.runtime &&
-      typeof chrome.runtime.getManifest === "function")
-      ? chrome.runtime.getManifest() : null;
-    if (manifest && manifest.version) el.textContent = "v" + manifest.version;
-  } catch (e) { /* 非扩展环境忽略 */ }
+    const rel = await Updater.checkLatest();
+    saveUpdateInfo(rel);
+    renderUpdateIndicator();
+    if (hasNewerVersion()) {
+      setUpdateStatus(`发现新版本 v${rel.version}，可一键升级`, "new");
+    } else if (manual) {
+      setUpdateStatus(`已是最新版本 v${appVersion()}`, "ok");
+    } else if (updateStatusEl && updateStatusEl.classList.contains("new")) {
+      setUpdateStatus("检查是否有新版本", "");
+    }
+  } catch (err) {
+    /* 自动检查失败保持静默；记录本次尝试时间，避免每次打开新标签页都请求 */
+    prefs.updateLastCheck = Date.now();
+    savePrefs();
+    if (manual) {
+      const msg = (err && err.message) ? err.message : "网络异常";
+      setUpdateStatus("检查更新失败：" + msg, "err");
+    }
+  } finally {
+    updateChecking = false;
+    if (btnCheckUpdate) {
+      btnCheckUpdate.disabled = updateUpgrading;
+      btnCheckUpdate.textContent = "检查更新";
+    }
+  }
+}
+
+function setUpgradeBusy(busy) {
+  updateUpgrading = busy;
+  if (btnUpgrade) {
+    btnUpgrade.disabled = busy || !hasNewerVersion();
+    if (!busy) btnUpgrade.textContent = "一键升级";
+  }
+  if (btnCheckUpdate) btnCheckUpdate.disabled = busy || updateChecking;
+}
+
+async function startUpgrade() {
+  if (updateUpgrading || updateChecking) return;
+  if (typeof Updater === "undefined" || !hasNewerVersion()) return;
+  const version = prefs.updateLatestVersion || "";
+  const tag = prefs.updateLatestTag || version;
+  if (!tag) {
+    setUpdateStatus("缺少版本信息，请重新检查更新", "err");
+    return;
+  }
+  setUpgradeBusy(true);
+  if (btnUpgrade) btnUpgrade.textContent = "升级中…";
+  try {
+    const res = await Updater.upgrade({
+      tag,
+      version,
+      onStatus: (text, kind) => setUpdateStatus(text, kind || "busy")
+    });
+    setUpdateStatus(`已更新到 v${res.version}，正在重新加载扩展…`, "ok");
+    if (btnUpgrade) btnUpgrade.textContent = "正在重新加载…";
+    setTimeout(() => {
+      if (Updater.reloadExtension()) return;
+      updateUpgrading = false;
+      setUpgradeBusy(false);
+      renderUpdateIndicator();
+      setUpdateStatus("文件已更新，请在扩展管理页重新加载 My Tab", "ok");
+    }, 700);
+  } catch (err) {
+    updateUpgrading = false;
+    setUpgradeBusy(false);
+    renderUpdateIndicator();
+    const cancelled = err && err.code === "CANCELLED";
+    setUpdateStatus((err && err.message) || "升级失败", cancelled ? "" : "err");
+  }
+}
+
+function initUpdateUI() {
+  applyAboutVersion();
+  renderUpdateIndicator();
+  if (btnCheckUpdate) btnCheckUpdate.onclick = () => checkForUpdate({ manual: true });
+  if (btnUpgrade) btnUpgrade.onclick = startUpgrade;
+  if (hasNewerVersion()) {
+    setUpdateStatus(`发现新版本 v${prefs.updateLatestVersion}，可一键升级`, "new");
+  }
+  const last = Number(prefs.updateLastCheck) || 0;
+  if (Date.now() - last < UPDATE_CHECK_INTERVAL) return;
+  setTimeout(() => {
+    if (updateChecking || updateUpgrading) return;
+    checkForUpdate({ manual: false });
+  }, UPDATE_AUTO_DELAY);
 }
 
 /* ===================== 应用设置 ===================== */
@@ -2972,7 +3153,7 @@ async function boot() {
     if (!current && initialCats.length) current = resolveDefaultCategoryId(initialCats);
 
     initSections();
-    applyAboutVersion();
+    initUpdateUI();
     applyLayout();
     applyBg();
     restoreCustomBg();   // 不 await：先用缩略图完成首屏渲染，高清图就绪后无缝替换

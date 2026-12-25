@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>新标签页 · 工作台</title>
-  <link rel="stylesheet" href="newtab.css?v=2026122616" />
+  <link rel="stylesheet" href="newtab.css?v=2026122618" />
 </head>
 
 <body class="booting">
@@ -243,10 +243,10 @@
 
       <!-- 关于 -->
       <section class="sec" data-sec="about">
-        <h4 class="secHead">关于<span class="secSum" id="aboutVersion">v1.13.0</span></h4>
-        <div class="aboutcard">
-          <span class="aboutMark" aria-hidden="true">M</span>
-          <span class="aboutName">
+        <h4 class="secHead">关于<span class="secSum" id="aboutVersion">v1.14.0</span></h4>
+        <div class="aboutHero">
+          <img class="aboutIcon" src="icons/icon128.png" alt="" aria-hidden="true" />
+          <span class="aboutInfo">
             <b>My Tab</b>
             <i>自定义新标签页</i>
           </span>
@@ -260,7 +260,17 @@
             </svg>
           </a>
         </div>
-        <div class="abouthint">发布说明与历史版本在 GitHub Releases 查看。</div>
+        <div class="aboutUpdate" id="aboutUpdate">
+          <div class="aboutUpdateRow">
+            <span class="updateStatus" id="updateStatus" role="status" aria-live="polite">检查是否有新版本</span>
+            <button type="button" class="updateCheckBtn" id="btnCheckUpdate">检查更新</button>
+          </div>
+          <div class="updateActions" id="updateActions" hidden>
+            <button type="button" class="updateUpgradeBtn" id="btnUpgrade">一键升级</button>
+            <a class="updateNotes" id="updateNotesLink" href="https://github.com/anthonyzhao-4926/my_tab/releases"
+               target="_blank" rel="noopener noreferrer">查看更新说明 ↗</a>
+          </div>
+        </div>
       </section>
     </div>
   </aside>
@@ -276,7 +286,8 @@
   <script src="feishu.js?v=2026122110"></script>
   <script src="store.js?v=2026122615"></script>
   <script src="linkMeta.js?v=2026121010"></script>
-  <script src="newtab.js?v=2026122616"></script>
+  <script src="updater.js?v=2026122617"></script>
+  <script src="newtab.js?v=2026122618"></script>
 </body>
 
 </html>
