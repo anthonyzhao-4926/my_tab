@@ -1082,6 +1082,7 @@ function renderFlow() {
 
   flow.innerHTML = liveCols.map(({ col, groups }) => `
       <div class="col" data-col="${col.id}">
+        <button class="colgrip" type="button" title="拖动调整列顺序" aria-label="拖动调整列顺序">${GRIP_SVG}</button>
         ${groups.map(g => renderGroup(g, col.id)).join("")}
         <button class="coladd" data-act="addgroup" data-id="${col.id}" title="在此列添加分组">＋</button>
       </div>`).join("");
@@ -1253,12 +1254,16 @@ let suppressClickUntil = 0;
 flow?.addEventListener("pointerdown", e => {
   if (e.button !== 0) return;
   if (e.target.closest(".ops button, .lops button, .chev")) return;
+  const colGrip = e.target.closest(".colgrip");
+  const colEl = colGrip && colGrip.closest(".col");
   const li = e.target.closest(".li");
   const lead = e.target.closest(".li .lead");
   const blk = e.target.closest(".blk");
   const bh = e.target.closest(".bh");
 
-  if (lead && li) {
+  if (colGrip && colEl) {
+    pendingDrag = { type: "column", id: colEl.dataset.col, el: colEl, x: e.clientX, y: e.clientY };
+  } else if (lead && li) {
     /* 左侧图标区域（字母/手柄切换位）按下即可拖 */
     pendingDrag = { type: "link", id: li.dataset.id, el: li, x: e.clientX, y: e.clientY };
   } else if (bh && blk) {
@@ -1335,33 +1340,101 @@ function paintGhost(e) {
   dragGhost.style.top = (e.clientY - dragGrab.y) + "px";
 }
 
+/* ---- 拖动分组时右侧出现的新建列投放区 ---- */
+let newColZone = null;
+function newColZoneRect() {
+  const cols = [...flow.querySelectorAll(".col")];
+  if (!cols.length) return null;
+  const fr = flow.getBoundingClientRect();
+  const last = cols[cols.length - 1].getBoundingClientRect();
+  const w = Math.max(104, Math.min(180, prefs.colw, window.innerWidth - 16));
+  let left = last.right + 10;
+  if (left + w > window.innerWidth - 8) left = Math.max(8, window.innerWidth - w - 8);
+  const maxBottom = Math.max(...cols.map(c => c.getBoundingClientRect().bottom));
+  return {
+    left,
+    top: Math.max(fr.top - 8, 8),
+    width: w,
+    height: Math.max(120, maxBottom - fr.top + 8)
+  };
+}
+
+function inNewColZone(x, y) {
+  const r = newColZoneRect();
+  if (!r) return false;
+  return x >= r.left - 4 && x <= window.innerWidth &&
+    y >= r.top - 16 && y <= r.top + r.height + 40;
+}
+
+function paintNewColZone(rect, capped, active) {
+  if (!rect) { hideNewColZone(); return; }
+  if (!newColZone) {
+    newColZone = document.createElement("div");
+    newColZone.className = "newcol-zone";
+    newColZone.innerHTML = '<span class="ncz-plus">＋</span><span class="ncz-txt"></span>';
+    document.body.appendChild(newColZone);
+  }
+  newColZone.classList.toggle("cap", !!capped);
+  newColZone.classList.toggle("active", !!active && !capped);
+  const txt = capped
+    ? `已满 ${Store.getMaxColumns()} 列\n无法新建`
+    : (active ? "松开\n新建一列" : "拖到这里\n新建一列");
+  const span = newColZone.querySelector(".ncz-txt");
+  if (span.textContent !== txt) span.textContent = txt;
+  newColZone.style.left = rect.left + "px";
+  newColZone.style.top = rect.top + "px";
+  newColZone.style.width = rect.width + "px";
+  newColZone.style.height = rect.height + "px";
+  newColZone.classList.add("on");
+}
+
+function hideNewColZone() {
+  if (newColZone) newColZone.classList.remove("on", "active", "cap");
+}
+
 /* 高亮放置目标；悬停在左侧分类上时启动自动切页 */
 function paintTarget(e) {
   const under = document.elementFromPoint(e.clientX, e.clientY);
   const catBtn = under && under.closest(".nav button.cat");
   if (catBtn) {
+    hideNewColZone();
+    if (dragCtx.type === "column") {
+      setDrop(null);
+      clearCategoryMark();
+      hideInsertHint();
+      hideColumnHint();
+      return;
+    }
     setDrop(null);
     markCategory(catBtn);
     return;
   }
   clearCategoryMark();
 
-  if (dragCtx.type === "group") {
-    /* 列间缝隙 / 最外侧：自动识别为「在这一位置新建一列」 */
-    const cat = Store.findCategory(current);
-    const slot = columnSlotAt(e.clientX, e.clientY, slotHot ? SLOT_KEEP : 0);
-    slotHot = !!slot;
+  if (dragCtx.type === "column") {
     setDrop(null);
     hideInsertHint();
-    if (slot) {
-      showColumnHint(slot, !cat || cat.columns.length >= Store.getMaxColumns(), e);
-      return;
-    }
+    hideNewColZone();
+    const slot = columnMoveSlotAt(e.clientX, e.clientY);
+    if (slot) showColumnHint(slot, "松开移动到这里");
+    else hideColumnHint();
+    return;
+  }
+
+  if (dragCtx.type === "group") {
+    const cat = Store.findCategory(current);
+    const capped = !cat || Store.countColumns(cat) >= Store.getMaxColumns();
+    const rect = newColZoneRect();
+    const inZone = !!rect && inNewColZone(e.clientX, e.clientY);
+    paintNewColZone(rect, capped, inZone);
+    setDrop(null);
     hideColumnHint();
-    /* 列内空白或列下方空白：按水平位置归到对应列 */
+    if (inZone) { hideInsertHint(); return; }
+    /* 分组拖拽只移动分组：列内空白、列间缝隙或列下方空白都归到最近的列 */
     const col = (under && flow.contains(under) && under.closest(".col"))
       || colAtPoint(e.clientX, e.clientY);
     if (col) showInsertHint(col, indexAt(col, ".blk", e.clientY));
+    else hideInsertHint();
     return;
   }
 
@@ -1403,9 +1476,9 @@ function markCategory(btn) {
     if (dragGhost) dragGhost.classList.add("over-page");
     hoverCatId = null;
     dropEl = null;
-    slotHot = false;
     hideInsertHint();
     hideColumnHint();
+    hideNewColZone();
   }, CAT_SWITCH_DELAY);
 }
 
@@ -1449,94 +1522,59 @@ function colAtPoint(x, y) {
   const fr = flow.getBoundingClientRect();
   if (y < fr.top - 16) return null;
   const cols = [...flow.querySelectorAll(".col")];
+  if (!cols.length) return null;
+  let best = null, bestD = Infinity;
   for (const col of cols) {
     const r = col.getBoundingClientRect();
-    if (x >= r.left - 10 && x <= r.right + 10) return col;
+    const d = x < r.left ? r.left - x : (x > r.right ? x - r.right : 0);
+    if (d < bestD) { bestD = d; best = col; }
   }
-  return null;
+  return bestD <= 60 ? best : null;
 }
 
-/* ---- 拖分组时识别「插入新列」的位置：两列之间的缝隙（含最左/最右外侧） ---- */
-/* 热区比视觉缝隙宽一截（缝隙两侧各含一段列边缘），并带“粘性”：进入后多留
-   SLOT_KEEP 的余量，手抖一下也不会退出；纵向不限制，缝隙往下延伸同样有效。 */
-const SLOT_PAD = 22;    // 缝隙热区：两侧各含的列边缘容差
-const SLOT_KEEP = 14;   // 已在热区内时的额外余量（吸附，防抖）
-let slotHot = false;    // 上一次判断是否落在新建列热区
-function columnSlotAt(x, y, extra) {
-  const pad = SLOT_PAD + (extra || 0);
+/* 拖动列时的落点：按其余列的水平中点判断插入位置，整片列区域都能命中 */
+function columnMoveSlotAt(x, y) {
   const fr = flow.getBoundingClientRect();
   if (y < fr.top - 16) return null;
   if (y > window.innerHeight - 4) return null;
-  const cols = [...flow.querySelectorAll(".col")];
-  if (!cols.length) {
-    /* 分类里一列都没有：整块空白区域都是「新建第一列」的落点 */
-    const box = flow.querySelector(".flow-empty") || flow;
-    const r = box.getBoundingClientRect();
-    return { index: 0, left: r.left, width: r.width, top: fr.top };
-  }
+  const cols = [...flow.querySelectorAll(".col")].filter(c => !c.classList.contains("dragging"));
+  if (!cols.length) return null;
   const rects = cols.map(c => c.getBoundingClientRect());
-  const w = rects[0].width;
-  for (let i = 0; i < rects.length - 1; i++) {
-    const mid = (rects[i].right + rects[i + 1].left) / 2;
-    if (x >= rects[i].right - pad && x <= rects[i + 1].left + pad) {
-      return { index: i + 1, left: mid - w / 2, width: w, top: fr.top };
-    }
+  let index = rects.length;
+  for (let i = 0; i < rects.length; i++) {
+    if (x < rects[i].left + rects[i].width / 2) { index = i; break; }
   }
-  const first = rects[0];
-  if (x <= first.left - pad) {
+  const w = rects[0].width;
+  if (index <= 0) {
+    const first = rects[0];
     return { index: 0, left: Math.max(8, first.left - w - 12), width: w, top: fr.top };
   }
-  const last = rects[rects.length - 1];
-  if (x >= last.right + pad) {
+  if (index >= rects.length) {
+    const last = rects[rects.length - 1];
     return {
       index: rects.length,
       left: Math.min(window.innerWidth - w - 8, last.right + 4),
       width: w, top: fr.top
     };
   }
-  return null;
+  const mid = (rects[index - 1].right + rects[index].left) / 2;
+  return { index, left: mid - w / 2, width: w, top: fr.top };
 }
 
-/* 新列占位提示：虚线框跟随落点；列数已满时占位框转琥珀色，指针旁另给「已满 N 列」告示 */
+/* 拖动列时的落点占位提示 */
 let columnHint = null;
-let columnCap = null;
-function showColumnHint(slot, capped, pointer) {
+function showColumnHint(slot, label) {
   if (!columnHint) {
     columnHint = document.createElement("div");
     columnHint.className = "column-hint";
-    columnHint.innerHTML = "<span>松开新建一列</span>";
+    columnHint.innerHTML = "<span></span>";
     document.body.appendChild(columnHint);
   }
-  const cap = !!capped;
-  columnHint.classList.toggle("cap", cap);
-
-  if (cap) {
-    if (!columnCap) {
-      columnCap = document.createElement("div");
-      columnCap.className = "column-cap";
-      columnCap.innerHTML = `
-        <span class="ch-chip">
-          <svg class="ch-warn" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 4.2 21 20H3z" />
-            <path d="M12 9.5v5" />
-            <path d="M12 17.1h.01" />
-          </svg>
-          <span class="ch-txt"><b></b><i>无法再新建一列</i></span>
-        </span>`;
-      document.body.appendChild(columnCap);
-    }
-    const label = "已满 " + Store.getMaxColumns() + " 列";
-    const title = columnCap.querySelector(".ch-txt b");
-    if (title.textContent !== label) title.textContent = label;
-    columnCap.classList.add("on");
-  } else if (columnCap) {
-    columnCap.classList.remove("on");
-  }
+  const text = label || "松开移动到这里";
+  const span = columnHint.querySelector("span");
+  if (span.textContent !== text) span.textContent = text;
 
   const cols = [...flow.querySelectorAll(".col")];
-  /* 一列都没有时，拖拽占位框会盖在空状态卡片上，说明文字叠在一起，先收起卡片 */
-  flow.classList.toggle("slotting", !cols.length);
   const fr = flow.getBoundingClientRect();
   const maxBottom = cols.length
     ? Math.max(...cols.map(c => c.getBoundingClientRect().bottom)) : fr.top + 150;
@@ -1545,26 +1583,10 @@ function showColumnHint(slot, capped, pointer) {
   columnHint.style.width = slot.width + "px";
   columnHint.style.height = Math.max(150, maxBottom - fr.top) + "px";
   columnHint.classList.add("on");
-
-  /* 已满告示贴着指针走：拖动中的分组跟着指针走，告示留在模板里会被盖住，
-     长页面里还可能落在视口外；贴着指针并单独压在拖拽分组之上，任何位置都看得见。
-     先显示再量尺寸，否则首次出现时量到的是 display:none 的 0 */
-  if (cap && pointer && columnCap) {
-    const cw = columnCap.offsetWidth;
-    const ch = columnCap.offsetHeight;
-    let x = pointer.clientX + 16;
-    let y = pointer.clientY + 16;
-    if (x + cw > window.innerWidth - 10) x = pointer.clientX - 16 - cw;
-    if (y + ch > window.innerHeight - 10) y = pointer.clientY - 16 - ch;
-    columnCap.style.left = Math.max(8, x) + "px";
-    columnCap.style.top = Math.max(8, y) + "px";
-  }
 }
 
 function hideColumnHint() {
   if (columnHint) columnHint.classList.remove("on");
-  if (columnCap) columnCap.classList.remove("on");
-  flow.classList.remove("slotting");
 }
 
 /* 拖分组时的插入位置提示线 */
@@ -1599,7 +1621,7 @@ function endDrag(e, commit) {
   setDrop(null);
   hideInsertHint();
   hideColumnHint();
-  slotHot = false;
+  hideNewColZone();
 
   if (commit && ctx && e) {
     const under = document.elementFromPoint(e.clientX, e.clientY);
@@ -1617,6 +1639,16 @@ function endDrag(e, commit) {
 
 /* 松手放置：先看左侧分类，再看新页面内的具体位置 */
 function dropAt(under, ctx, e, fromCat) {
+  /* 拖动列：只调整列顺序，不新建列、不跨分类移动 */
+  if (ctx.type === "column") {
+    const slot = columnMoveSlotAt(e.clientX, e.clientY);
+    if (!slot) return false;
+    if (!Store.moveColumn(ctx.id, slot.index)) return false;
+    renderFlow();
+    toast("已调整列顺序");
+    return true;
+  }
+
   /* 分类按钮优先（拖到左栏分类上松手 = 移入该分类） */
   const catBtn = under && under.closest(".nav button.cat");
   if (catBtn) {
@@ -1631,27 +1663,26 @@ function dropAt(under, ctx, e, fromCat) {
     return true;
   }
 
+  if (!under) return false;
+
   if (ctx.type === "group") {
-    /* 列间缝隙 / 最外侧：自动识别为新建列（不依赖 under 命中，窗口边缘落点同样生效） */
-    const cat = Store.findCategory(current);
-    const slot = columnSlotAt(e.clientX, e.clientY, SLOT_KEEP);
-    if (slot) {
-      /* 已满上限：缝隙里松手不做事，与「已满 N 列」的提示保持一致 */
-      if (!cat || cat.columns.length >= Store.getMaxColumns()) return false;
+    /* 右侧新建列投放区：只有在这里松手才会新建列 */
+    if (inNewColZone(e.clientX, e.clientY)) {
+      const cat = Store.findCategory(current);
+      if (!cat || Store.countColumns(cat) >= Store.getMaxColumns()) return false;
       /* 拖到另一个分类再新建列：先把块挪进当前分类，列才会建在看得见的这一页 */
-      if (fromCat && fromCat !== current) Store.moveGroupToCategory(ctx.id, current);
-      const col = Store.createColumnWith(ctx.id, slot.index);
+      if (fromCat && fromCat !== current) {
+        if (!Store.moveGroupToCategory(ctx.id, current)) return false;
+      }
+      const curCat = Store.findCategory(current);
+      const col = Store.createColumnWith(ctx.id, curCat ? Store.countColumns(curCat) : undefined);
       if (col) {
         renderFlow();
         toast("已新建一列");
         return true;
       }
+      return false;
     }
-  }
-
-  if (!under) return false;
-
-  if (ctx.type === "group") {
     const col = (flow.contains(under) && under.closest(".col")) || colAtPoint(e.clientX, e.clientY);
     if (col) {
       const idx = indexAt(col, ".blk", e.clientY);
@@ -1659,6 +1690,14 @@ function dropAt(under, ctx, e, fromCat) {
       Store.pruneEmptyColumns(fromCat);
       renderFlow();
       return true;
+    }
+    /* 目标分类一列都没有（空分类）：把分组移进去并补一列承载 */
+    const cat = Store.findCategory(current);
+    if (cat && Store.countColumns(cat) === 0) {
+      if (Store.moveGroupToCategory(ctx.id, current)) {
+        renderFlow();
+        return true;
+      }
     }
     return false;
   }
@@ -1888,7 +1927,7 @@ document.getElementById("btnBookmarks").onclick = async () => {
       if (!cat) return;
 
       /* 不足上限先补全，每列带一个块占位 */
-      for (let i = cat.columns.length; i < Store.getMaxColumns(); i++) {
+      for (let i = Store.countColumns(cat); i < Store.getMaxColumns(); i++) {
         if (!Store.addColumnWithGroup(catId)) break;
       }
 
@@ -1902,7 +1941,7 @@ document.getElementById("btnBookmarks").onclick = async () => {
         usedCols.add(col.id);
 
         /* 空列里的占位块直接改造成文件夹分组 */
-        const slot = col.groups.find(g => !g.links.some(l => !softDeleted(l)));
+        const slot = col.groups.find(g => !softDeleted(g) && !g.links.some(l => !softDeleted(l)));
         const tone = Store.TONES[added % Store.TONES.length];
         let g;
         if (slot) {
