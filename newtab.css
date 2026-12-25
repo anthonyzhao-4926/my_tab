@@ -536,14 +536,14 @@
 
   .calpop {
     position: absolute;
-    top: calc(100% + 16px);
+    top: calc(100% + 15px);
     left: 50%;
     transform: translateX(-50%);
     z-index: 140;
-    width: 400px;
+    width: 380px;
     max-width: calc(100vw - 28px);
-    padding: 20px 20px 16px;
-    border-radius: 22px;
+    padding: 18px 18px 14px;
+    border-radius: 21px;
     background: rgba(255, 255, 255, .94);
     border: 1px solid rgba(255, 255, 255, .85);
     box-shadow:
@@ -575,27 +575,40 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin-bottom: 12px;
-    padding: 0 3px;
+    margin-bottom: 10px;
+    padding: 0 2px;
   }
 
   .caltitle {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
     color: var(--ink);
-    font-size: 17px;
-    font-weight: 650;
     letter-spacing: -.01em;
     font-variant-numeric: tabular-nums;
   }
 
+  .caltitle span {
+    color: var(--ink-3);
+    font-size: 12.5px;
+    font-weight: 500;
+  }
+
+  .caltitle b {
+    color: var(--ink);
+    font-size: 18px;
+    font-weight: 700;
+  }
+
   .calnav {
-    width: 34px;
-    height: 34px;
+    width: 32px;
+    height: 32px;
     flex: none;
     display: grid;
     place-items: center;
     padding: 0;
     border: 1px solid transparent;
-    border-radius: 10px;
+    border-radius: 9px;
     background: transparent;
     color: var(--ink-2);
     cursor: pointer;
@@ -621,15 +634,15 @@
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 4px;
-    margin-bottom: 5px;
+    margin-bottom: 4px;
   }
 
   .calweek span {
-    height: 30px;
+    height: 28px;
     display: grid;
     place-items: center;
     color: var(--ink-3);
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 600;
     letter-spacing: .02em;
   }
@@ -642,16 +655,16 @@
 
   .calday {
     position: relative;
-    height: 46px;
+    height: 42px;
     display: grid;
     place-items: center;
     padding: 0;
     border: 0;
-    border-radius: 13px;
+    border-radius: 12px;
     background: transparent;
     color: var(--ink);
     font-family: inherit;
-    font-size: 14.5px;
+    font-size: 14px;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     cursor: pointer;
@@ -715,8 +728,8 @@
 
   .caldaytag {
     position: absolute;
-    top: 4px;
-    right: 5px;
+    top: 3px;
+    right: 4px;
     font-size: 9px;
     line-height: 1;
     font-weight: 700;
@@ -760,15 +773,15 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    margin-top: 15px;
-    padding-top: 13px;
+    margin-top: 13px;
+    padding-top: 11px;
     border-top: 1px solid var(--line);
   }
 
   .calinfo {
     min-width: 0;
     color: var(--ink-2);
-    font-size: 12.5px;
+    font-size: 12px;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
     overflow: hidden;
@@ -779,11 +792,11 @@
     display: inline-flex;
     align-items: center;
     margin-left: 6px;
-    padding: 2px 6px;
-    border-radius: 6px;
+    padding: 2px 5px;
+    border-radius: 5px;
     background: rgba(229, 72, 77, .1);
     color: #d43c3c;
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 600;
     line-height: 1.1;
     vertical-align: 1px;
@@ -802,12 +815,12 @@
   .caltodaybtn {
     flex: none;
     border: 0;
-    border-radius: 9px;
-    padding: 7px 12px;
+    border-radius: 8px;
+    padding: 6px 11px;
     background: var(--soft);
     color: var(--accent);
     font-family: inherit;
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 600;
     cursor: pointer;
     transition: background .16s, transform .12s;
@@ -833,16 +846,16 @@
 
     .calpop {
       width: 340px;
-      padding: 16px 14px 13px;
+      padding: 14px 13px 12px;
     }
 
     .calday {
-      height: 40px;
-      font-size: 14px;
+      height: 38px;
+      font-size: 13.5px;
     }
 
     .calweek span {
-      height: 28px;
+      height: 26px;
     }
   }
 

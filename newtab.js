@@ -3117,7 +3117,8 @@ const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四
 const dateBtnEl = document.getElementById("dateBtn");
 const dateTextEl = document.getElementById("dateText");
 const calendarPopEl = document.getElementById("calendarPop");
-const calTitleEl = document.getElementById("calTitle");
+const calYearEl = document.getElementById("calYear");
+const calMonthEl = document.getElementById("calMonth");
 const calGridEl = document.getElementById("calGrid");
 const calInfoEl = document.getElementById("calInfo");
 const calHolidayEl = document.getElementById("calHoliday");
@@ -3152,7 +3153,8 @@ function renderCalendar() {
   const todayKey = ymdKey(today);
   const selectedKey = calSelected ? ymdKey(calSelected) : todayKey;
   const selectedDate = calSelected || today;
-  calTitleEl.textContent = calViewY + "年" + (calViewM + 1) + "月";
+  calYearEl.textContent = calViewY + "年";
+  calMonthEl.textContent = (calViewM + 1) + "月";
   calInfoEl.textContent = formatDateFull(selectedDate);
 
   const selectedHoliday = typeof Holidays !== "undefined"
