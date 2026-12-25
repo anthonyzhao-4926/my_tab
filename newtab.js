@@ -40,6 +40,7 @@ const DEFAULTS = {
   bgIndex: 4, bgValue: "", bgCustom: false,
   scrim: 0,
   engine: "google",
+  defaultCategoryId: "",
   secOpen: {},
   fsLastSync: 0,
   fsDocLink: ""
@@ -172,18 +173,33 @@ function applyLayout() {
   syncStageWidth();
 }
 
-/* 内容总宽度 = 列数 × 列宽 + 间隔；搜索栏与列共用这个宽度并居中 */
+/* 内容总宽度 = 列数 × 列宽 + 间隔；搜索栏与列共用这个宽度并居中。
+   空分类 → 首次出现分组时跳过 max-width 过渡，避免分组先铺满再收窄的闪现。 */
+let stageColCount = -1;
 function syncStageWidth() {
   const cat = Store.findCategory(current);
   const liveCols = cat ? cat.columns.filter(col => col.groups.some(g => !softDeleted(g))) : [];
   const n = liveCols.length;
+  const stage = document.querySelector(".stage");
+  const snap = !!stage && (stageColCount === 0 || n === 0);
+  if (snap) stage.classList.add("snap-width");
   /* 一列都没有时按整行宽度排，否则搜索栏会跟着缩成一条细带 */
   if (!n) {
     root.style.setProperty("--stagew", "100%");
+    stageColCount = 0;
+    if (snap) {
+      void stage.offsetWidth;
+      requestAnimationFrame(() => stage.classList.remove("snap-width"));
+    }
     return;
   }
   const w = n * prefs.colw + (n - 1) * prefs.gap;
   root.style.setProperty("--stagew", w + "px");
+  stageColCount = n;
+  if (snap) {
+    void stage.offsetWidth;
+    requestAnimationFrame(() => stage.classList.remove("snap-width"));
+  }
 }
 
 /* 搜索引擎选择 */
@@ -207,6 +223,96 @@ document.getElementById("engineList")?.addEventListener("click", e => {
   prefs.engine = b.dataset.eng;
   savePrefs();
   renderEngines();
+});
+
+/* 默认分类：打开新标签页时进入的分类；无效或未设置时回退到第一个分类 */
+function resolveDefaultCategoryId(cats) {
+  const list = cats || Store.categories();
+  if (!list.length) return null;
+  const id = prefs.defaultCategoryId;
+  if (id && list.some(c => c.id === id)) return id;
+  return list[0].id;
+}
+
+function renderDefaultCategory() {
+  const pick = document.getElementById("defaultCatPick");
+  const btn = document.getElementById("sDefaultCat");
+  const menu = document.getElementById("defaultCatMenu");
+  const label = document.getElementById("vDefaultCat");
+  if (!pick || !btn || !menu) return;
+  const list = Store.categories();
+  if (prefs.defaultCategoryId && !list.some(c => c.id === prefs.defaultCategoryId)) {
+    prefs.defaultCategoryId = "";
+    savePrefs();
+  }
+  const curId = prefs.defaultCategoryId || "";
+  const cur = list.find(c => c.id === curId);
+  const autoName = "自动（第一个分类）";
+  const displayName = cur ? cur.name : autoName;
+  const arrow = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
+  btn.innerHTML = `
+      <span class="cs-ic">${esc(displayName.slice(0, 1))}</span>
+      <span class="cs-nm">${esc(displayName)}</span>
+      <span class="cs-arrow">${arrow}</span>`;
+  if (label) label.textContent = cur ? cur.name : "自动";
+
+  const options = [{ id: "", name: autoName }, ...list.map(c => ({ id: c.id, name: c.name }))];
+  menu.innerHTML = options.map(o => {
+    const on = o.id === curId;
+    return `<button type="button" class="catselect-opt${on ? " on" : ""}" data-cat-id="${esc(o.id)}"
+        role="option" aria-selected="${on ? "true" : "false"}">
+      <span class="cs-ic">${esc(o.name.slice(0, 1))}</span>
+      <span class="cs-nm">${esc(o.name)}</span>
+      <span class="cs-ck">✓</span>
+    </button>`;
+  }).join("");
+}
+
+const defaultCatPick = document.getElementById("defaultCatPick");
+const defaultCatBtn = document.getElementById("sDefaultCat");
+const defaultCatMenu = document.getElementById("defaultCatMenu");
+
+function setDefaultCategoryMenu(open) {
+  if (!defaultCatPick || !defaultCatBtn) return;
+  defaultCatPick.classList.toggle("open", !!open);
+  defaultCatBtn.setAttribute("aria-expanded", String(!!open));
+  if (open && defaultCatMenu) {
+    const cur = defaultCatMenu.querySelector(".catselect-opt.on");
+    if (cur) setTimeout(() => cur.scrollIntoView({ block: "nearest" }), 0);
+  }
+}
+
+function closeDefaultCategoryMenu() {
+  if (!defaultCatPick || !defaultCatPick.classList.contains("open")) return false;
+  setDefaultCategoryMenu(false);
+  return true;
+}
+
+function chooseDefaultCategory(id) {
+  prefs.defaultCategoryId = id || "";
+  savePrefs();
+  renderDefaultCategory();
+  setDefaultCategoryMenu(false);
+  const hit = Store.findCategory(prefs.defaultCategoryId);
+  toast(hit ? `默认分类已设为「${hit.name}」` : "默认分类已设为自动");
+}
+
+defaultCatBtn?.addEventListener("click", e => {
+  e.stopPropagation();
+  setDefaultCategoryMenu(!defaultCatPick.classList.contains("open"));
+});
+
+defaultCatMenu?.addEventListener("click", e => {
+  const opt = e.target.closest("[data-cat-id]");
+  if (!opt) return;
+  chooseDefaultCategory(opt.dataset.catId);
+});
+
+document.addEventListener("click", e => {
+  if (!defaultCatPick || !defaultCatPick.classList.contains("open")) return;
+  if (defaultCatPick.contains(e.target)) return;
+  setDefaultCategoryMenu(false);
 });
 
 function applyBg() {
@@ -412,7 +518,7 @@ const drawer = document.getElementById("drawer");
 const dmask = document.getElementById("dmask");
 
 function openDrawer() { closeInbox(); drawer.classList.add("open"); dmask.classList.add("open"); refreshPurgeHint(); }
-function closeDrawer() { drawer.classList.remove("open"); dmask.classList.remove("open"); }
+function closeDrawer() { closeDefaultCategoryMenu(); drawer.classList.remove("open"); dmask.classList.remove("open"); }
 
 document.getElementById("fab").onclick = openDrawer;
 document.getElementById("closeDrawer").onclick = closeDrawer;
@@ -704,6 +810,7 @@ mask?.addEventListener("mousedown", e => { if (e.target === mask) closeDialog();
 
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
+  if (closeDefaultCategoryMenu()) return;
   if (mask.classList.contains("open")) { closeDialog(); return; }
   if (drawer.classList.contains("open")) { closeDrawer(); return; }
   if (inboxEl.classList.contains("open")) closeInbox();
@@ -928,7 +1035,7 @@ function openConflictDialog(cf) {
 /* ===================== 左栏 ===================== */
 function renderNav() {
   const list = Store.categories();
-  if (!list.some(c => c.id === current)) current = list[0].id;
+  if (!list.some(c => c.id === current)) current = resolveDefaultCategoryId(list);
 
   document.getElementById("navlist").innerHTML = list.map(c => `
       <li>
@@ -939,9 +1046,12 @@ function renderNav() {
         </button>
         <span class="catops">
           <button data-act="renamecat" data-id="${c.id}" title="重命名">✎</button>
-          <button data-act="delcat" data-id="${c.id}" title="删除分类">✕</button>
+          <button data-act="delcat" data-id="${c.id}"
+                  title="${list.length <= 1 ? "至少保留一个分类" : "删除分类"}"
+                  ${list.length <= 1 ? "disabled" : ""}>✕</button>
         </span>
       </li>`).join("");
+  renderDefaultCategory();
 }
 
 document.getElementById("navlist")?.addEventListener("click", e => {
@@ -959,8 +1069,15 @@ document.getElementById("navlist")?.addEventListener("click", e => {
         onSave: v => { Store.renameCategory(id, v.name); renderNav(); renderFlow(); }
       });
     } else {
+      if (Store.categories().length <= 1) {
+        toast("至少保留一个分类");
+        return;
+      }
       confirmDialog("删除分类", `「${cat.name}」及其下所有分组与条目都会被删除，确定吗？`, () => {
-        Store.removeCategory(id);
+        if (!Store.removeCategory(id)) {
+          toast("至少保留一个分类");
+          return;
+        }
         renderNav(); renderFlow();
         toast("已删除分类");
       });
@@ -1056,9 +1173,15 @@ function toggleGroupCollapse(id) {
 
 function renderFlow() {
   const cat = Store.findCategory(current);
-  if (!cat) return;
-
   const flow = document.getElementById("flow");
+  if (!cat) {
+    flow.style.setProperty("--cols", 1);
+    syncStageWidth();
+    flow.innerHTML = "";
+    measureNarrow();
+    return;
+  }
+
   /* 软删项保留在数据里，但界面上不占列 / 不占位 */
   const liveCols = cat.columns
     .map(col => ({ col, groups: col.groups.filter(g => !softDeleted(g)) }))
@@ -1725,6 +1848,151 @@ function dropAt(under, ctx, e, fromCat) {
   return false;
 }
 
+/* ===================== 左栏分类拖拽排序 ===================== */
+const navListEl = document.getElementById("navlist");
+const CAT_DRAG_THRESHOLD = 5;
+let catPendingDrag = null;
+let catDragActive = false;
+let catDragId = null;
+let catDragSourceEl = null;
+let catDragGhost = null;
+let catDragGrab = { x: 0, y: 0 };
+let catDropIndex = null;
+let catInsertLine = null;
+
+navListEl?.addEventListener("pointerdown", e => {
+  if (e.button !== 0) return;
+  if (e.target.closest(".catops button")) return;
+  const btn = e.target.closest("button.cat");
+  if (!btn || !navListEl.contains(btn)) return;
+  catPendingDrag = { id: btn.dataset.id, el: btn, x: e.clientX, y: e.clientY };
+});
+
+document.addEventListener("pointermove", e => {
+  if (catPendingDrag && !catDragActive) {
+    if (Math.hypot(e.clientX - catPendingDrag.x, e.clientY - catPendingDrag.y) < CAT_DRAG_THRESHOLD) {
+      return;
+    }
+    beginCatDrag(e);
+  }
+  if (!catDragActive) return;
+  e.preventDefault();
+  paintCatGhost(e);
+  paintCatDrop(e);
+});
+
+document.addEventListener("pointerup", e => {
+  if (catDragActive) { endCatDrag(e, true); return; }
+  catPendingDrag = null;
+});
+
+document.addEventListener("pointercancel", () => {
+  if (catDragActive) endCatDrag(null, false);
+  else catPendingDrag = null;
+});
+
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && catDragActive) endCatDrag(null, false);
+});
+
+window.addEventListener("blur", () => {
+  if (catDragActive) endCatDrag(null, false);
+  else catPendingDrag = null;
+});
+
+function beginCatDrag(e) {
+  const p = catPendingDrag;
+  if (!p) return;
+  catDragActive = true;
+  suppressClickUntil = Date.now() + 350;
+  catDragId = p.id;
+  catDragSourceEl = p.el;
+  const r = p.el.getBoundingClientRect();
+  catDragGrab = { x: p.x - r.left, y: p.y - r.top };
+
+  catDragGhost = p.el.cloneNode(true);
+  catDragGhost.classList.remove("on", "catdrop", "cat-dragging");
+  catDragGhost.classList.add("drag-ghost", "cat-drag-ghost");
+  catDragGhost.removeAttribute("data-id");
+  catDragGhost.removeAttribute("title");
+  catDragGhost.style.width = r.width + "px";
+  document.body.appendChild(catDragGhost);
+
+  p.el.classList.add("cat-dragging");
+  document.body.classList.add("dragging-now");
+  paintCatGhost(e);
+  paintCatDrop(e);
+}
+
+function paintCatGhost(e) {
+  if (!catDragGhost) return;
+  catDragGhost.style.left = (e.clientX - catDragGrab.x) + "px";
+  catDragGhost.style.top = (e.clientY - catDragGrab.y) + "px";
+}
+
+function hideCatInsert() {
+  if (catInsertLine) catInsertLine.classList.remove("on");
+}
+
+function paintCatDrop(e) {
+  if (!navListEl) return;
+  const items = [...navListEl.querySelectorAll("li")].filter(li => {
+    const btn = li.querySelector("button.cat");
+    return btn && btn.dataset.id !== catDragId;
+  });
+  const listRect = navListEl.getBoundingClientRect();
+  const navRect = navListEl.closest(".nav")?.getBoundingClientRect() || listRect;
+  const firstRect = items.length ? items[0].getBoundingClientRect() : listRect;
+  const lastRect = items.length ? items[items.length - 1].getBoundingClientRect() : listRect;
+  const inRange = e.clientX >= navRect.left - 80 && e.clientX <= navRect.right + 80 &&
+    e.clientY >= firstRect.top - 100 && e.clientY <= lastRect.bottom + 100;
+  if (!items.length || !inRange) {
+    catDropIndex = null;
+    hideCatInsert();
+    return;
+  }
+
+  let idx = items.length;
+  for (let i = 0; i < items.length; i++) {
+    const r = items[i].getBoundingClientRect();
+    if (e.clientY < r.top + r.height / 2) { idx = i; break; }
+  }
+  catDropIndex = idx;
+
+  let y;
+  if (idx < items.length) y = items[idx].getBoundingClientRect().top - 1;
+  else y = items[items.length - 1].getBoundingClientRect().bottom + 1;
+  if (!catInsertLine) {
+    catInsertLine = document.createElement("div");
+    catInsertLine.className = "cat-insert-line";
+    document.body.appendChild(catInsertLine);
+  }
+  const lr = navListEl.getBoundingClientRect();
+  catInsertLine.style.left = lr.left + "px";
+  catInsertLine.style.top = y + "px";
+  catInsertLine.style.width = lr.width + "px";
+  catInsertLine.classList.add("on");
+}
+
+function endCatDrag(e, commit) {
+  const id = catDragId;
+  const idx = catDropIndex;
+  if (catDragActive) suppressClickUntil = Date.now() + 350;
+  if (catDragGhost) { catDragGhost.remove(); catDragGhost = null; }
+  if (catDragSourceEl) { catDragSourceEl.classList.remove("cat-dragging"); catDragSourceEl = null; }
+  document.body.classList.remove("dragging-now");
+  hideCatInsert();
+  catPendingDrag = null;
+  catDragActive = false;
+  catDragId = null;
+  catDropIndex = null;
+  if (!commit || !id || idx === null) return;
+  if (Store.moveCategory(id, idx)) {
+    renderNav();
+    toast("已调整分类顺序");
+  }
+}
+
 /* 尺寸变化重算 */
 let rtm;
 window.addEventListener("resize", () => {
@@ -1754,7 +2022,7 @@ document.getElementById("btnImport").onclick = () => {
     reader.onload = () => {
       try {
         Store.importJSON(reader.result);
-        current = Store.categories()[0].id;
+        current = resolveDefaultCategoryId();
         renderNav(); renderFlow();
         toast("导入成功");
       } catch (err) {
@@ -1770,7 +2038,7 @@ document.getElementById("btnReset").onclick = () => {
   confirmDialog("重置为空结构",
     `将清空所有分类、分组与条目，恢复成「1 个分类 · ${Store.getMaxColumns()} 列 · 每列 1 个空块」。确定吗？`, () => {
       Store.reset();
-      current = Store.categories()[0].id;
+      current = resolveDefaultCategoryId();
       renderNav(); renderFlow(); renderInbox();
       toast("已重置为空结构");
     });
@@ -1800,8 +2068,7 @@ document.getElementById("btnPurgeSoft").onclick = () => {
     () => {
       const r = Store.purgeSoftDeleted();
       if (!Store.findCategory(current)) {
-        const cats = Store.categories();
-        current = cats.length ? cats[0].id : null;
+        current = resolveDefaultCategoryId();
       }
       renderNav(); renderFlow(); renderInbox();
       refreshPurgeHint();
@@ -2366,11 +2633,11 @@ function fsWrapError(err, message) {
   return e;
 }
 
-/* 合并后刷新界面：保持当前分类；分类被删空时回退到第一个 */
+/* 合并后刷新界面：保持当前分类；分类被删除时回退到默认分类或第一个 */
 function afterMergeRender() {
   if (!Store.findCategory(current)) {
     const cats = Store.categories();
-    if (cats.length) current = cats[0].id;
+    current = resolveDefaultCategoryId(cats);
   }
   renderNav(); renderFlow(); renderInbox();
 }
@@ -2702,7 +2969,7 @@ async function boot() {
 
     /* 初始化当前分类（Store 就绪后才能取到） */
     const initialCats = Store.categories();
-    if (!current && initialCats.length) current = initialCats[0].id;
+    if (!current && initialCats.length) current = resolveDefaultCategoryId(initialCats);
 
     initSections();
     applyAboutVersion();

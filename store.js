@@ -291,11 +291,6 @@
       data.version = SCHEMA;
     }
 
-    /* 所有分类都被软删（或导入的数据没有分类）时补一个空分类，避免界面空白 */
-    if (!data.categories.some(c => !isDeleted(c))) {
-      data.categories.push(seed().categories[0]);
-    }
-
     return data;
   }
 
@@ -408,7 +403,7 @@
   }
 
   /* ---------------- 分类 ---------------- */
-  /* 列默认的占位分组（新建分类 / 补列时用） */
+  /* 列默认的占位分组（补列时用） */
   function makePlaceholderGroup(i) {
     return {
       id: uid("grp"),
@@ -424,10 +419,7 @@
     const cat = {
       id: uid("cat"),
       name: name || "新分类",
-      columns: Array.from({ length: maxColumns }, (_, i) => ({
-        id: uid("col"),
-        groups: [makePlaceholderGroup(i)]
-      })),
+      columns: [],
       deletedAt: 0
     };
     state.categories.push(cat);
@@ -458,27 +450,37 @@
 
   function removeCategory(catId) {
     const cat = state.categories.find(c => c.id === catId && !isDeleted(c));
-    if (!cat) return;
+    if (!cat) return false;
+    /* 至少保留一个可见分类：最后一个分类不允许删除 */
+    if (!state.categories.some(c => c.id !== catId && !isDeleted(c))) return false;
     const at = Date.now();
     markSoftDeleted(cat, at);
     (cat.columns || []).forEach(col => (col.groups || []).forEach(g => {
       markSoftDeleted(g, at);
       (g.links || []).forEach(l => markSoftDeleted(l, at));
     }));
-    /* 所有分类都软删后，补一个空分类，避免界面没有可展示的分类 */
-    if (!state.categories.some(c => !isDeleted(c))) {
-      state.categories.push(seed().categories[0]);
-    }
     commit();
+    return true;
   }
 
-  function moveCategory(catId, delta) {
-    const i = state.categories.findIndex(c => c.id === catId);
-    const j = i + delta;
-    if (i < 0 || j < 0 || j >= state.categories.length) return;
-    const [cat] = state.categories.splice(i, 1);
-    state.categories.splice(j, 0, cat);
+  /* 调整分类顺序：toIndex 是拖动分类在「其余可见分类」中的落点下标。
+     软删分类保留在原数组槽位里，只重排可见分类，界面与同步都按可见顺序。 */
+  function moveCategory(catId, toIndex) {
+    const live = state.categories.filter(c => !isDeleted(c));
+    const cat = live.find(c => c.id === catId);
+    if (!cat) return false;
+    const from = live.indexOf(cat);
+    const others = live.filter(c => c !== cat);
+    let at = (toIndex === undefined || toIndex === null)
+      ? others.length : Math.round(Number(toIndex));
+    if (!Number.isFinite(at)) at = others.length;
+    at = Math.max(0, Math.min(others.length, at));
+    if (at === from) return false;
+    others.splice(at, 0, cat);
+    let k = 0;
+    state.categories = state.categories.map(c => isDeleted(c) ? c : others[k++]);
     commit();
+    return true;
   }
 
   /* ---------------- 列 ---------------- */
@@ -1464,11 +1466,6 @@
       return false;
     });
 
-    /* 清理后没有可见分类时补一个空分类，避免界面空白 */
-    if (!state.categories.some(c => !isDeleted(c))) {
-      state.categories.push(seed().categories[0]);
-    }
-
     state.purged = purged;
     state = normalize(state);
     removed.total = removed.cats + removed.groups + removed.links + removed.inbox;
@@ -1560,11 +1557,6 @@
     const skip = deletedIds(merged);
     /* 3) 远端已彻底清理的本地软删项：本地也彻底删除 */
     dropRemoteCleaned(merged, li, ri);
-
-    /* 所有分类都被删除 / 清理时补一个空分类，避免界面没有可展示的分类 */
-    if (!merged.categories.some(c => !isDeleted(c))) {
-      merged.categories.push(seed().categories[0]);
-    }
 
     /* 清理抑制表只属于本机，继续保留到同步写回成功 */
     merged.purged = localPurged;
