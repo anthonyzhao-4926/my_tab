@@ -641,6 +641,7 @@
   }
 
   .calday {
+    position: relative;
     height: 36px;
     display: grid;
     place-items: center;
@@ -688,6 +689,53 @@
     color: var(--ink-3);
   }
 
+  .calday.workday:not(.today):not(.selected) {
+    color: var(--ink);
+    background: rgba(217, 119, 6, .055);
+  }
+
+  .calday.workday:hover {
+    background: rgba(217, 119, 6, .12);
+    color: #b45309;
+  }
+
+  .calday.offday:not(.today):not(.selected) {
+    color: #d43c3c;
+    background: rgba(229, 72, 77, .075);
+  }
+
+  .calday.offday:hover {
+    background: rgba(229, 72, 77, .14);
+    color: #c62828;
+  }
+
+  .calday.other.offday {
+    color: #e3a3a3;
+  }
+
+  .caldaytag {
+    position: absolute;
+    top: 2px;
+    right: 3px;
+    font-size: 8px;
+    line-height: 1;
+    font-weight: 700;
+    color: #d43c3c;
+    pointer-events: none;
+  }
+
+  .calday.workday .caldaytag {
+    color: #b45309;
+  }
+
+  .calday.other .caldaytag {
+    opacity: .55;
+  }
+
+  .calday.today .caldaytag {
+    color: rgba(255, 255, 255, .92);
+  }
+
   .calday.selected:not(.today) {
     background: rgba(37, 99, 235, .1);
     color: var(--accent);
@@ -725,6 +773,30 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .calholiday {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 6px;
+    padding: 2px 5px;
+    border-radius: 5px;
+    background: rgba(229, 72, 77, .1);
+    color: #d43c3c;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.1;
+    vertical-align: 1px;
+    white-space: nowrap;
+  }
+
+  .calholiday.work {
+    background: rgba(217, 119, 6, .1);
+    color: #b45309;
+  }
+
+  .calholiday[hidden] {
+    display: none;
   }
 
   .caltodaybtn {

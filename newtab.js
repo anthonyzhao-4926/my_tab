@@ -3120,6 +3120,7 @@ const calendarPopEl = document.getElementById("calendarPop");
 const calTitleEl = document.getElementById("calTitle");
 const calGridEl = document.getElementById("calGrid");
 const calInfoEl = document.getElementById("calInfo");
+const calHolidayEl = document.getElementById("calHoliday");
 const calPrevEl = document.getElementById("calPrev");
 const calNextEl = document.getElementById("calNext");
 const calTodayEl = document.getElementById("calToday");
@@ -3130,7 +3131,8 @@ let calViewM = 0;
 let calSelected = null;
 
 function ymdKey(d) {
-  return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+  const p = n => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
 }
 
 function startOfDay(d) {
@@ -3149,30 +3151,70 @@ function renderCalendar() {
   const today = startOfDay(new Date());
   const todayKey = ymdKey(today);
   const selectedKey = calSelected ? ymdKey(calSelected) : todayKey;
+  const selectedDate = calSelected || today;
   calTitleEl.textContent = calViewY + "年" + (calViewM + 1) + "月";
-  calInfoEl.textContent = formatDateFull(calSelected || today);
+  calInfoEl.textContent = formatDateFull(selectedDate);
+
+  const selectedHoliday = typeof Holidays !== "undefined"
+    ? Holidays.getDay(selectedKey) : null;
+  if (selectedHoliday) {
+    const hName = selectedHoliday.name || "";
+    calHolidayEl.textContent = hName
+      ? hName + (selectedHoliday.isOffDay ? " · 休" : " · 调休上班")
+      : (selectedHoliday.isOffDay ? "休" : "调休上班");
+    calHolidayEl.className = "calholiday" + (selectedHoliday.isOffDay ? "" : " work");
+    calHolidayEl.hidden = false;
+  } else {
+    calHolidayEl.textContent = "";
+    calHolidayEl.className = "calholiday";
+    calHolidayEl.hidden = true;
+  }
 
   const firstDay = new Date(calViewY, calViewM, 1).getDay();
   const mondayOffset = (firstDay + 6) % 7;
   const gridStart = new Date(calViewY, calViewM, 1 - mondayOffset);
   const frag = document.createDocumentFragment();
+  const years = new Set();
 
   for (let i = 0; i < 42; i++) {
     const cur = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i);
     const key = ymdKey(cur);
+    years.add(cur.getFullYear());
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "calday";
-    btn.textContent = String(cur.getDate());
+    const num = document.createElement("span");
+    num.className = "caldaynum";
+    num.textContent = String(cur.getDate());
+    btn.appendChild(num);
     btn.dataset.date = key;
-    btn.setAttribute("aria-label", formatDateFull(cur));
 
     if (cur.getMonth() !== calViewM) btn.classList.add("other");
     if (cur.getDay() === 0 || cur.getDay() === 6) btn.classList.add("weekend");
+
+    const holiday = typeof Holidays !== "undefined" ? Holidays.getDay(key) : null;
+    let holidayTip = "";
+    if (holiday) {
+      const hName = holiday.name || "";
+      if (holiday.isOffDay) {
+        btn.classList.add("offday");
+        holidayTip = (hName ? hName + " · " : "") + "休假";
+      } else {
+        btn.classList.add("workday");
+        holidayTip = (hName ? hName + " · " : "") + "调休上班";
+      }
+      const tag = document.createElement("span");
+      tag.className = "caldaytag";
+      tag.textContent = holiday.isOffDay ? "休" : "班";
+      btn.appendChild(tag);
+      btn.title = holidayTip;
+    }
+    btn.setAttribute("aria-label", formatDateFull(cur) + (holidayTip ? " · " + holidayTip : ""));
+
     if (key === todayKey) {
       btn.classList.add("today");
       btn.setAttribute("aria-current", "date");
-      btn.title = "今天";
+      btn.title = "今天" + (holidayTip ? " · " + holidayTip : "");
     }
     if (key === selectedKey) {
       btn.classList.add("selected");
@@ -3192,6 +3234,7 @@ function renderCalendar() {
   }
 
   calGridEl.replaceChildren(frag);
+  if (typeof Holidays !== "undefined") Holidays.ensureYears(Array.from(years));
 }
 
 function openCalendar() {
@@ -3222,6 +3265,11 @@ function shiftCalendarMonth(delta) {
 
 (function initCalendar() {
   if (!dateBtnEl || !calendarPopEl) return;
+  if (typeof Holidays !== "undefined") {
+    Holidays.onChange(() => {
+      if (calOpen) renderCalendar();
+    });
+  }
   dateBtnEl.addEventListener("click", () => {
     if (calOpen) closeCalendar(false);
     else openCalendar();
@@ -3276,7 +3324,7 @@ async function boot() {
   try {
     /* 先在桥接层把 storage 读进内存缓存，之后同步读取才有效 */
     if (typeof Bridge !== "undefined") {
-      await Bridge.loadAll([PREF_KEY, "mytab.data.v2", Feishu.KEY, BG_THUMB_KEY]);
+      await Bridge.loadAll([PREF_KEY, "mytab.data.v2", Feishu.KEY, BG_THUMB_KEY, "mytab.holidays.v1"]);
       bgThumb = Bridge.get(BG_THUMB_KEY) || "";
     }
 
@@ -3287,6 +3335,9 @@ async function boot() {
 
     /* 查询一次「读取网页标题」的可选授权，不阻塞首屏 */
     if (typeof LinkMeta !== "undefined") LinkMeta.init();
+
+    /* 后台刷新中国法定节假日数据（有本地缓存时离线也能显示） */
+    if (typeof Holidays !== "undefined") Holidays.init();
 
     /* 初始化当前分类（Store 就绪后才能取到） */
     const initialCats = Store.categories();
