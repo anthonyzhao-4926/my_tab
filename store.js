@@ -408,7 +408,7 @@
   }
 
   /* ---------------- 分类 ---------------- */
-  /* 列默认的占位分组（新建分类 / 补列时用） */
+  /* 列默认的占位分组（补列时用） */
   function makePlaceholderGroup(i) {
     return {
       id: uid("grp"),
@@ -424,10 +424,7 @@
     const cat = {
       id: uid("cat"),
       name: name || "新分类",
-      columns: Array.from({ length: maxColumns }, (_, i) => ({
-        id: uid("col"),
-        groups: [makePlaceholderGroup(i)]
-      })),
+      columns: [],
       deletedAt: 0
     };
     state.categories.push(cat);
