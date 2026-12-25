@@ -1,7 +1,7 @@
 # My Tab · 自定义新标签页
 
-[![版本](https://img.shields.io/github/v/release/anthonyzhao-4926/my_tab?style=flat-square&label=%E7%89%88%E6%9C%AC)](https://github.com/anthonyzhao-4926/my_tab/releases)
-[![下载](https://img.shields.io/github/downloads/anthonyzhao-4926/my_tab/total?style=flat-square&label=%E4%B8%8B%E8%BD%BD)](https://github.com/anthonyzhao-4926/my_tab/releases)
+[![版本](https://img.shields.io/github/v/release/anthonyzhao-4926/my_tab?style=flat&label=%E7%89%88%E6%9C%AC&labelColor=182433&color=2563eb&cacheSeconds=3600)](https://github.com/anthonyzhao-4926/my_tab/releases)
+[![总下载](https://img.shields.io/github/downloads/anthonyzhao-4926/my_tab/total?style=flat&label=%E6%80%BB%E4%B8%8B%E8%BD%BD&labelColor=182433&color=2563eb&cacheSeconds=3600)](https://github.com/anthonyzhao-4926/my_tab/releases)
 
 把浏览器新标签页变成一张真正顺手的书签工作台：分类收纳、分组摆放、拖拽整理，还能收集临时链接、换喜欢的背景，并可选把数据同步到飞书。
 
