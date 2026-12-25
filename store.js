@@ -577,12 +577,94 @@
       title: (group && group.title) || "新分组",
       tone: (group && group.tone) || TONES[Math.floor(Math.random() * TONES.length)],
       links: (group && group.links) || [],
-      collapsed: false,
+      collapsed: !!(group && group.collapsed),
       deletedAt: 0
     };
     hit.col.groups.push(g);
     commit();
     return g;
+  }
+
+  /* 批量导入分组（书签导入用）
+     colSpecs: [{ colId?: 已有列 id, reuseEmpty?: 复用列里已有的空分组, groups: [{ title, tone, collapsed, links }] }]
+     未给 colId 时按需新建列（不超过 maxColumns）；整批只 commit 一次。 */
+  function importGroups(catId, colSpecs) {
+    const cat = findCategory(catId);
+    if (!cat || !Array.isArray(colSpecs) || !colSpecs.length) return null;
+    if (!Array.isArray(cat.columns)) cat.columns = [];
+    compactColumns(cat);
+
+    let canCreate = Math.max(0, maxColumns - liveColumns(cat).length);
+    let groupCount = 0;
+    let linkCount = 0;
+
+    const lastLiveColumn = () => {
+      const live = liveColumns(cat);
+      return live.length ? live[live.length - 1] : null;
+    };
+
+    colSpecs.forEach(spec => {
+      if (!spec || !Array.isArray(spec.groups) || !spec.groups.length) return;
+
+      let col = spec.colId ? cat.columns.find(c => c && c.id === spec.colId) : null;
+      if (!col) {
+        if (canCreate > 0) {
+          /* 只有软删分组的空壳列可以直接复用，避免多出空壳列 */
+          const ghost = cat.columns.find(c => c && !columnHasLiveGroups(c) && Array.isArray(c.groups));
+          if (ghost) {
+            col = ghost;
+          } else {
+            col = { id: uid("col"), groups: [] };
+            cat.columns.push(col);
+          }
+          canCreate--;
+        } else {
+          col = lastLiveColumn();
+          if (!col) {
+            col = { id: uid("col"), groups: [] };
+            cat.columns.push(col);
+          }
+        }
+      }
+      if (!col.groups) col.groups = [];
+
+      spec.groups.forEach(gSpec => {
+        if (!gSpec) return;
+        let g = null;
+        if (spec.reuseEmpty) {
+          g = col.groups.find(x => x && !isDeleted(x) &&
+            !(x.links || []).some(l => !isDeleted(l)));
+        }
+        if (g) {
+          g.title = gSpec.title || g.title;
+          g.tone = gSpec.tone || g.tone;
+          g.collapsed = !!gSpec.collapsed;
+        } else {
+          g = {
+            id: uid("grp"),
+            title: gSpec.title || "新分组",
+            tone: gSpec.tone || TONES[0],
+            links: [],
+            collapsed: !!gSpec.collapsed,
+            deletedAt: 0
+          };
+          col.groups.push(g);
+        }
+        (gSpec.links || []).forEach(l => {
+          g.links.push({
+            id: uid("lnk"),
+            name: (l && l.name) || "新条目",
+            url: (l && l.url) || "#",
+            deletedAt: 0
+          });
+          linkCount++;
+        });
+        groupCount++;
+      });
+    });
+
+    commit();
+    return { groups: groupCount, links: linkCount };
   }
 
   function updateGroup(groupId, patch) {
@@ -1634,7 +1716,7 @@
     countCategory, countGroups, countColumns,
     addCategory, renameCategory, removeCategory, moveCategory,
     addColumn, addColumnWithGroup, createColumnWith, moveColumn, removeColumn, pruneEmptyColumns,
-    addGroup, updateGroup, removeGroup, moveGroup, moveGroupToCategory, moveLinkToCategory,
+    addGroup, importGroups, updateGroup, removeGroup, moveGroup, moveGroupToCategory, moveLinkToCategory,
     addLink, updateLink, removeLink, moveLink,
     detectUrl, titleFromUrl, parseInput, clipTitle, MAX_LINK_TITLE,
     inbox, addInbox, removeInbox, updateInbox, clearInbox, inboxToLink,
