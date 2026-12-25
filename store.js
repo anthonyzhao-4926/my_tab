@@ -41,11 +41,51 @@
     return Math.max(1, Math.min(MAX_COLUMNS, Math.round(v)));
   }
 
+  /* 列里是否还有可见（未软删）分组。软删分组仍留在数据里供同步，但不算有效列 */
+  function columnHasLiveGroups(col) {
+    return !!(col && Array.isArray(col.groups) && col.groups.some(g => g && !isDeleted(g)));
+  }
+
+  function liveColumns(cat) {
+    return ((cat && cat.columns) || []).filter(columnHasLiveGroups);
+  }
+
+  function countColumns(cat) {
+    return liveColumns(cat).length;
+  }
+
+  /* 只有软删分组的列不算可见列：把里面的软删分组并进一条可见列
+     （没有可见列时并进第一条），腾掉空壳列。删除标记保留给同步，也不占列数上限 */
+  function compactColumns(cat) {
+    if (!cat || !Array.isArray(cat.columns)) return false;
+    const cols = cat.columns.filter(col => col && Array.isArray(col.groups));
+    let changed = cols.length !== cat.columns.length;
+    if (changed) cat.columns = cols;
+    if (cols.length <= 1) return changed;
+    const live = cols.filter(columnHasLiveGroups);
+    if (live.length === cols.length) return changed;
+    if (!live.length) {
+      const keep = cols[0];
+      keep.groups = cols.flatMap(c => c.groups);
+      cat.columns = [keep];
+      return true;
+    }
+    const target = live[0];
+    cols.forEach(c => {
+      if (c === target || columnHasLiveGroups(c)) return;
+      target.groups.push(...c.groups);
+    });
+    cat.columns = cols.filter(c => c === target || columnHasLiveGroups(c));
+    return true;
+  }
+
   function applyColumnLimit(cat) {
     if (!cat || !Array.isArray(cat.columns)) return false;
-    if (cat.columns.length <= maxColumns) return false;
+    let changed = compactColumns(cat);
+    if (cat.columns.length <= maxColumns) return changed;
     const keep = cat.columns.slice(0, maxColumns);
     const last = keep[keep.length - 1];
+    if (!last) return changed;
     if (!Array.isArray(last.groups)) last.groups = [];
     cat.columns.slice(maxColumns).forEach(col => {
       if (col && Array.isArray(col.groups)) last.groups.push(...col.groups);
@@ -398,12 +438,13 @@
   /* 补一列并带一个默认分组块（书签导入补列用） */
   function addColumnWithGroup(catId) {
     const cat = findCategory(catId);
-    if (!cat || cat.columns.length >= maxColumns) return null;
+    if (!cat || countColumns(cat) >= maxColumns) return null;
     const col = {
       id: uid("col"),
-      groups: [makePlaceholderGroup(cat.columns.length)]
+      groups: [makePlaceholderGroup(countColumns(cat))]
     };
     cat.columns.push(col);
+    compactColumns(cat);
     commit();
     return col;
   }
@@ -444,12 +485,23 @@
   function addColumn(catId, index) {
     const cat = findCategory(catId);
     if (!cat) return null;
-    if (cat.columns.length >= maxColumns) return null;
+    /* 先把混在可见列里的空壳列并回去，避免插入下标错位 */
+    if (liveColumns(cat).length) compactColumns(cat);
+    const live = liveColumns(cat);
+    if (live.length >= maxColumns) return null;
+    if (!live.length) {
+      /* 只有软删分组占位时，直接复用这条空壳列：删除标记留在里面，也不新增物理列 */
+      compactColumns(cat);
+      const ghost = cat.columns.find(c => c && !columnHasLiveGroups(c) && Array.isArray(c.groups));
+      if (ghost) return ghost;
+    }
     const col = { id: uid("col"), groups: [] };
-    if (index === undefined || index === null || index < 0 || index > cat.columns.length) {
+    if (index === undefined || index === null || index < 0 || index > live.length) {
       cat.columns.push(col);
     } else {
-      cat.columns.splice(index, 0, col);
+      const anchor = index >= live.length ? null : live[index];
+      const at = anchor ? cat.columns.indexOf(anchor) : cat.columns.length;
+      cat.columns.splice(at < 0 ? cat.columns.length : at, 0, col);
     }
     commit();
     return col;
@@ -465,6 +517,27 @@
     return col;
   }
 
+  /* 调整列顺序：toIndex 是拖动列在「其余可见列」中的落点下标 */
+  function moveColumn(colId, toIndex) {
+    const hit = locateColumn(colId);
+    if (!hit) return false;
+    const { cat, col } = hit;
+    const live = liveColumns(cat);
+    const from = live.indexOf(col);
+    if (from < 0) return false;
+    const others = live.filter(c => c !== col);
+    let at = (toIndex === undefined || toIndex === null)
+      ? others.length : Math.round(Number(toIndex));
+    if (!Number.isFinite(at)) at = others.length;
+    at = Math.max(0, Math.min(others.length, at));
+    if (at === from) return false;
+    others.splice(at, 0, col);
+    const ghosts = cat.columns.filter(c => c && !columnHasLiveGroups(c));
+    cat.columns = ghosts.length ? [...others, ...ghosts] : others;
+    commit();
+    return true;
+  }
+
   function removeColumn(colId) {
     const hit = locateColumn(colId);
     if (!hit) return;
@@ -477,6 +550,7 @@
       target.groups.push(...col.groups);
     }
     cat.columns = rest;
+    compactColumns(cat);
     commit();
   }
 
@@ -484,10 +558,12 @@
   function pruneEmptyColumns(catId) {
     const cat = findCategory(catId);
     if (!cat) return;
+    const before = cat.columns.length;
     const keep = cat.columns.filter(c => c.groups.length > 0);
-    if (keep.length === cat.columns.length) return;
-    cat.columns = keep;
-    commit();
+    const removed = keep.length !== before;
+    if (removed) cat.columns = keep;
+    const compacted = compactColumns(cat);
+    if (removed || compacted) commit();
   }
 
   /* ---------------- 块 ---------------- */
@@ -525,8 +601,13 @@
 
   /* 列里没有分组了就删掉这一列（整个分类一列不剩时亦然，界面会给新建入口） */
   function dropIfEmpty(cat, col) {
-    if (col.groups.length) return;
-    cat.columns = cat.columns.filter(c => c !== col);
+    if (!cat || !col || columnHasLiveGroups(col)) return;
+    if (col.groups && col.groups.length) {
+      compactColumns(cat);
+    } else {
+      cat.columns = cat.columns.filter(c => c !== col);
+      compactColumns(cat);
+    }
   }
 
   /* 拖拽落点用的是“可见项”下标；把软删项跳过，换算成原始数组插入位置 */
@@ -1154,10 +1235,11 @@
         if (!bcol) {
           /* 远端这一列没有分组：不在本地建空列 */
           if (!Array.isArray(ecol.groups) || !ecol.groups.length) return;
-          if (existing.columns.length >= maxColumns) {
+          if (countColumns(existing) >= maxColumns) {
             /* 列数已满：远端独有的列并入最后一列，
                避免 normalize 按当前上限合并时丢掉列内分组 */
-            bcol = existing.columns[existing.columns.length - 1];
+            const live = liveColumns(existing);
+            bcol = live[live.length - 1];
           } else {
             bcol = { id: ecol.id, groups: [] };
             existing.columns.push(bcol);
@@ -1557,9 +1639,9 @@
     subscribe,
     get, categories,
     findCategory, locateColumn, locateGroup, locateLink,
-    countCategory, countGroups,
+    countCategory, countGroups, countColumns,
     addCategory, renameCategory, removeCategory, moveCategory,
-    addColumn, addColumnWithGroup, createColumnWith, removeColumn, pruneEmptyColumns,
+    addColumn, addColumnWithGroup, createColumnWith, moveColumn, removeColumn, pruneEmptyColumns,
     addGroup, updateGroup, removeGroup, moveGroup, moveGroupToCategory, moveLinkToCategory,
     addLink, updateLink, removeLink, moveLink,
     detectUrl, titleFromUrl, parseInput, clipTitle, MAX_LINK_TITLE,
