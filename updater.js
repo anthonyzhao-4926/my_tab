@@ -1,8 +1,9 @@
 /* ============================================================
    updater.js · 版本检查与一键升级
    - 从 GitHub Releases 读取最新版本
-   - 一键升级：通过 GitHub Git Tree + raw 下载新版本文件，
+   - 一键升级：优先从 Release 附件下载 zip 压缩包并解压，
      写入用户授权过的扩展文件夹，再由页面重载扩展
+   - 旧版本未上传 zip 附件时，回退到 Git Tree + raw 文件下载
    - 扩展本身没有修改安装目录的权限，所以首次升级需要用户在
      文件选择器里选择一次 My Tab 扩展所在文件夹（浏览器安全限制）
    ============================================================ */
@@ -16,6 +17,7 @@
 
   const CHECK_TIMEOUT_MS = 10000;
   const DOWNLOAD_TIMEOUT_MS = 30000;
+  const ASSET_TIMEOUT_MS = 60000;
   const FETCH_CONCURRENCY = 4;
 
   const DIR_DB = "mytab-updater";
@@ -132,7 +134,8 @@
         tag: rawTag,
         url: data.html_url || (RELEASES_PAGE + "/tag/" + encodeURIComponent(rawTag)),
         publishedAt: data.published_at || "",
-        notes: data.body || ""
+        notes: data.body || "",
+        assetName: (findZipAsset(data, rawTag, version) || {}).name || ""
       };
     } catch (err) {
       if (err && err.status === 404) return latestFromTags();
@@ -140,7 +143,175 @@
     }
   }
 
-  /* ---------------- 下载版本文件 ---------------- */
+  /* ---------------- Release 压缩包 ---------------- */
+  async function getReleaseByTag(tag) {
+    return requestJSON(API_BASE + "/releases/tags/" + encodeURIComponent(tag));
+  }
+
+  function findZipAsset(release, tag, version) {
+    const assets = release && Array.isArray(release.assets) ? release.assets : [];
+    const zips = assets.filter(a => a && a.name && /\.zip$/i.test(a.name) && a.browser_download_url);
+    if (!zips.length) return null;
+    const lowered = zips.map(asset => ({ asset, name: asset.name.toLowerCase() }));
+    const candidates = [];
+    if (tag) candidates.push(("my_tab-" + tag + ".zip").toLowerCase());
+    if (version) {
+      candidates.push(("my_tab-v" + version + ".zip").toLowerCase());
+      candidates.push(("my_tab-" + version + ".zip").toLowerCase());
+    }
+    for (const candidate of candidates) {
+      const hit = lowered.find(item => item.name === candidate);
+      if (hit) return hit.asset;
+    }
+    return zips.find(a =>
+      (tag && a.name.includes(tag)) || (version && a.name.includes(version))
+    ) || zips[0];
+  }
+
+  function concatChunks(chunks, total) {
+    const out = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      out.set(chunk, offset);
+      offset += chunk.length;
+    }
+    return out;
+  }
+
+  async function downloadAsset(asset, onProgress) {
+    const res = await fetchWithTimeout(asset.browser_download_url, {
+      headers: { Accept: "application/octet-stream" }
+    }, ASSET_TIMEOUT_MS);
+    if (!res.ok) throw new Error("下载更新包失败（" + res.status + "）");
+    const expected = Number(asset.size) || Number(res.headers.get("content-length")) || 0;
+    let data;
+    if (res.body && typeof res.body.getReader === "function") {
+      const reader = res.body.getReader();
+      const chunks = [];
+      let received = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value && value.length) {
+          chunks.push(value);
+          received += value.length;
+          if (onProgress) onProgress(received, expected);
+        }
+      }
+      data = concatChunks(chunks, received);
+    } else {
+      data = new Uint8Array(await res.arrayBuffer());
+      if (onProgress) onProgress(data.length, expected || data.length);
+    }
+    if (expected && data.length !== expected) {
+      throw new Error("更新包大小不一致，下载可能不完整，请重试");
+    }
+    return data;
+  }
+
+  function findZipEocd(bytes) {
+    const min = Math.max(0, bytes.length - 65557);
+    for (let i = bytes.length - 22; i >= min; i--) {
+      if (bytes[i] === 0x50 && bytes[i + 1] === 0x4b &&
+        bytes[i + 2] === 0x05 && bytes[i + 3] === 0x06) return i;
+    }
+    throw new Error("更新包不是有效的 zip 文件，已停止升级");
+  }
+
+  function readZipEntries(bytes) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const eocd = findZipEocd(bytes);
+    const disk = view.getUint16(eocd + 4, true);
+    const cdDisk = view.getUint16(eocd + 6, true);
+    const count = view.getUint16(eocd + 10, true);
+    const cdSize = view.getUint32(eocd + 12, true);
+    const cdOffset = view.getUint32(eocd + 16, true);
+    if (disk !== 0 || cdDisk !== 0) throw new Error("不支持分卷 zip 更新包");
+    if (count === 0xffff || cdSize === 0xffffffff || cdOffset === 0xffffffff) {
+      throw new Error("暂不支持 ZIP64 格式的更新包");
+    }
+    if (cdOffset + cdSize > bytes.length) throw new Error("更新包已损坏，已停止升级");
+    const decoder = new TextDecoder("utf-8");
+    const entries = [];
+    let pos = cdOffset;
+    for (let i = 0; i < count; i++) {
+      if (pos + 46 > bytes.length || view.getUint32(pos, true) !== 0x02014b50) {
+        throw new Error("更新包目录损坏，已停止升级");
+      }
+      const flags = view.getUint16(pos + 8, true);
+      const method = view.getUint16(pos + 10, true);
+      const compSize = view.getUint32(pos + 20, true);
+      const uncompSize = view.getUint32(pos + 24, true);
+      const nameLen = view.getUint16(pos + 28, true);
+      const extraLen = view.getUint16(pos + 30, true);
+      const commentLen = view.getUint16(pos + 32, true);
+      const offset = view.getUint32(pos + 42, true);
+      if (pos + 46 + nameLen > bytes.length) throw new Error("更新包目录损坏，已停止升级");
+      const name = decoder.decode(bytes.subarray(pos + 46, pos + 46 + nameLen));
+      entries.push({ name, flags, method, compSize, uncompSize, offset });
+      pos += 46 + nameLen + extraLen + commentLen;
+    }
+    return entries;
+  }
+
+  function readZipEntryData(bytes, entry) {
+    if (entry.flags & 0x1) throw new Error("更新包包含加密文件，已停止升级");
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (entry.offset + 30 > bytes.length || view.getUint32(entry.offset, true) !== 0x04034b50) {
+      throw new Error("更新包文件头损坏，已停止升级");
+    }
+    const nameLen = view.getUint16(entry.offset + 26, true);
+    const extraLen = view.getUint16(entry.offset + 28, true);
+    const start = entry.offset + 30 + nameLen + extraLen;
+    const end = start + entry.compSize;
+    if (end > bytes.length) throw new Error("更新包内容不完整，已停止升级");
+    return bytes.subarray(start, end);
+  }
+
+  async function inflateRaw(data) {
+    if (typeof DecompressionStream !== "function") {
+      throw new Error("当前浏览器不支持解压更新包，请升级到 Chrome 103+ 或前往 GitHub 手动更新");
+    }
+    let stream;
+    try {
+      stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    } catch (e) {
+      throw new Error("当前浏览器不支持解压更新包，请升级到 Chrome 103+ 或前往 GitHub 手动更新");
+    }
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+
+  async function extractZipFiles(zipBytes, onProgress) {
+    const entries = readZipEntries(zipBytes);
+    const selected = [];
+    let totalUncomp = 0;
+    for (const entry of entries) {
+      const name = String(entry.name || "").replace(/\\/g, "/").replace(/^\.\//, "");
+      if (!name || name.endsWith("/")) continue;
+      if (skipPath(name)) continue;
+      totalUncomp += entry.uncompSize || 0;
+      if (totalUncomp > 50 * 1024 * 1024) throw new Error("更新包解压后体积过大，已停止升级");
+      selected.push(Object.assign({}, entry, { path: name }));
+    }
+    if (!selected.length) throw new Error("更新包中没有可更新的文件");
+    const files = [];
+    for (let i = 0; i < selected.length; i++) {
+      const entry = selected[i];
+      const raw = readZipEntryData(zipBytes, entry);
+      let data;
+      if (entry.method === 0) data = raw;
+      else if (entry.method === 8) data = await inflateRaw(raw);
+      else throw new Error("更新包使用了不支持的压缩方式（" + entry.method + "）");
+      if (entry.uncompSize && data.length !== entry.uncompSize) {
+        throw new Error("解压 " + entry.path + " 失败，更新包可能已损坏");
+      }
+      files.push({ path: entry.path, data });
+      if (onProgress) onProgress(i + 1, selected.length, entry.path);
+    }
+    return files;
+  }
+
+  /* ---------------- 旧版回退：下载版本文件 ---------------- */
   async function listFiles(tag) {
     const url = API_BASE + "/git/trees/" + encodeURIComponent(tag) + "?recursive=1";
     const data = await requestJSON(url);
@@ -376,10 +547,34 @@
         tag = rel.tag;
         version = version || rel.version;
       }
-      say("正在读取新版本文件…", "busy");
-      const files = await fetchReleaseFiles(tag, (done, total) => {
-        say("正在下载新版本文件 " + done + "/" + total + "…", "busy");
-      });
+      say("正在读取新版本信息…", "busy");
+      let release = null;
+      try {
+        release = await getReleaseByTag(tag);
+      } catch (err) {
+        if (!err || err.status !== 404) throw err;
+      }
+      const zipAsset = findZipAsset(release, tag, version);
+      let files;
+      if (zipAsset) {
+        say("正在从 Release 下载压缩包…", "busy");
+        let lastPct = -1;
+        const zipBytes = await downloadAsset(zipAsset, (received, total) => {
+          if (!total) return;
+          const pct = Math.min(100, Math.round(received / total * 100));
+          if (pct !== lastPct) {
+            lastPct = pct;
+            say("正在从 Release 下载压缩包 " + pct + "%…", "busy");
+          }
+        });
+        say("正在解压更新包…", "busy");
+        files = await extractZipFiles(zipBytes);
+      } else {
+        say("该版本未提供 zip 附件，正在读取版本文件…", "busy");
+        files = await fetchReleaseFiles(tag, (done, total) => {
+          say("正在下载新版本文件 " + done + "/" + total + "…", "busy");
+        });
+      }
       const manifest = findManifest(files);
       if (version && compareVersions(manifest.version, version) !== 0) {
         throw new Error("下载的版本（v" + manifest.version + "）与目标版本（v" + version + "）不一致，已停止升级");
@@ -388,7 +583,11 @@
       await writeFiles(handle, files, (done, total) => {
         say("正在写入扩展文件 " + done + "/" + total + "…", "busy");
       });
-      return { version: manifest.version, files: files.length };
+      return {
+        version: manifest.version,
+        files: files.length,
+        source: zipAsset ? "release" : "raw"
+      };
     } catch (err) {
       throw normalizeUpgradeError(err);
     }

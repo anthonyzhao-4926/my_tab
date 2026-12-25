@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "My Tab · 自定义主页",
-  "version": "1.14.0",
+  "version": "1.15.0",
   "description": "可自定义背景的新标签页：分类书签面板、拖拽排序、收集箱、多搜索引擎。",
-  "minimum_chrome_version": "102",
+  "minimum_chrome_version": "103",
 
   "chrome_url_overrides": {
     "newtab": "newtab.html"
@@ -17,7 +17,8 @@
   "host_permissions": [
     "https://open.feishu.cn/*",
     "https://api.github.com/*",
-    "https://raw.githubusercontent.com/*"
+    "https://github.com/*",
+    "https://*.githubusercontent.com/*"
   ],
 
   "optional_host_permissions": [

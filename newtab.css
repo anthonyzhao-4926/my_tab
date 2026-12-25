@@ -120,14 +120,19 @@
   .navhead .m {
     width: 26px;
     height: 26px;
-    border-radius: 8px;
     flex: none;
     display: grid;
     place-items: center;
-    background: var(--accent);
-    color: #fff;
-    font-size: 11px;
-    font-weight: 800;
+    border-radius: 7px;
+    overflow: hidden;
+    box-shadow: 0 2px 6px -2px rgba(37, 99, 235, .45);
+  }
+
+  .navhead .m img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
   }
 
   .navhead .ttl {
@@ -478,6 +483,384 @@
   @media (max-width:700px) {
     .now .t {
       font-size: 56px
+    }
+  }
+
+  /* 日期按钮 + 日历弹层 */
+  .datewrap {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    margin-top: 10px;
+  }
+
+  .datebtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    padding: 6px 12px;
+    background: transparent;
+    color: var(--ink-2);
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: .01em;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition: background .18s, border-color .18s, color .18s, box-shadow .18s;
+  }
+
+  .datebtn .dateico {
+    color: var(--ink-3);
+    flex: none;
+    transition: color .18s;
+  }
+
+  .datebtn:hover,
+  .datebtn[aria-expanded="true"] {
+    background: rgba(255, 255, 255, .78);
+    border-color: var(--line);
+    color: var(--ink);
+    box-shadow: 0 6px 18px -10px rgba(24, 44, 74, .35);
+  }
+
+  .datebtn:hover .dateico,
+  .datebtn[aria-expanded="true"] .dateico {
+    color: var(--accent);
+  }
+
+  .datebtn:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 4px rgba(37, 99, 235, .16);
+    border-color: rgba(37, 99, 235, .4);
+    color: var(--ink);
+  }
+
+  .calpop {
+    position: absolute;
+    top: calc(100% + 15px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 140;
+    width: 380px;
+    max-width: calc(100vw - 28px);
+    padding: 18px 18px 14px;
+    border-radius: 21px;
+    background: rgba(255, 255, 255, .94);
+    border: 1px solid rgba(255, 255, 255, .85);
+    box-shadow:
+      0 28px 64px -24px rgba(15, 32, 60, .42),
+      0 10px 24px -14px rgba(15, 32, 60, .2),
+      inset 0 1px 0 rgba(255, 255, 255, .95);
+    backdrop-filter: blur(26px) saturate(180%);
+    -webkit-backdrop-filter: blur(26px) saturate(180%);
+  }
+
+  .calpop:not([hidden]) {
+    animation: calPop .22s cubic-bezier(.2, .8, .2, 1);
+  }
+
+  @keyframes calPop {
+    from {
+      opacity: 0;
+      transform: translateX(-50%) translateY(-8px) scale(.96);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0) scale(1);
+    }
+  }
+
+  .calhead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding: 0 2px;
+  }
+
+  .caltitle {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    color: var(--ink);
+    letter-spacing: -.01em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .caltitle span {
+    color: var(--ink-3);
+    font-size: 12.5px;
+    font-weight: 500;
+  }
+
+  .caltitle b {
+    color: var(--ink);
+    font-size: 18px;
+    font-weight: 700;
+  }
+
+  .calnav {
+    width: 32px;
+    height: 32px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--ink-2);
+    cursor: pointer;
+    transition: background .16s, color .16s, transform .12s;
+  }
+
+  .calnav:hover {
+    background: var(--soft);
+    color: var(--accent);
+  }
+
+  .calnav:active {
+    transform: scale(.92);
+  }
+
+  .calnav:focus-visible {
+    outline: none;
+    border-color: rgba(37, 99, 235, .4);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
+  }
+
+  .calweek {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+    margin-bottom: 4px;
+  }
+
+  .calweek span {
+    height: 28px;
+    display: grid;
+    place-items: center;
+    color: var(--ink-3);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .02em;
+  }
+
+  .calgrid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .calday {
+    position: relative;
+    height: 42px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition: background .15s, color .15s, box-shadow .15s, transform .12s;
+  }
+
+  .calday:hover {
+    background: var(--soft);
+    color: var(--accent);
+  }
+
+  .calday:active {
+    transform: scale(.93);
+  }
+
+  .calday:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .16);
+  }
+
+  .calday.other {
+    color: var(--ink-3);
+    opacity: .58;
+  }
+
+  .calday.other:hover {
+    opacity: 1;
+  }
+
+  .calday.weekend:not(.today):not(.selected) {
+    color: #74859c;
+  }
+
+  .calday.other.weekend {
+    color: var(--ink-3);
+  }
+
+  .calday.workday:not(.today):not(.selected) {
+    color: var(--ink);
+    background: rgba(217, 119, 6, .055);
+  }
+
+  .calday.workday:hover {
+    background: rgba(217, 119, 6, .12);
+    color: #b45309;
+  }
+
+  .calday.offday:not(.today):not(.selected) {
+    color: #d43c3c;
+    background: rgba(229, 72, 77, .075);
+  }
+
+  .calday.offday:hover {
+    background: rgba(229, 72, 77, .14);
+    color: #c62828;
+  }
+
+  .calday.other.offday {
+    color: #e3a3a3;
+  }
+
+  .caldaytag {
+    position: absolute;
+    top: 3px;
+    right: 4px;
+    font-size: 9px;
+    line-height: 1;
+    font-weight: 700;
+    color: #d43c3c;
+    pointer-events: none;
+  }
+
+  .calday.workday .caldaytag {
+    color: #b45309;
+  }
+
+  .calday.other .caldaytag {
+    opacity: .55;
+  }
+
+  .calday.today .caldaytag {
+    color: rgba(255, 255, 255, .92);
+  }
+
+  .calday.selected:not(.today) {
+    background: rgba(37, 99, 235, .1);
+    color: var(--accent);
+    font-weight: 650;
+    box-shadow: inset 0 0 0 1px rgba(37, 99, 235, .26);
+  }
+
+  .calday.today {
+    background: linear-gradient(145deg, #3b82f6, #2563eb);
+    color: #fff;
+    font-weight: 700;
+    box-shadow: 0 8px 18px -8px rgba(37, 99, 235, .75);
+  }
+
+  .calday.today:hover {
+    background: linear-gradient(145deg, #4b8df8, #2f6ff0);
+    color: #fff;
+  }
+
+  .calfoot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 13px;
+    padding-top: 11px;
+    border-top: 1px solid var(--line);
+  }
+
+  .calinfo {
+    min-width: 0;
+    color: var(--ink-2);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .calholiday {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 6px;
+    padding: 2px 5px;
+    border-radius: 5px;
+    background: rgba(229, 72, 77, .1);
+    color: #d43c3c;
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.1;
+    vertical-align: 1px;
+    white-space: nowrap;
+  }
+
+  .calholiday.work {
+    background: rgba(217, 119, 6, .1);
+    color: #b45309;
+  }
+
+  .calholiday[hidden] {
+    display: none;
+  }
+
+  .caltodaybtn {
+    flex: none;
+    border: 0;
+    border-radius: 8px;
+    padding: 6px 11px;
+    background: var(--soft);
+    color: var(--accent);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .16s, transform .12s;
+  }
+
+  .caltodaybtn:hover {
+    background: rgba(37, 99, 235, .12);
+  }
+
+  .caltodaybtn:active {
+    transform: scale(.96);
+  }
+
+  .caltodaybtn:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .16);
+  }
+
+  @media (max-width:700px) {
+    .datebtn {
+      font-size: 14px;
+    }
+
+    .calpop {
+      width: 340px;
+      padding: 14px 13px 12px;
+    }
+
+    .calday {
+      height: 38px;
+      font-size: 13.5px;
+    }
+
+    .calweek span {
+      height: 26px;
     }
   }
 

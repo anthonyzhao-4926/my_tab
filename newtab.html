@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>新标签页 · 工作台</title>
-  <link rel="stylesheet" href="newtab.css?v=2026122618" />
+  <link rel="stylesheet" href="newtab.css?v=2026122624" />
 </head>
 
 <body class="booting">
@@ -22,7 +22,7 @@
   <div class="layout">
     <aside class="nav">
       <div class="navhead">
-        <div class="m">M</div>
+        <div class="m"><img src="icons/icon128.png" alt="" aria-hidden="true" /></div>
         <div class="ttl"><b>My Tab</b><span>Workspace</span></div>
         <button class="collapse" id="collapse" title="收起侧栏">‹</button>
       </div>
@@ -34,6 +34,48 @@
       <div class="topbar">
         <div class="now">
           <div class="t" id="hm">--:--</div>
+          <div class="datewrap">
+            <button class="datebtn" id="dateBtn" type="button" aria-haspopup="dialog"
+              aria-expanded="false" aria-controls="calendarPop" title="查看日历">
+              <span id="dateText">--月--日 星期-</span>
+              <svg class="dateico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+                <path d="M3.5 9.5h17M8 3.5v3M16 3.5v3" />
+              </svg>
+            </button>
+
+            <div class="calpop" id="calendarPop" role="dialog" aria-label="日历" hidden>
+              <div class="calhead">
+                <button class="calnav" id="calPrev" type="button" aria-label="上个月">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M14.5 5.5 8 12l6.5 6.5" />
+                  </svg>
+                </button>
+                <div class="caltitle" id="calTitle">
+                  <span id="calYear">----年</span><b id="calMonth">--月</b>
+                </div>
+                <button class="calnav" id="calNext" type="button" aria-label="下个月">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M9.5 5.5 16 12l-6.5 6.5" />
+                  </svg>
+                </button>
+              </div>
+              <div class="calweek" aria-hidden="true">
+                <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+              </div>
+              <div class="calgrid" id="calGrid"></div>
+              <div class="calfoot">
+                <span class="calinfo">
+                  <span id="calInfo"></span>
+                  <span class="calholiday" id="calHoliday" hidden></span>
+                </span>
+                <button class="caltodaybtn" id="calToday" type="button">回到今天</button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <form class="searchbar" id="searchForm">
@@ -243,7 +285,7 @@
 
       <!-- 关于 -->
       <section class="sec" data-sec="about">
-        <h4 class="secHead">关于<span class="secSum" id="aboutVersion">v1.14.0</span></h4>
+        <h4 class="secHead">关于<span class="secSum" id="aboutVersion">v1.15.0</span></h4>
         <div class="aboutHero">
           <img class="aboutIcon" src="icons/icon128.png" alt="" aria-hidden="true" />
           <span class="aboutInfo">
@@ -286,8 +328,9 @@
   <script src="feishu.js?v=2026122110"></script>
   <script src="store.js?v=2026122615"></script>
   <script src="linkMeta.js?v=2026121010"></script>
-  <script src="updater.js?v=2026122617"></script>
-  <script src="newtab.js?v=2026122618"></script>
+  <script src="updater.js?v=2026122625"></script>
+  <script src="holidays.js?v=2026122621"></script>
+  <script src="newtab.js?v=2026122623"></script>
 </body>
 
 </html>
