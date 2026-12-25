@@ -3755,13 +3755,6 @@
     color: var(--ink);
   }
 
-  .bmImportText i {
-    font-style: normal;
-    font-size: 10px;
-    line-height: 1.5;
-    color: var(--ink-3);
-  }
-
   .bmImportArrow {
     flex: none;
     width: 24px;
