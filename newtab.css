@@ -388,6 +388,11 @@
     transition: max-width .24s ease;
   }
 
+  /* 空分类首次出现分组 / 删到没有分组时不做宽度过渡，避免宽度闪现 */
+  .stage.snap-width {
+    transition: none;
+  }
+
   .topbar {
     flex: none;
     display: flex;

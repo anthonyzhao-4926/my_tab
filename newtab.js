@@ -173,18 +173,33 @@ function applyLayout() {
   syncStageWidth();
 }
 
-/* 内容总宽度 = 列数 × 列宽 + 间隔；搜索栏与列共用这个宽度并居中 */
+/* 内容总宽度 = 列数 × 列宽 + 间隔；搜索栏与列共用这个宽度并居中。
+   空分类 → 首次出现分组时跳过 max-width 过渡，避免分组先铺满再收窄的闪现。 */
+let stageColCount = -1;
 function syncStageWidth() {
   const cat = Store.findCategory(current);
   const liveCols = cat ? cat.columns.filter(col => col.groups.some(g => !softDeleted(g))) : [];
   const n = liveCols.length;
+  const stage = document.querySelector(".stage");
+  const snap = !!stage && (stageColCount === 0 || n === 0);
+  if (snap) stage.classList.add("snap-width");
   /* 一列都没有时按整行宽度排，否则搜索栏会跟着缩成一条细带 */
   if (!n) {
     root.style.setProperty("--stagew", "100%");
+    stageColCount = 0;
+    if (snap) {
+      void stage.offsetWidth;
+      requestAnimationFrame(() => stage.classList.remove("snap-width"));
+    }
     return;
   }
   const w = n * prefs.colw + (n - 1) * prefs.gap;
   root.style.setProperty("--stagew", w + "px");
+  stageColCount = n;
+  if (snap) {
+    void stage.offsetWidth;
+    requestAnimationFrame(() => stage.classList.remove("snap-width"));
+  }
 }
 
 /* 搜索引擎选择 */
