@@ -1468,7 +1468,7 @@ function openCoffeeDialog() {
         <button type="button" class="coffeeClose" id="coffeeClose" aria-label="关闭">✕</button>
       </div>
       <div class="coffeeBody">
-        <img src="docs/赞赏码.png" alt="请作者喝咖啡赞赏码" />
+        <img src="icons/reward.png" alt="请作者喝咖啡赞赏码" />
         <p>如果这个小工具帮到了你，欢迎请作者喝杯咖啡。</p>
       </div>`;
   mask.classList.add("open");
