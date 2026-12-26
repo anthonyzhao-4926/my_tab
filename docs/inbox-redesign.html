@@ -548,11 +548,7 @@
     .bd {
       flex: 1;
       min-width: 0;
-      padding-right: 44px;
-    }
-
-    .card.editing .bd {
-      padding-right: 0;
+      padding-right: 48px;
     }
 
     .txt {
@@ -655,49 +651,30 @@
       margin-top: 1px;
     }
 
-    .side {
+    /* 右侧操作槽：悬停时淡入淡灰图标，不遮挡内容 */
+    .rail {
       position: absolute;
-      top: 9px;
-      right: 9px;
+      top: 8px;
+      right: 7px;
       display: flex;
-      align-items: center;
-      gap: 3px;
-    }
-
-    .tm {
-      font-size: 9.5px;
-      color: var(--ink-3);
-      opacity: .85;
-      font-variant-numeric: tabular-nums;
-      letter-spacing: .02em;
-    }
-
-    .acts {
-      display: none;
       align-items: center;
       gap: 1px;
-      background: #fff;
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 2px;
-      box-shadow: 0 4px 14px -6px rgba(13, 32, 54, .3);
+      opacity: 0;
+      transition: opacity .16s;
     }
 
-    .card:hover .side .tm {
-      display: none;
-    }
-
-    .card:hover .side .acts {
-      display: flex;
+    .card:hover .rail,
+    .card:focus-within .rail {
+      opacity: 1;
     }
 
     .iact {
-      width: 22px;
-      height: 22px;
+      width: 21px;
+      height: 21px;
       border: 0;
       border-radius: 6px;
       background: none;
-      color: var(--ink-2);
+      color: var(--ink-3);
       cursor: pointer;
       display: grid;
       place-items: center;
@@ -735,100 +712,47 @@
       font-size: 12.4px;
       line-height: 1.6;
       color: var(--ink);
-      padding: 8px 9px;
+      padding: 9px 10px;
       resize: vertical;
-      min-height: 84px;
+      min-height: 96px;
       outline: none;
     }
 
-    .ef-text:focus,
-    .ef-link input:focus {
+    .ef-text:focus {
       border-color: rgba(37, 99, 235, .45);
       box-shadow: 0 0 0 2px rgba(37, 99, 235, .07);
     }
 
-    .edit-lbl {
-      font-size: 9.5px;
-      letter-spacing: .08em;
-      text-transform: uppercase;
-      color: var(--ink-3);
-      padding: 1px 1px 0;
-    }
-
-    .edit-links {
+    .efoot {
       display: flex;
-      flex-direction: column;
-      gap: 6px;
+      align-items: center;
+      gap: 8px;
     }
 
-    .ef-link {
+    .ehint {
+      flex: 1;
+      min-width: 0;
       display: flex;
-      flex-direction: column;
-      gap: 4px;
-      border: 1px solid rgba(20, 42, 72, .08);
-      background: rgba(20, 42, 72, .02);
-      border-radius: 8px;
-      padding: 6px;
-      position: relative;
-    }
-
-    .ef-link input {
-      width: 100%;
-      border: 1px solid rgba(20, 42, 72, .1);
-      border-radius: 6px;
-      background: #fff;
-      font-size: 11px;
-      color: var(--ink);
-      padding: 5px 7px;
-      outline: none;
-    }
-
-    .ef-link input.ef-title {
-      padding-right: 26px;
-    }
-
-    .ef-rm {
-      position: absolute;
-      top: 6px;
-      right: 6px;
-      width: 20px;
-      height: 20px;
-      border: 0;
-      border-radius: 5px;
-      background: none;
-      color: var(--ink-3);
-      font-size: 10px;
-      cursor: pointer;
-      display: grid;
-      place-items: center;
-      padding: 0;
-    }
-
-    .ef-rm:hover {
-      background: rgba(208, 86, 78, .1);
-      color: #d0564e;
-    }
-
-    .ef-add {
-      align-self: flex-start;
-      border: 1px dashed rgba(20, 42, 72, .18);
-      background: none;
-      color: var(--ink-2);
+      align-items: center;
+      gap: 5px;
       font-size: 10.5px;
-      padding: 4px 8px;
-      border-radius: 6px;
-      cursor: pointer;
+      color: var(--ink-3);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
-    .ef-add:hover {
-      background: rgba(20, 42, 72, .04);
+    .ehint svg {
+      width: 11px;
+      height: 11px;
+      flex: none;
+      opacity: .55;
     }
 
     .efacts {
       display: flex;
-      justify-content: flex-end;
       gap: 6px;
-      margin-top: 1px;
+      flex: none;
     }
 
     .btn-ghost,
@@ -1309,7 +1233,7 @@
       <section class="pcard">
         <h2>规划总览</h2>
         <p class="pdesc">
-          按你的反馈收窄范围：不搞置顶、批量、筛选胶囊、整理弹窗和快捷键，只保留 4 件事——<b>大段文本框、搜索、二次编辑、多链接渲染</b>。其余保持原来的轻量手感。
+          按你的反馈收窄范围：不搞置顶、批量、筛选胶囊、整理弹窗和快捷键，只保留 5 件事——<b>大段文本框、搜索、二次编辑、轻量条目操作、多链接渲染</b>。其余保持原来的轻量手感。
         </p>
       </section>
 
@@ -1326,10 +1250,14 @@
           </div>
           <div class="feat">
             <span class="no">3</span>
-            <div><b>二次编辑</b><span>悬停条目出现「编辑」，点开原地变成编辑卡片：大文本框改文字，下方逐条改链接标题和网址，可增删链接；保存后原地更新，取消不影响原内容。</span></div>
+            <div><b>二次编辑原样回显</b><span>点「编辑」后原地变成和输入时一样的大文本框，原样回显第一次保存的内容（文字和链接都在同一段文本里）；保存时重新识别文字与链接，已存在的链接保留读到的标题，取消不影响原内容。</span></div>
           </div>
           <div class="feat">
             <span class="no">4</span>
+            <div><b>轻量条目操作</b><span>去掉条目右上角的时间，只保留按天分组；编辑 / 删除不再用白底浮层盖住内容，改为卡片右侧预留小槽，悬停时淡入两个淡灰色小图标。</span></div>
+          </div>
+          <div class="feat">
+            <span class="no">5</span>
             <div><b>多链接渲染</b><span>一条输入仍是一条记录，不拆成多条：文字在上，链接按输入顺序逐条列出「站点图标 + 标题 + 域名」，多条之间用细虚线分隔，每条可独立打开；编辑时同样按条编辑。</span></div>
           </div>
         </div>
@@ -1351,6 +1279,10 @@
             <b>多条时加分隔</b>
             <span>第 2 条起用细虚线分隔，一眼能分清有几条链接；标题读取中会显示「读取中…」。</span>
           </div>
+          <div class="ans">
+            <b>二次编辑回到原始输入</b>
+            <span>点编辑后，整条记录变回第一次保存时的原始文本（文字 + 网址行），改完保存再重新识别，不会出现另建的链接表单。</span>
+          </div>
         </div>
         <div class="recommend">
           <b>取舍：</b>不把每个链接拆成独立条目——那样会丢掉它和同一段文字的关联，二次编辑时也不好整组处理。如果你更想要「一个链接一条」，也可以改，告诉我即可。
@@ -1368,15 +1300,15 @@
 
       <section class="pcard confirm">
         <h2>待你确认</h2>
-        <div class="q"><i>1</i><span><b>多链接：</b>按「同一条记录内逐条列出」渲染，还是希望每个链接拆成独立条目？（建议前者）</span></div>
-        <div class="q"><i>2</i><span><b>搜索：</b>用头部图标点击展开搜索框，还是常驻一个搜索框？（建议点击展开，省空间）</span></div>
-        <div class="q"><i>3</i><span><b>编辑：</b>二次编辑时是否允许修改链接标题和网址？（建议允许，自动读到的标题可能不准）</span></div>
+        <div class="q"><i>1</i><span><b>二次编辑：</b>点开后按第一次输入的原始文本原样回显（链接就是文本里的网址行），保存时重新识别文字与链接，这种交互可以吗？</span></div>
+        <div class="q"><i>2</i><span><b>条目操作：</b>去掉时间，悬停时在右侧淡入两个无底色淡灰小图标（不遮挡文字），这样够轻吗？</span></div>
+        <div class="q"><i>3</i><span><b>搜索：</b>用头部图标点击展开搜索框，还是常驻一个搜索框？（建议点击展开，省空间）</span></div>
       </section>
 
       <section class="pcard">
         <h2>实现要点</h2>
         <ul class="notes">
-          <li><b>数据结构不变：</b>沿用 <code>text</code> / <code>links</code> / <code>createdAt</code>，不改数据格式，旧数据与飞书同步无需迁移。</li>
+          <li><b>数据结构：</b>条目新增可选字段 <code>raw</code> 保存第一次输入的原始文本，用于二次编辑原样回显；旧数据没有 <code>raw</code> 时用「文字 + 网址行」拼接兜底，同步无需迁移。</li>
           <li><b>改动集中：</b>只改 <code>newtab.html</code> / <code>newtab.css</code> / <code>newtab.js</code> 的收集箱部分；编辑保存复用现有 <code>updateInbox</code>。</li>
           <li><b>行为保持：</b>链接自动读取标题、按天分组、删除、清空确认、软删与同步逻辑都不动。</li>
         </ul>
@@ -1392,19 +1324,8 @@
 
     const clone = x => JSON.parse(JSON.stringify(x));
 
-    const clip = (s, n) => {
-      s = String(s == null ? '' : s);
-      return s.length > n ? s.slice(0, n) + '…' : s;
-    };
-
     function hostOf(u) {
       try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return String(u || ''); }
-    }
-
-    function fmtTime(ts) {
-      const d = new Date(ts);
-      const p = n => String(n).padStart(2, '0');
-      return `${p(d.getHours())}:${p(d.getMinutes())}`;
     }
 
     function dayKey(ts) {
@@ -1476,7 +1397,7 @@
         d.setHours(h, m, 0, 0);
         return d.getTime();
       };
-      return [
+      const items = [
         {
           id: 'i1',
           text: '周末想看的几篇文章，先存着，回头整理到「阅读」分组。',
@@ -1537,6 +1458,15 @@
           createdAt: at(4, 8, 30)
         }
       ];
+      return items.map(it => ({
+        ...it,
+        raw: [it.text, ...(it.links || []).map(l => l.url)].filter(Boolean).join('\n')
+      }));
+    }
+
+    function rawOfItem(it) {
+      if (typeof it.raw === 'string' && it.raw.trim()) return it.raw;
+      return [it.text || '', ...(it.links || []).map(l => l.url)].filter(Boolean).join('\n');
     }
 
     /* ===================== 状态 ===================== */
@@ -1565,16 +1495,49 @@
     }
 
     function parseMockInput(raw) {
-      const urls = [];
-      const re = /https?:\/\/[^\s，。；、）)】\]>"']+/g;
+      const found = [];
+      const schemeRe = /https?:\/\/[^\s，。；、）)】\]>"']+/gi;
       let m;
-      while ((m = re.exec(raw))) urls.push(m[0].replace(/[.,;:!?]+$/, ''));
-      let text = raw;
-      urls.forEach(u => { text = text.replace(u, ' '); });
-      text = text.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+      while ((m = schemeRe.exec(raw))) {
+        const url = m[0].replace(/[.,;:!?]+$/, '');
+        found.push({ start: m.index, end: m.index + url.length, url });
+      }
+      const bareRe = /(?:^|[\s（(【\[])((?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:\/[^\s，。；、）)】\]>"']*)?)/gi;
+      while ((m = bareRe.exec(raw))) {
+        const bare = m[1].replace(/[.,;:!?]+$/, '');
+        const start = m.index + m[0].indexOf(m[1]);
+        const end = start + bare.length;
+        if (found.some(f => start < f.end && end > f.start)) continue;
+        found.push({ start, end, url: 'https://' + bare });
+      }
+      found.sort((a, b) => a.start - b.start);
+
+      const links = [];
+      const positions = [];
+      const seen = new Set();
+      found.forEach(f => {
+        if (seen.has(f.url)) return;
+        seen.add(f.url);
+        links.push({ url: f.url, title: hostOf(f.url), state: 'done' });
+        positions.push(f);
+      });
+
+      let text = '';
+      let last = 0;
+      positions.forEach(f => {
+        text += raw.slice(last, f.start) + ' ';
+        last = f.end;
+      });
+      text += raw.slice(last);
+      text = text
+        .replace(/[ \t]+/g, ' ')
+        .replace(/\n +/g, '\n')
+        .replace(/ +\n/g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
       return {
         text,
-        links: urls.map(u => ({ url: u, title: hostOf(u), state: 'done' }))
+        links
       };
     }
 
@@ -1617,7 +1580,6 @@
 
     function cardHTML(it) {
       if (state.editingId === it.id) return editCardHTML(it);
-      const time = fmtTime(it.createdAt);
       const hasLinks = it.links && it.links.length;
       const textBlock = it.text ? `<div class="txt">${esc(it.text)}</div>` : '';
       const linksBlock = hasLinks ? `<div class="links">${(it.links || []).map(l => {
@@ -1642,35 +1604,24 @@
           ${hasLinks ? textBlock : `<div class="txtrow">${note}${textBlock}</div>`}
           ${linksBlock}
         </div>
-        <div class="side">
-          <span class="tm">${time}</span>
-          <div class="acts">
-            <button class="iact" data-act="edit" data-id="${it.id}" title="编辑">${I.edit}</button>
-            <button class="iact danger" data-act="del" data-id="${it.id}" title="删除">${I.trash}</button>
-          </div>
+        <div class="rail">
+          <button class="iact" data-act="edit" data-id="${it.id}" title="编辑">${I.edit}</button>
+          <button class="iact danger" data-act="del" data-id="${it.id}" title="删除">${I.trash}</button>
         </div>
       </div>`;
     }
 
     function editCardHTML(it) {
-      const draft = state.editDraft || { text: it.text || '', links: [] };
-      const links = draft.links || [];
+      const raw = state.editDraft != null ? state.editDraft : rawOfItem(it);
       return `<div class="card editing" data-id="${it.id}">
         <div class="editbox">
-          <textarea class="ef-text" rows="3" placeholder="文字内容（可留空）">${esc(draft.text)}</textarea>
-          ${links.length ? `<div class="edit-lbl">链接（${links.length}）</div>` : ''}
-          <div class="edit-links">
-            ${links.map((l, i) => `
-              <div class="ef-link" data-idx="${i}">
-                <input class="ef-title" value="${esc(l.title)}" placeholder="链接标题" />
-                <input class="ef-url" value="${esc(l.url)}" placeholder="https://…" />
-                <button class="ef-rm" data-act="edit-rm-link" data-idx="${i}" title="移除链接">✕</button>
-              </div>`).join('')}
-          </div>
-          <button class="ef-add" data-act="edit-add-link">＋ 添加链接</button>
-          <div class="efacts">
-            <button class="btn-ghost" data-act="edit-cancel">取消</button>
-            <button class="btn-primary" data-act="edit-save">保存</button>
+          <textarea class="ef-text" rows="4" placeholder="文字或链接，可一次多条…">${esc(raw)}</textarea>
+          <div class="efoot">
+            <span class="ehint">${I.link}<span>与第一次输入一致，保存后重新识别文字与链接</span></span>
+            <div class="efacts">
+              <button class="btn-ghost" data-act="edit-cancel">取消</button>
+              <button class="btn-primary" data-act="edit-save">保存</button>
+            </div>
           </div>
         </div>
       </div>`;
@@ -1788,10 +1739,7 @@
       const it = state.items.find(x => x.id === id);
       if (!it) return;
       state.editingId = id;
-      state.editDraft = {
-        text: it.text || '',
-        links: (it.links || []).map(l => ({ title: l.title || '', url: l.url || '' }))
-      };
+      state.editDraft = rawOfItem(it);
       renderAll();
       const ta = inboxMock.querySelector('.ef-text');
       if (ta) ta.focus();
@@ -1806,38 +1754,21 @@
       renderAll();
     }
 
-    function syncEditDraft() {
-      const box = inboxMock.querySelector('.editbox');
-      const draft = state.editDraft;
-      if (!box || !draft) return;
-      const ta = box.querySelector('.ef-text');
-      if (ta) draft.text = ta.value;
-      box.querySelectorAll('.ef-link').forEach(row => {
-        const idx = Number(row.dataset.idx);
-        const l = draft.links[idx];
-        if (!l) return;
-        const titleEl = row.querySelector('.ef-title');
-        const urlEl = row.querySelector('.ef-url');
-        if (titleEl) l.title = titleEl.value;
-        if (urlEl) l.url = urlEl.value;
-      });
-    }
-
     function saveEdit() {
-      syncEditDraft();
-      const draft = state.editDraft;
+      const ta = inboxMock.querySelector('.ef-text');
       const id = state.editingId;
       const it = state.items.find(x => x.id === id);
-      if (!it || !draft) return;
+      if (!it) return;
 
-      const links = (draft.links || []).map(l => {
-        let url = String(l.url || '').trim();
-        if (!url) return null;
-        if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) url = 'https://' + url.replace(/^\/+/, '');
-        const title = String(l.title || '').trim() || hostOf(url);
-        return { url, title, state: 'done' };
-      }).filter(Boolean);
-      const text = String(draft.text || '').trim();
+      const raw = String(ta ? ta.value : (state.editDraft || '')).trim();
+      const parsed = parseMockInput(raw);
+      const prev = new Map((it.links || []).map(l => [l.url, l]));
+      const links = parsed.links.map(l => {
+        const old = prev.get(l.url);
+        if (old) return { ...old };
+        return { url: l.url, title: hostOf(l.url), state: 'done' };
+      });
+      const text = parsed.text;
 
       if (!text && !links.length) {
         state.items = state.items.filter(x => x.id !== id);
@@ -1850,6 +1781,7 @@
 
       it.text = text;
       it.links = links;
+      it.raw = raw;
       state.editingId = null;
       state.editDraft = null;
       renderAll();
@@ -1868,6 +1800,7 @@
         id: 'n' + Date.now(),
         text: parsed.text,
         links: parsed.links,
+        raw,
         createdAt: Date.now()
       };
       state.items.unshift(item);
@@ -1951,26 +1884,6 @@
         case 'close':
           closeMock();
           break;
-        case 'edit-add-link':
-          syncEditDraft();
-          if (state.editDraft) {
-            state.editDraft.links.push({ title: '', url: '' });
-            renderAll();
-            const rows = inboxMock.querySelectorAll('.ef-link');
-            const last = rows[rows.length - 1];
-            if (last) {
-              const t = last.querySelector('.ef-title');
-              if (t) t.focus();
-            }
-          }
-          break;
-        case 'edit-rm-link':
-          syncEditDraft();
-          if (state.editDraft) {
-            state.editDraft.links.splice(Number(el.dataset.idx), 1);
-            renderAll();
-          }
-          break;
         case 'edit-cancel':
           cancelEdit();
           break;
@@ -1998,19 +1911,7 @@
         return;
       }
       if (t.classList.contains('ef-text')) {
-        if (state.editDraft) state.editDraft.text = t.value;
-        return;
-      }
-      if (t.classList.contains('ef-title')) {
-        const row = t.closest('.ef-link');
-        const idx = row ? Number(row.dataset.idx) : -1;
-        if (state.editDraft && state.editDraft.links[idx]) state.editDraft.links[idx].title = t.value;
-        return;
-      }
-      if (t.classList.contains('ef-url')) {
-        const row = t.closest('.ef-link');
-        const idx = row ? Number(row.dataset.idx) : -1;
-        if (state.editDraft && state.editDraft.links[idx]) state.editDraft.links[idx].url = t.value;
+        state.editDraft = t.value;
       }
     });
 
