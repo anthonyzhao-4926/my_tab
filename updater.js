@@ -590,6 +590,36 @@
     return handle;
   }
 
+  /* 是否已经记住扩展目录：只检查本地句柄与目录有效性，不触发系统选择器 */
+  async function hasSavedDir() {
+    const handle = await idbGet(DIR_KEY).catch(() => null);
+    if (!handle) return false;
+    try {
+      if (!(await isMyTabDir(handle))) return false;
+      if (typeof handle.queryPermission === "function") {
+        const perm = await handle.queryPermission({ mode: "readwrite" });
+        /* prompt 仍可在升级点击时申请授权，不需要重新选择路径 */
+        return perm === "granted" || perm === "prompt";
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function chooseDir() {
+    try {
+      return await pickDirHandle();
+    } catch (err) {
+      if (err && err.name === "SecurityError") {
+        const e = new Error("未能获得扩展文件夹的访问授权，请重试");
+        e.code = "SECURITY";
+        throw e;
+      }
+      throw normalizeUpgradeError(err);
+    }
+  }
+
   async function ensureDirHandle(onDirectoryPrompt) {
     let handle = await idbGet(DIR_KEY).catch(() => null);
     if (handle) {
@@ -741,6 +771,8 @@
     compareVersions,
     currentVersion,
     checkLatest,
+    hasSavedDir,
+    chooseDir,
     upgrade,
     reloadExtension
   };

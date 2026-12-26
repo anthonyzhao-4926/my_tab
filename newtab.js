@@ -54,7 +54,8 @@ const DEFAULTS = {
   updateLatestTag: "",
   updateLatestUrl: "",
   updateLatestDate: "",
-  updateLastManualCheck: 0
+  updateLastManualCheck: 0,
+  dirPromptSeen: false
 };
 
 let prefs = { ...DEFAULTS };
@@ -1473,6 +1474,86 @@ function openCoffeeDialog() {
   mask.classList.add("open");
   const closeBtn = dlg.querySelector("#coffeeClose");
   if (closeBtn) closeBtn.onclick = closeDialog;
+}
+
+function openDirSetupDialog() {
+  dlg.className = "dlg dirDlg";
+  dlg.innerHTML = `
+      <h3>设置扩展文件夹</h3>
+      <div class="body">
+        <div class="dirIntro">
+          <span class="dirIconWrap" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h4l2 2.2h6.5a2 2 0 0 1 2 2v7.3a2 2 0 0 1-2 2h-12a2 2 0 0 1-2-2z" />
+            </svg>
+          </span>
+          <div class="dirText">
+            <b>选择一次扩展文件夹，之后升级更省心</b>
+            <p>为了让「一键升级」以后可以直接更新扩展，请选择 My Tab 扩展所在文件夹。只需选择一次，后续升级不会再弹出这个提示。</p>
+          </div>
+        </div>
+        <div class="dirHint">通常是你加载扩展时选择的文件夹，里面包含 manifest.json。</div>
+        <div class="dirStatus" id="dirSetupMsg" role="status" aria-live="polite"></div>
+      </div>
+      <div class="acts">
+        <button type="button" id="dirSetupLater">暂不设置</button>
+        <button type="button" class="primary" id="dirSetupPick">选择扩展文件夹</button>
+      </div>`;
+  mask.classList.add("open");
+
+  const msgEl = dlg.querySelector("#dirSetupMsg");
+  const pickBtn = dlg.querySelector("#dirSetupPick");
+  const laterBtn = dlg.querySelector("#dirSetupLater");
+  const setMsg = (text, kind) => {
+    if (!msgEl) return;
+    msgEl.textContent = text || "";
+    msgEl.className = "dirStatus" + (kind ? " " + kind : "");
+  };
+  if (laterBtn) laterBtn.onclick = closeDialog;
+  if (pickBtn) {
+    pickBtn.onclick = async () => {
+      if (pickBtn.disabled) return;
+      pickBtn.disabled = true;
+      pickBtn.textContent = "请选择文件夹…";
+      setMsg("", "");
+      try {
+        await Updater.chooseDir();
+        closeDialog();
+        toast("已记住扩展文件夹，之后可直接一键升级");
+      } catch (err) {
+        const code = err && err.code;
+        let text = (err && err.message) || "选择文件夹失败，请重试";
+        if (code === "CANCELLED") {
+          text = "已取消选择，可以重新选择，或点击「暂不设置」。";
+        } else if (code === "WRONG_DIR") {
+          text = "所选文件夹不是 My Tab 扩展目录，请选择包含 manifest.json 的文件夹。";
+        }
+        setMsg(text, code === "CANCELLED" ? "busy" : "err");
+        pickBtn.disabled = false;
+        pickBtn.textContent = "选择扩展文件夹";
+      }
+    };
+  }
+}
+
+async function maybePromptDirSetup() {
+  const isExtension = typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.id;
+  if (!isExtension) return;
+  if (typeof Updater === "undefined" || typeof Updater.hasSavedDir !== "function") return;
+  if (typeof window.showDirectoryPicker !== "function") return;
+  if (prefs.dirPromptSeen) return;
+  setTimeout(async () => {
+    if (prefs.dirPromptSeen) return;
+    let hasSaved = false;
+    try {
+      hasSaved = await Updater.hasSavedDir();
+    } catch (e) { /* 读取失败时按未设置处理 */ }
+    if (hasSaved) return;
+    prefs.dirPromptSeen = true;
+    savePrefs();
+    openDirSetupDialog();
+  }, 700);
 }
 
 document.addEventListener("keydown", e => {
@@ -4301,6 +4382,7 @@ async function boot() {
     renderInbox();
     updateFsConnection();
     refreshPurgeHint();
+    maybePromptDirSetup();
 
     /* 首次渲染完成后开启自动同步，避免启动阶段的 commit 触发写回 */
     lastPushedJSON = Store.exportJSON();
