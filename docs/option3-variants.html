@@ -575,52 +575,42 @@
       background: rgba(255, 255, 255, .66);
     }
 
-    /* V06 玻璃一体胶囊 */
+    /* V06 去胶囊 · 居中组合 */
     .v6 {
       align-items: center;
+      gap: 18px;
     }
 
     .clockpill {
       display: flex;
       align-items: center;
-      gap: 14px;
-      height: 82px;
-      padding: 5px 18px 5px 22px;
-      border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, .88);
-      background: rgba(255, 255, 255, .52);
-      box-shadow:
-        0 20px 44px -32px rgba(17, 37, 66, .4),
-        0 2px 6px rgba(17, 37, 66, .04),
-        inset 0 1px 0 rgba(255, 255, 255, .92);
-      backdrop-filter: blur(22px) saturate(165%);
-      -webkit-backdrop-filter: blur(22px) saturate(165%);
+      gap: 18px;
     }
 
     .clockpill .now .t {
-      font-size: 72px;
-      line-height: 72px;
+      font-size: 82px;
+      line-height: 82px;
     }
 
     .db-pill {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      padding: 4px 6px 4px 14px;
-      border-left: 1px solid rgba(24, 44, 74, .12);
+      gap: 10px;
+      padding: 6px 10px 6px 18px;
+      border-left: 1px solid rgba(24, 44, 74, .14);
       border-radius: 0 12px 12px 0;
     }
 
     .db-pill .db {
-      gap: 3px;
+      gap: 4px;
     }
 
     .db-pill .db i {
-      font-size: 10.5px;
+      font-size: 11.5px;
     }
 
     .db-pill .db b {
-      font-size: 15.5px;
+      font-size: 17px;
     }
 
     .db-pill:hover,
@@ -1527,9 +1517,7 @@
       }
 
       .clockpill {
-        height: 64px;
-        padding: 4px 12px 4px 16px;
-        gap: 10px;
+        gap: 12px;
       }
 
       .clockrow {
@@ -1982,8 +1970,8 @@
         },
         {
           id: 6,
-          name: '玻璃一体胶囊',
-          desc: '时钟和日期收进同一个半透明胶囊容器，中间用淡分隔线连接；整体成为一件完整的顶部组件。',
+          name: '去胶囊 · 居中组合',
+          desc: '去掉胶囊容器，只保留时钟与右侧日期的裸排版组合，中间用淡竖线分隔并垂直居中，整体更轻。',
           html: `
             <div class="clockrow v6">
               <div class="clockpill">
