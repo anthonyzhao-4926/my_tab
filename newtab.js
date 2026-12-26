@@ -710,6 +710,17 @@ const inboxEl = document.getElementById("inbox");
 const ibxText = document.getElementById("ibxText");
 const ibxDetect = document.getElementById("ibxDetect");
 const ibxAdd = document.getElementById("ibxAdd");
+const ibxList = document.getElementById("ibxList");
+const ibxSearchBtn = document.getElementById("ibxSearchBtn");
+const ibxSearchRow = document.getElementById("ibxSearchRow");
+const ibxSearchInput = document.getElementById("ibxSearchInput");
+const ibxSearchClear = document.getElementById("ibxSearchClear");
+const ibxClearBtn = document.getElementById("ibxClear");
+
+let inboxSearchOpen = false;
+let inboxQuery = "";
+let inboxEditingId = null;
+let inboxEditDraft = "";
 
 function openInbox() {
   closeDrawer();
@@ -722,6 +733,8 @@ function openInbox() {
 function closeInbox() {
   inboxEl.classList.remove("open");
   if (!drawer.classList.contains("open")) dmask.classList.remove("open");
+  cancelInboxEdit(true);
+  setInboxSearchOpen(false, true);
 }
 function toggleInbox() {
   if (inboxEl.classList.contains("open")) closeInbox(); else openInbox();
@@ -740,11 +753,67 @@ const ICON_TEXT = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     <path d="M4 6h16M4 12h12M4 18h8"/>
   </svg>`;
+const ICON_EDIT = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 20h4.2L19 9.2 14.8 5 4 15.8z"/>
+    <path d="m13 6.8 4.2 4.2"/>
+  </svg>`;
+const ICON_TRASH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4.5 7h15M9.5 7V5.2a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V7M6.5 7l.8 11.3a1.7 1.7 0 0 0 1.7 1.6h6a1.7 1.7 0 0 0 1.7-1.6L17.5 7"/>
+    <path d="M10 10.8v5.4M14 10.8v5.4"/>
+  </svg>`;
 
 const hasLinkMeta = () => typeof LinkMeta !== "undefined";
 
 /* 正在读取标题的条目 id：只影响当次页面的“读取中”淡显，刷新后不再残留 */
 const fetchingInbox = new Set();
+
+/* 站点图标：已知站点用固定配色，其余按域名散列取色 */
+const IBX_FAV_MAP = {
+  "developer.mozilla.org": { ch: "M", bg: "#e7f7f0", fg: "#0f8a5f" },
+  "sspai.com": { ch: "少", bg: "#ffeef0", fg: "#d14343" },
+  "github.com": { ch: "G", bg: "#eef1f5", fg: "#24292f" },
+  "my.feishu.cn": { ch: "飞", bg: "#e8f1ff", fg: "#2563eb" },
+  "feishu.cn": { ch: "飞", bg: "#e8f1ff", fg: "#2563eb" },
+  "yuque.com": { ch: "语", bg: "#eef7ea", fg: "#4d9a2e" },
+  "figma.com": { ch: "F", bg: "#fdeee7", fg: "#f24e1e" },
+  "juejin.cn": { ch: "掘", bg: "#e9f2ff", fg: "#1e6fff" }
+};
+const IBX_FAV_PALETTE = [
+  ["#e8f1ff", "#2563eb"], ["#eef7ea", "#4d9a2e"], ["#fdeee7", "#f24e1e"],
+  ["#e9f2ff", "#1e6fff"], ["#ffeef0", "#d14343"], ["#f3edff", "#7c4dff"],
+  ["#e7f7f0", "#0f8a5f"], ["#fff4e5", "#c77700"]
+];
+
+function ibxHostOf(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ""); } catch (e) { return String(url || ""); }
+}
+
+function ibxFavFor(url) {
+  const h = ibxHostOf(url);
+  if (IBX_FAV_MAP[h]) return IBX_FAV_MAP[h];
+  let sum = 0;
+  for (const ch of h) sum += ch.codePointAt(0);
+  const [bg, fg] = IBX_FAV_PALETTE[sum % IBX_FAV_PALETTE.length];
+  return { ch: (h[0] || "?").toUpperCase(), bg, fg };
+}
+
+/* 二次编辑回显：优先原始输入，旧数据用「文字 + 网址行」拼接 */
+function inboxRawOf(it) {
+  if (typeof it.raw === "string" && it.raw.trim()) return it.raw;
+  return [it.text || "", ...(it.links || []).map(l => l.url)].filter(Boolean).join("\n");
+}
+
+function inboxMatches(it, q) {
+  const needle = String(q || "").trim().toLowerCase();
+  if (!needle) return true;
+  const hay = [
+    it.text || "",
+    ...(it.links || []).flatMap(l => [l.title || "", l.url || "", ibxHostOf(l.url)])
+  ].join(" ").toLowerCase();
+  return hay.includes(needle);
+}
 
 /* 输入框里出现链接时，停顿一下先读取网页标题，预览和收集都用这份结果 */
 let previewTimer = 0;
@@ -759,40 +828,39 @@ function schedulePreview(url) {
 }
 
 function updateDetect() {
+  if (!ibxText || !ibxDetect || !ibxAdd) return;
   const v = ibxText.value.trim();
 
   if (!v) {
-    ibxDetect.className = "ibxhint";
-    ibxDetect.innerHTML =
-      `<kbd>⌘</kbd><kbd>↵</kbd><span>收集 · 单独回车可换行</span>`;
+    ibxDetect.className = "chint";
+    ibxDetect.innerHTML = `${ICON_LINK}<span>文字和链接可以混在一起，一次可粘贴多条链接</span>`;
     ibxAdd.classList.remove("on");
     return;
   }
 
   const parsed = Store.parseInput(v);
-
-  if (parsed.links.length) {
-    const first = parsed.links[0].url;
-    const meta = hasLinkMeta() ? LinkMeta.peek(first) : null;
-    const title = (meta && meta.title) || Store.titleFromUrl(first);
-    const rest = parsed.links.length > 1 ? ` +${parsed.links.length - 1}` : "";
-    ibxDetect.className = "ibxhint hit";
+  const n = parsed.links.length;
+  if (n) {
+    ibxDetect.className = "chint hit";
     ibxDetect.innerHTML =
-      `${ICON_LINK}<span>${parsed.text ? "文字 + 链接" : "将存为链接"}${rest} ·</span><b>${esc(Store.clipTitle(title, 50))}</b>`;
-    schedulePreview(first);
+      `${ICON_LINK}<span>将存为 1 条：${parsed.text ? "文字 + " : ""}<b>${n} 个链接</b></span>`;
+    schedulePreview(parsed.links[0].url);
   } else {
-    ibxDetect.className = "ibxhint";
-    ibxDetect.innerHTML =
-      `${ICON_TEXT}<span>将存为文本 ·</span><b>${esc(v.length > 26 ? v.slice(0, 26) + "…" : v)}</b>`;
+    ibxDetect.className = "chint";
+    ibxDetect.innerHTML = `${ICON_TEXT}<span>将存为 1 条文本</span>`;
   }
   ibxAdd.classList.add("on");
 }
 
+function autoSizeInboxInput() {
+  if (!ibxText) return;
+  ibxText.style.height = "auto";
+  const h = Math.max(64, Math.min(ibxText.scrollHeight, 150));
+  ibxText.style.height = h + "px";
+}
+
 ibxText?.addEventListener("input", () => {
-  // 单行时保持 19px 基线，多行按内容撑开（scrollHeight 含 padding，需扣掉）
-  ibxText.style.height = "19px";
-  const h = ibxText.scrollHeight;
-  if (h > 25) ibxText.style.height = Math.min(h - 6, 114) + "px";
+  autoSizeInboxInput();
   updateDetect();
 });
 
@@ -803,8 +871,64 @@ ibxText?.addEventListener("keydown", e => {
   }
 });
 
-ibxText?.addEventListener("paste", () => setTimeout(updateDetect, 0));
+ibxText?.addEventListener("paste", () => setTimeout(() => {
+  autoSizeInboxInput();
+  updateDetect();
+}, 0));
 
+/* ---------- 搜索 ---------- */
+function syncInboxSearchUI() {
+  if (!ibxSearchRow) return;
+  ibxSearchRow.hidden = !inboxSearchOpen;
+  ibxSearchBtn?.classList.toggle("on", inboxSearchOpen);
+  ibxSearchBtn?.setAttribute("aria-expanded", String(inboxSearchOpen));
+  if (ibxSearchClear) ibxSearchClear.classList.toggle("hide", !inboxQuery);
+}
+
+function setInboxSearchOpen(open, silent) {
+  inboxSearchOpen = !!open;
+  if (!inboxSearchOpen) {
+    inboxQuery = "";
+    if (ibxSearchInput) ibxSearchInput.value = "";
+  }
+  if (silent) {
+    syncInboxSearchUI();
+    return;
+  }
+  syncInboxSearchUI();
+  renderInbox();
+  if (inboxSearchOpen) setTimeout(() => ibxSearchInput?.focus(), 0);
+}
+
+ibxSearchBtn?.addEventListener("click", () => {
+  setInboxSearchOpen(!inboxSearchOpen);
+});
+
+ibxSearchInput?.addEventListener("input", () => {
+  inboxQuery = ibxSearchInput.value;
+  syncInboxSearchUI();
+  renderInbox();
+});
+
+ibxSearchClear?.addEventListener("click", () => {
+  inboxQuery = "";
+  if (ibxSearchInput) {
+    ibxSearchInput.value = "";
+    ibxSearchInput.focus();
+  }
+  syncInboxSearchUI();
+  renderInbox();
+});
+
+ibxSearchInput?.addEventListener("keydown", e => {
+  if (e.key === "Escape") {
+    e.preventDefault();
+    e.stopPropagation();
+    setInboxSearchOpen(false);
+  }
+});
+
+/* ---------- 收集 ---------- */
 function submitInbox() {
   const raw = ibxText.value.trim();
   if (!raw) return;
@@ -818,12 +942,12 @@ function submitInbox() {
     ? LinkMeta.ensurePermission()
     : Promise.resolve(false);
 
-  const item = Store.addInbox(parsed);
+  const item = Store.addInbox({ text: parsed.text, links: parsed.links, raw });
   if (!item) return;
   if (parsed.links.length) fetchingInbox.add(item.id);
 
   ibxText.value = "";
-  ibxText.style.height = "19px";
+  autoSizeInboxInput();
   updateDetect();
   renderInbox();
 
@@ -877,103 +1001,249 @@ function failPendingLinks(item) {
 
 ibxAdd.onclick = submitInbox;
 
-document.getElementById("ibxClear").onclick = () => {
-  if (!Store.inbox().length) return;
-  confirmDialog("清空收集箱", `共 ${Store.inbox().length} 条内容会被删除，确定吗？`, () => {
+ibxClearBtn.onclick = () => {
+  const items = Store.inbox();
+  if (!items.length) return;
+  confirmDialog("清空收集箱", `共 ${items.length} 条内容会被删除，确定吗？`, () => {
     Store.clearInbox();
+    cancelInboxEdit(true);
     renderInbox();
     toast("已清空");
   });
 };
 
+/* ---------- 二次编辑 ---------- */
+function startInboxEdit(id) {
+  const it = Store.inbox().find(x => x.id === id);
+  if (!it) return;
+  inboxEditingId = id;
+  inboxEditDraft = inboxRawOf(it);
+  renderInbox();
+  const card = ibxList.querySelector(".ibxcard.editing");
+  const ta = card?.querySelector(".ef-text");
+  if (ta) {
+    ta.focus();
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+  }
+  if (card) ibxList.scrollTop = Math.max(0, card.offsetTop - 46);
+}
+
+function cancelInboxEdit(silent) {
+  if (inboxEditingId == null) return;
+  inboxEditingId = null;
+  inboxEditDraft = "";
+  if (!silent) renderInbox();
+}
+
+function saveInboxEdit() {
+  const id = inboxEditingId;
+  if (!id) return;
+  const it = Store.inbox().find(x => x.id === id);
+  if (!it) {
+    cancelInboxEdit();
+    return;
+  }
+  const ta = ibxList.querySelector(".ibxcard.editing .ef-text");
+  const raw = String(ta ? ta.value : inboxEditDraft).trim();
+  const parsed = Store.parseInput(raw);
+  const prev = new Map((it.links || []).map(l => [l.url, l]));
+  const links = parsed.links.map(l => {
+    const old = prev.get(l.url);
+    if (old) {
+      return {
+        url: old.url,
+        title: old.title,
+        fullTitle: old.fullTitle || "",
+        state: old.state || "done"
+      };
+    }
+    return { url: l.url, title: "", state: "done" };
+  });
+
+  if (!parsed.text && !links.length) {
+    Store.removeInbox(id);
+    inboxEditingId = null;
+    inboxEditDraft = "";
+    renderInbox();
+    toast("已删除空条目");
+    return;
+  }
+
+  Store.updateInbox(id, { text: parsed.text, links, raw });
+  inboxEditingId = null;
+  inboxEditDraft = "";
+  renderInbox();
+  toast("已保存修改");
+}
+
+/* ---------- 列表渲染 ---------- */
 function dayLabel(ts) {
   const d = new Date(ts);
   const p = n => String(n).padStart(2, "0");
   const today = new Date();
-  const isToday = d.toDateString() === today.toDateString();
   const W = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
-  const base = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${W[d.getDay()]}`;
-  return isToday ? `今天 · ${p(d.getMonth() + 1)}-${p(d.getDate())}` : base;
+  const dkey = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const tkey = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  const y = new Date(today);
+  y.setDate(today.getDate() - 1);
+  const ykey = new Date(y.getFullYear(), y.getMonth(), y.getDate()).getTime();
+  const md = `${p(d.getMonth() + 1)}-${p(d.getDate())} ${W[d.getDay()]}`;
+  if (dkey === tkey) return `今天 · ${md}`;
+  if (dkey === ykey) return `昨天 · ${md}`;
+  return `${d.getFullYear()}-${md}`;
+}
+
+function emptyInboxHTML() {
+  return `<div class="ibxempty">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3.5 12.5 5.2 5.6A1.6 1.6 0 0 1 6.8 4.3h10.4a1.6 1.6 0 0 1 1.6 1.3l1.7 6.9"/>
+        <path d="M3.5 12.5h4.2l1 2.1h6.6l1-2.1h4.2v5.3a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7z"/>
+      </svg>
+      <div class="etitle">还没有收集任何内容</div>
+      <div class="etip">在上面的文本框粘贴文字或链接，点右侧按钮收集</div>
+    </div>`;
+}
+
+function noResultsHTML(q) {
+  return `<div class="ibxempty small">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="6.5"/>
+        <path d="m16 16 4 4"/>
+      </svg>
+      <div class="etitle">没有找到包含「${esc(q)}」的内容</div>
+      <div class="etip">换个关键词，或清除搜索看看</div>
+      <button class="ebtn" data-act="clear-search" type="button">清除搜索</button>
+    </div>`;
+}
+
+function renderInboxItem(it) {
+  if (inboxEditingId === it.id) {
+    const raw = inboxEditDraft != null ? inboxEditDraft : inboxRawOf(it);
+    return `<div class="ibxcard editing" data-id="${it.id}">
+        <div class="editbox">
+          <textarea class="ef-text" rows="4" placeholder="文字或链接，可一次多条…">${esc(raw)}</textarea>
+          <div class="efoot">
+            <div class="efacts">
+              <button class="btn-ghost" data-act="edit-cancel" type="button">取消</button>
+              <button class="btn-primary" data-act="edit-save" data-id="${it.id}" type="button">保存</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  const links = Array.isArray(it.links) ? it.links : [];
+  const hasLinks = links.length > 0;
+  const textBlock = it.text ? `<div class="txt">${esc(it.text)}</div>` : "";
+  const linksBlock = hasLinks
+    ? `<div class="links">${links.map(l => {
+      const host = ibxHostOf(l.url);
+      const fav = ibxFavFor(l.url);
+      const pending = fetchingInbox.has(it.id) && l.state === "pending";
+      const label = l.title || Store.titleFromUrl(l.url) || host;
+      const stateNote = pending ? " · 读取中…" : (l.state === "failed" ? " · 未读到标题" : "");
+      return `<div class="lkrow${pending ? " pending" : ""}">
+            <span class="fav" style="background:${fav.bg};color:${fav.fg}">${esc(fav.ch)}</span>
+            <span class="lkmeta">
+              <a class="lktitle" href="${esc(l.url)}" target="_blank" rel="noopener"
+                 title="${esc(l.fullTitle || l.url)}">${esc(label)}</a>
+              <span class="lkhost">${esc(host)}${stateNote}</span>
+            </span>
+          </div>`;
+    }).join("")}</div>`
+    : "";
+  const note = hasLinks ? "" : `<span class="noteico">${ICON_TEXT}</span>`;
+
+  return `<div class="ibxcard" data-id="${it.id}">
+      <div class="bd">
+        ${hasLinks ? textBlock : `<div class="txtrow">${note}${textBlock}</div>`}
+        ${linksBlock}
+      </div>
+      <div class="rail">
+        <button class="iact" data-act="edit" data-id="${it.id}" title="编辑" type="button" aria-label="编辑">${ICON_EDIT}</button>
+        <button class="iact danger" data-act="del" data-id="${it.id}" title="删除" type="button" aria-label="删除">${ICON_TRASH}</button>
+      </div>
+    </div>`;
 }
 
 function renderInbox() {
-  const list = document.getElementById("ibxList");
+  if (!ibxList) return;
   const items = Store.inbox();
+  if (inboxEditingId && !items.some(it => it.id === inboxEditingId)) {
+    inboxEditingId = null;
+    inboxEditDraft = "";
+  }
+  const total = items.length;
+  const q = inboxQuery.trim();
+  const vis = items.filter(it => inboxMatches(it, q));
 
-  document.getElementById("ibxCount").textContent = items.length + " 条";
+  const countEl = document.getElementById("ibxCount");
+  if (countEl) countEl.textContent = q ? `${vis.length} / ${total} 条` : `${total} 条`;
+  if (ibxClearBtn) ibxClearBtn.disabled = !total;
+  syncInboxSearchUI();
 
-  if (!items.length) {
-    list.innerHTML = `
-        <div class="ibxempty">
-          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-               stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3.5 12.5 5.2 5.6A1.6 1.6 0 0 1 6.8 4.3h10.4a1.6 1.6 0 0 1 1.6 1.3l1.7 6.9"/>
-            <path d="M3.5 12.5h4.2l1 2.1h6.6l1-2.1h4.2v5.3a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7z"/>
-          </svg>
-          <div>还没有收集任何内容</div>
-          <div style="font-size:10.5px;opacity:.8;margin-top:2px">
-            粘贴文字或链接，按 ⌘/Ctrl + Enter 收集
-          </div>
-        </div>`;
+  if (!total) {
+    ibxList.innerHTML = emptyInboxHTML();
+    return;
+  }
+  if (!vis.length) {
+    ibxList.innerHTML = noResultsHTML(q);
     return;
   }
 
-  // 按天分组（items 已按时间倒序）
+  // 按天分组（保持 Store.inbox 的时间倒序）
   const groups = [];
-  items.forEach(it => {
+  vis.forEach(it => {
     const key = dayLabel(it.createdAt);
     let g = groups[groups.length - 1];
     if (!g || g.key !== key) { g = { key, items: [] }; groups.push(g); }
     g.items.push(it);
   });
 
-  const p = n => String(n).padStart(2, "0");
-
-  list.innerHTML = groups.map(g => `
-      <div class="ibxday">${esc(g.key)}</div>
-      ${g.items.map(it => {
-    const t = new Date(it.createdAt);
-    const time = `${p(t.getHours())}:${p(t.getMinutes())}`;
-    const links = (Array.isArray(it.links) && it.links.length)
-      ? it.links
-      : (it.url ? [{ url: it.url, title: it.title || "" }] : []);
-
-    if (links.length) {
-      const pending = fetchingInbox.has(it.id);
-      const body = [
-        it.text ? `<span class="txt">${esc(it.text)}</span>` : "",
-        ...links.map(l => {
-          const label = l.title || Store.titleFromUrl(l.url);
-          let host = l.url;
-          try { host = new URL(l.url).hostname.replace(/^www\./, ""); } catch (e) { }
-          return `<span class="lk"><a href="${esc(l.url)}" target="_blank" rel="noopener"
-                title="${esc(l.fullTitle || l.url)}">${esc(label)}</a>
-                <span class="host">${esc(host)}</span></span>`;
-        })
-      ].join("");
-      return `<div class="ibxitem islink${pending ? " pending" : ""}" data-id="${it.id}">
-            <span class="dot"></span>
-            <span class="bd">${body}</span>
-            <span class="tm">${time}</span>
-            <button class="del" data-del="${it.id}" title="删除">✕</button>
-          </div>`;
-    }
-    return `<div class="ibxitem" data-id="${it.id}">
-          <span class="dot"></span>
-          <span class="bd"><span class="txt">${esc(it.text)}</span></span>
-          <span class="tm">${time}</span>
-          <button class="del" data-del="${it.id}" title="删除">✕</button>
-        </div>`;
-  }).join("")}
+  ibxList.innerHTML = groups.map(g => `
+      <div class="ibxday">
+        <span class="daylab">${esc(g.key)}</span>
+        <span class="dayline"></span>
+      </div>
+      ${g.items.map(renderInboxItem).join("")}
     `).join("");
-
-  list.querySelectorAll("[data-del]").forEach(b => {
-    b.onclick = () => {
-      Store.removeInbox(b.dataset.del);
-      renderInbox();
-    };
-  });
 }
+
+ibxList.addEventListener("click", e => {
+  const btn = e.target.closest("[data-act]");
+  if (!btn) return;
+  const act = btn.dataset.act;
+  const id = btn.dataset.id;
+  if (act === "edit") {
+    startInboxEdit(id);
+  } else if (act === "del") {
+    Store.removeInbox(id);
+    if (inboxEditingId === id) cancelInboxEdit(true);
+    renderInbox();
+    toast("已删除");
+  } else if (act === "edit-cancel") {
+    cancelInboxEdit();
+  } else if (act === "edit-save") {
+    saveInboxEdit();
+  } else if (act === "clear-search") {
+    inboxQuery = "";
+    if (ibxSearchInput) {
+      ibxSearchInput.value = "";
+      ibxSearchInput.focus();
+    }
+    syncInboxSearchUI();
+    renderInbox();
+  }
+});
+
+ibxList.addEventListener("input", e => {
+  const t = e.target;
+  if (t && t.classList && t.classList.contains("ef-text")) {
+    inboxEditDraft = t.value;
+  }
+});
 
 /* 初始徽标由 boot() 在 Store.init() 之后调用 */
 
@@ -997,8 +1267,13 @@ document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
   if (closeDefaultCategoryMenu()) return;
   if (mask.classList.contains("open")) { closeDialog(); return; }
-  if (drawer.classList.contains("open")) { closeDrawer(); return; }
-  if (inboxEl.classList.contains("open")) closeInbox();
+  if (inboxEl.classList.contains("open")) {
+    if (inboxEditingId != null) { cancelInboxEdit(); return; }
+    if (inboxSearchOpen || inboxQuery) { setInboxSearchOpen(false); return; }
+    closeInbox();
+    return;
+  }
+  if (drawer.classList.contains("open")) closeDrawer();
 });
 
 function openDialog({ title, fields, tones, tone, onSave, onDelete, saveText, customHTML, wide }) {

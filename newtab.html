@@ -120,27 +120,42 @@
       <div class="hdrow">
         <h3>收集箱</h3>
         <span class="cnt" id="ibxCount">0 条</span>
-        <button class="close" id="closeInbox" title="关闭">✕</button>
+        <div class="hdacts">
+          <button class="ic" id="ibxSearchBtn" title="搜索" aria-label="搜索" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              stroke-linejoin="round">
+              <circle cx="11" cy="11" r="6.5" />
+              <path d="m16 16 4 4" />
+            </svg>
+          </button>
+          <button class="close" id="closeInbox" title="关闭">✕</button>
+        </div>
+      </div>
+
+      <div class="ibxsearch" id="ibxSearchRow" hidden>
+        <span class="smi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round">
+            <circle cx="11" cy="11" r="6.5" />
+            <path d="m16 16 4 4" />
+          </svg>
+        </span>
+        <input id="ibxSearchInput" type="text" placeholder="搜索文字、标题或网址…" autocomplete="off" />
+        <button class="sclr hide" id="ibxSearchClear" title="清空">✕</button>
       </div>
 
       <div class="ibxcomposer">
-        <span class="lead">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round">
-            <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" />
-            <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
-          </svg>
-        </span>
-        <textarea id="ibxText" rows="1" placeholder="粘贴文字或链接…"></textarea>
-        <button class="send" id="ibxAdd" title="收集">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"
-            stroke-linejoin="round">
-            <path d="M12 19V6M5.5 12.5 12 6l6.5 6.5" />
-          </svg>
-        </button>
+        <textarea id="ibxText" rows="3" placeholder="粘贴或输入文字、链接，可一次多条…"></textarea>
+        <div class="cfoot">
+          <span class="chint" id="ibxDetect"></span>
+          <button class="send" id="ibxAdd" title="收集" aria-label="收集">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"
+              stroke-linejoin="round">
+              <path d="M12 19V6M5.5 12.5 12 6l6.5 6.5" />
+            </svg>
+          </button>
+        </div>
       </div>
-
-      <div class="ibxhint" id="ibxDetect"></div>
     </header>
 
     <div class="ibxlist" id="ibxList"></div>
