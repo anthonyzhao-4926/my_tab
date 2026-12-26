@@ -986,7 +986,11 @@ let dragCtx = null;
 const mask = document.getElementById("mask");
 const dlg = document.getElementById("dlg");
 
-function closeDialog() { mask.classList.remove("open"); dlg.innerHTML = ""; }
+function closeDialog() {
+  mask.classList.remove("open");
+  dlg.className = "dlg";
+  dlg.innerHTML = "";
+}
 mask?.addEventListener("mousedown", e => { if (e.target === mask) closeDialog(); });
 
 document.addEventListener("keydown", e => {
@@ -997,7 +1001,7 @@ document.addEventListener("keydown", e => {
   if (inboxEl.classList.contains("open")) closeInbox();
 });
 
-function openDialog({ title, fields, tones, tone, onSave, onDelete, saveText, customHTML }) {
+function openDialog({ title, fields, tones, tone, onSave, onDelete, saveText, customHTML, wide }) {
   const toneList = tones ? `
       <div class="fld">
         <label>配色</label>
@@ -1007,6 +1011,7 @@ function openDialog({ title, fields, tones, tone, onSave, onDelete, saveText, cu
         </div>
       </div>` : "";
 
+  dlg.className = "dlg" + (wide ? " wide" : "");
   dlg.innerHTML = `
       <h3>${esc(title)}</h3>
       <div class="body">
@@ -1068,6 +1073,7 @@ function openDialog({ title, fields, tones, tone, onSave, onDelete, saveText, cu
 }
 
 function confirmDialog(title, text, onOk) {
+  dlg.className = "dlg";
   dlg.innerHTML = `
       <h3>${esc(title)}</h3>
       <div class="body"><span style="font-size:13px;color:var(--ink-2);line-height:1.7">${esc(text)}</span></div>
@@ -1167,6 +1173,7 @@ function openConflictDialog(cf) {
       closeDialog();
     }
 
+    dlg.className = "dlg";
     dlg.innerHTML = `
         <h3>同步冲突</h3>
         <div class="body">
@@ -2278,6 +2285,7 @@ function collectFolders(node, path, out) {
       id: node.id,
       name: title || "未命名文件夹",
       path: here.join(" / "),
+      parentPath: path.join(" / "),
       depth: here.length,
       links: links.map(l => ({
         name: (l.title || "").trim() || l.url,
@@ -2304,6 +2312,179 @@ function readBookmarks() {
   });
 }
 
+/* 智能排版：按视口高度估算，自动分列、拆分大文件夹并折叠部分分组 */
+const BM_SPLIT_MAX = 10;    // 单个分组最多 10 条书签，超出均分成多组
+const BM_HEAD_H = 34;       // 分组标题栏估算高度
+const BM_LINK_H = 32;       // 单条书签估算高度
+const BM_GROUP_GAP = 12;    // 列内分组间距
+const BM_COL_PAD = 24;      // 列底部留白
+
+function bmViewportBudget() {
+  const vh = (typeof window !== "undefined" && window.innerHeight) || 900;
+  return Math.max(340, vh - 250);
+}
+
+function bmBlockHeight(g) {
+  const n = (g.links || []).length;
+  return g.collapsed ? BM_HEAD_H : BM_HEAD_H + 7 + n * BM_LINK_H;
+}
+
+function bmColumnHeight(groups) {
+  if (!groups.length) return 0;
+  return groups.reduce((sum, g) => sum + bmBlockHeight(g), 0)
+    + (groups.length - 1) * BM_GROUP_GAP + BM_COL_PAD;
+}
+
+function bmExistingForHeight(col) {
+  return (col.groups || [])
+    .filter(g => g && !softDeleted(g))
+    .map(g => ({
+      collapsed: !!g.collapsed,
+      links: (g.links || []).filter(l => l && !softDeleted(l))
+    }));
+}
+
+function bmBuildGroups(folders, smart) {
+  const out = [];
+  folders.forEach((folder, fi) => {
+    const links = (folder.links || []).slice();
+    if (!links.length) return;
+    const tone = Store.TONES[fi % Store.TONES.length];
+    if (smart && links.length > BM_SPLIT_MAX) {
+      const chunks = Math.ceil(links.length / BM_SPLIT_MAX);
+      const base = Math.floor(links.length / chunks);
+      const rem = links.length % chunks;
+      let at = 0;
+      for (let i = 0; i < chunks; i++) {
+        const size = base + (i < rem ? 1 : 0);
+        out.push({
+          title: `${folder.name} · ${i + 1}/${chunks}`,
+          tone,
+          links: links.slice(at, at + size),
+          sourceId: folder.id,
+          sourceName: folder.name,
+          chunkIndex: i,
+          chunks,
+          collapsed: false
+        });
+        at += size;
+      }
+    } else {
+      out.push({
+        title: folder.name,
+        tone,
+        links,
+        sourceId: folder.id,
+        sourceName: folder.name,
+        chunkIndex: 0,
+        chunks: 1,
+        collapsed: false
+      });
+    }
+  });
+  return out;
+}
+
+/* 生成导入方案（供预览与实际导入共用） */
+function bmPlanImport(folders, targetCat, smart) {
+  const groups = bmBuildGroups(folders, smart);
+  if (!groups.length) return null;
+
+  const budget = bmViewportBudget();
+  const maxCols = Math.max(1, Store.getMaxColumns());
+
+  const existingCols = targetCat ? targetCat.columns
+    .map(col => ({
+      colId: col.id,
+      existing: bmExistingForHeight(col),
+      groups: []
+    }))
+    .filter(c => c.existing.length) : [];
+  const existingLive = existingCols.length;
+
+  const totalCols = existingLive === 0
+    ? Math.min(maxCols, groups.length)
+    : Math.min(maxCols, existingLive + groups.length);
+
+  const columns = existingCols.slice();
+  while (columns.length < totalCols) {
+    columns.push({ colId: null, existing: [], groups: [] });
+  }
+
+  /* 先把分组按估算高度分到负载最轻的列；智能模式下初始都按折叠态估算 */
+  const loads = columns.map(c => bmColumnHeight(c.existing));
+  const estimateWeight = g => BM_HEAD_H + BM_GROUP_GAP +
+    (smart ? 0 : g.links.length * BM_LINK_H + 7);
+  groups.forEach(g => {
+    let target = 0;
+    for (let i = 1; i < columns.length; i++) {
+      if (loads[i] < loads[target]) target = i;
+    }
+    columns[target].groups.push(g);
+    loads[target] += estimateWeight(g);
+  });
+
+  const existingHasExpanded = existingCols.some(c => c.existing.some(g => !g.collapsed));
+
+  if (smart) {
+    columns.forEach(c => c.groups.forEach(g => { g.collapsed = true; }));
+
+    const heightOfColumn = c => bmColumnHeight(
+      c.existing.concat(c.groups.map(g => ({ collapsed: g.collapsed, links: g.links })))
+    );
+
+    const items = [];
+    columns.forEach(c => c.groups.forEach((g, gi) => {
+      items.push({ g, c, gi, order: items.length });
+    }));
+    /* 优先展开每列第一个分组，再按书签数从少到多尝试展开更多小分组 */
+    const firstPerCol = items.filter(it => it.gi === 0);
+    const rest = items.filter(it => it.gi > 0)
+      .sort((a, b) => (a.g.links.length - b.g.links.length) || (a.order - b.order));
+    let anyExpanded = existingHasExpanded;
+    firstPerCol.concat(rest).forEach(it => {
+      it.g.collapsed = false;
+      if (heightOfColumn(it.c) <= budget) {
+        anyExpanded = true;
+      } else {
+        it.g.collapsed = true;
+      }
+    });
+
+    /* 不能全部折叠：至少强制展开一组（选展开后总高度最低的） */
+    if (!anyExpanded && items.length) {
+      let best = null;
+      let bestScore = Infinity;
+      items.forEach(it => {
+        const score = heightOfColumn(it.c) + it.g.links.length * BM_LINK_H + 7;
+        if (score < bestScore) { bestScore = score; best = it; }
+      });
+      if (best) best.g.collapsed = false;
+    }
+  } else {
+    columns.forEach(c => c.groups.forEach(g => { g.collapsed = false; }));
+  }
+
+  const allGroups = columns.flatMap(c => c.groups);
+  const heights = columns.map(c => bmColumnHeight(
+    c.existing.concat(c.groups.map(g => ({ collapsed: g.collapsed, links: g.links })))
+  ));
+  const maxHeight = heights.length ? Math.max(...heights) : 0;
+
+  return {
+    columns,
+    groups: allGroups,
+    totalGroups: allGroups.length,
+    totalLinks: allGroups.reduce((s, g) => s + g.links.length, 0),
+    collapsedCount: allGroups.filter(g => g.collapsed).length,
+    totalCols: columns.length,
+    budget,
+    maxHeight,
+    fits: maxHeight <= budget,
+    smart
+  };
+}
+
 document.getElementById("btnBookmarks").onclick = async () => {
   let folders;
   try {
@@ -2319,45 +2500,122 @@ document.getElementById("btnBookmarks").onclick = async () => {
   }
 
   const cats = Store.categories();
-  let targetCat = current;
   const picked = new Set(folders.map(f => f.id));   // 默认全选
   let asNewCategory = true;
+  let smart = true;
+  const initialCat = cats.find(c => c.id === current) || cats[0] || null;
+  let targetCat = initialCat ? initialCat.id : null;
+  const defaultCatName = "浏览器书签";
 
-  const folderRows = folders.map(f => `
-      <label class="bmrow" data-fid="${f.id}">
-        <input type="checkbox" checked data-fid="${f.id}" />
-        <span class="bmnm">${esc(f.name)}</span>
-        <span class="bmct">${f.links.length}</span>
-      </label>`).join("");
+  const folderRows = folders.map(f => {
+    const chunks = Math.ceil(f.links.length / BM_SPLIT_MAX);
+    const pathText = f.parentPath || f.path || "根目录";
+    return `
+      <label class="bmRow" data-fid="${esc(f.id)}"
+             data-search="${esc((f.name + " " + (f.path || "")).toLowerCase())}"
+             title="${esc(f.path || f.name)}">
+        <input type="checkbox" checked data-fid="${esc(f.id)}" />
+        <span class="bmCheck" aria-hidden="true">
+          <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 6.3 2.4 2.4 4.6-5"/></svg>
+        </span>
+        <span class="bmFolderIcon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>
+          </svg>
+        </span>
+        <span class="bmRowText">
+          <span class="bmRowName">${esc(f.name)}</span>
+          <span class="bmRowPath">${esc(pathText)}</span>
+        </span>
+        <span class="bmRowMeta">
+          <span class="bmSplitTag"${chunks > 1 ? "" : " hidden"}>拆 ${chunks} 组</span>
+          <span class="bmCount">${f.links.length}</span>
+        </span>
+      </label>`;
+  }).join("");
 
   const catOptions = cats.map(c => `
-      <button type="button" class="moveopt" data-cat="${c.id}">
-        <span class="mo-ic">${esc(c.name.slice(0, 1))}</span>
-        <span class="mo-nm">${esc(c.name)}</span>
-        <span class="mo-n">${Store.countGroups(c)} 块</span>
+      <button type="button" class="bmCatOpt${c.id === targetCat ? " on" : ""}" data-cat="${esc(c.id)}">
+        <span class="bmCatIcon">${esc(c.name.slice(0, 1))}</span>
+        <span class="bmCatText">
+          <span class="bmCatName">${esc(c.name)}</span>
+          <span class="bmCatMeta">${Store.countGroups(c)} 组 · ${Store.countCategory(c)} 条</span>
+        </span>
       </button>`).join("");
 
   openDialog({
     title: "导入浏览器书签",
     fields: [],
+    wide: true,
     customHTML: `
-        <div class="fld">
-          <label>选择文件夹（每个文件夹转成一个分组块）</label>
-          <div class="bmlist" id="bmList">${folderRows}</div>
-          <span class="tip" id="bmSummary"></span>
+        <div class="bmTop">
+          <span class="bmTopIcon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6.5 4.5h11a1.5 1.5 0 0 1 1.5 1.5v14l-7-4-7 4V6a1.5 1.5 0 0 1 1.5-1.5z"/>
+            </svg>
+          </span>
+          <span class="bmTopText">
+            <b>选择要导入的文件夹</b>
+            <span>已选 <strong id="bmSelCount">0</strong> 个文件夹 · <strong id="bmSelLinks">0</strong> 条书签</span>
+          </span>
         </div>
 
-        <div class="fld">
-          <label>导入到</label>
-          <div class="seg" id="bmMode">
-            <button type="button" data-mode="new" class="on">新建分类</button>
-            <button type="button" data-mode="exist">现有分类</button>
+        <div class="bmToolbar">
+          <label class="bmSearch">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>
+            </svg>
+            <input id="bmSearch" type="text" placeholder="搜索文件夹…" autocomplete="off" spellcheck="false" />
+          </label>
+          <button type="button" class="bmSelectAll" id="bmSelectAll">取消全选</button>
+        </div>
+
+        <div class="bmList" id="bmList">${folderRows}</div>
+        <div class="bmEmpty" id="bmEmpty" hidden>没有匹配的文件夹</div>
+
+        <div class="bmOptions">
+          <div class="bmOptHead">
+            <span class="bmOptLabel">导入到</span>
+            <div class="seg bmSeg" id="bmMode">
+              <button type="button" data-mode="new" class="on">新建分类</button>
+              <button type="button" data-mode="exist">现有分类</button>
+            </div>
           </div>
-        </div>
 
-        <div class="fld" id="bmExistWrap" style="display:none">
-          <label>目标分类</label>
-          <div class="movelist" id="bmCatList">${catOptions}</div>
+          <div class="bmNameRow" id="bmNewWrap">
+            <label for="bmCatName">分类名称</label>
+            <input id="bmCatName" type="text" maxlength="20" value="${defaultCatName}"
+              placeholder="浏览器书签" autocomplete="off" />
+          </div>
+
+          <div class="bmExistWrap" id="bmExistWrap" hidden>
+            <div class="bmCatList" id="bmCatList">${catOptions || `<span class="bmCatEmpty">暂无其他分类</span>`}</div>
+          </div>
+
+          <div class="bmSmartRow">
+            <span class="bmOptText">
+              <b>智能整理</b>
+              <i>自动分列、拆分大文件夹并折叠部分分组，尽量一屏看完</i>
+            </span>
+            <button type="button" class="bmSwitch on" id="bmSmart" role="switch"
+              aria-checked="true" aria-label="智能整理"><span></span></button>
+          </div>
+
+          <div class="bmPreview" id="bmPreview">
+            <span class="bmPreviewIcon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3.5" y="4" width="7" height="16" rx="1.8"/>
+                <rect x="13.5" y="4" width="7" height="10" rx="1.8"/>
+              </svg>
+            </span>
+            <span class="bmPreviewText" id="bmPreviewText"></span>
+            <span class="bmPreviewTag" id="bmFitTag"></span>
+          </div>
         </div>
       `,
     saveText: "导入",
@@ -2365,71 +2623,168 @@ document.getElementById("btnBookmarks").onclick = async () => {
       const chosen = folders.filter(f => picked.has(f.id));
       if (!chosen.length) { toast("请至少选择一个文件夹"); return false; }
 
-      let catId = targetCat;
+      let catId;
       if (asNewCategory) {
-        const cat = Store.addCategory("浏览器书签");
+        const nameEl = dlg.querySelector("#bmCatName");
+        const name = (nameEl && nameEl.value.trim()) || defaultCatName;
+        const cat = Store.addCategory(name);
         catId = cat.id;
+      } else {
+        catId = targetCat;
       }
 
       const cat = Store.findCategory(catId);
-      if (!cat) return;
+      if (!cat) { toast("目标分类不存在，请重新选择"); return false; }
 
-      /* 不足上限先补全，每列带一个块占位 */
-      for (let i = Store.countColumns(cat); i < Store.getMaxColumns(); i++) {
-        if (!Store.addColumnWithGroup(catId)) break;
-      }
+      const plan = bmPlanImport(chosen, asNewCategory ? null : cat, smart);
+      if (!plan) { toast("没有可导入的书签"); return false; }
 
-      let added = 0;
-      const usedCols = new Set();
-      chosen.forEach(f => {
-        /* 每个文件夹优先占用全空的列；都不空则追加到最后一列 */
-        let col = cat.columns.find(c => !usedCols.has(c.id) &&
-          c.groups.every(g => !g.links.some(l => !softDeleted(l))));
-        if (!col) col = cat.columns[cat.columns.length - 1];
-        usedCols.add(col.id);
+      const colSpecs = plan.columns
+        .filter(c => c.groups.length)
+        .map(c => ({
+          colId: c.colId,
+          reuseEmpty: !!c.colId,
+          groups: c.groups.map(g => ({
+            title: g.title,
+            tone: g.tone,
+            collapsed: g.collapsed,
+            links: g.links
+          }))
+        }));
 
-        /* 空列里的占位块直接改造成文件夹分组 */
-        const slot = col.groups.find(g => !softDeleted(g) && !g.links.some(l => !softDeleted(l)));
-        const tone = Store.TONES[added % Store.TONES.length];
-        let g;
-        if (slot) {
-          Store.updateGroup(slot.id, { title: f.name, tone });
-          g = slot;
-        } else {
-          g = Store.addGroup(col.id, { title: f.name, tone });
-        }
-        if (!g) return;
-        f.links.forEach(l => Store.addLink(g.id, l));
-        added += f.links.length;
-      });
+      const res = Store.importGroups(catId, colSpecs);
+      if (!res) { toast("导入失败，请重试"); return false; }
 
       current = catId;
       renderNav(); renderFlow();
-      toast(`已导入 ${chosen.length} 个文件夹，共 ${added} 个书签`);
+      const foldNote = plan.collapsedCount ? `，${plan.collapsedCount} 个分组已折叠` : "";
+      toast(`已导入 ${chosen.length} 个文件夹 · ${res.links} 条书签${foldNote}`);
     }
   });
 
   /* ---- 弹窗内交互 ---- */
   const listEl = dlg.querySelector("#bmList");
-  const sumEl = dlg.querySelector("#bmSummary");
+  const emptyEl = dlg.querySelector("#bmEmpty");
+  const searchEl = dlg.querySelector("#bmSearch");
+  const selectAllEl = dlg.querySelector("#bmSelectAll");
   const modeEl = dlg.querySelector("#bmMode");
+  const newWrap = dlg.querySelector("#bmNewWrap");
   const existWrap = dlg.querySelector("#bmExistWrap");
   const catListEl = dlg.querySelector("#bmCatList");
+  const smartEl = dlg.querySelector("#bmSmart");
+  const previewEl = dlg.querySelector("#bmPreview");
+  const previewTextEl = dlg.querySelector("#bmPreviewText");
+  const fitTagEl = dlg.querySelector("#bmFitTag");
+  const saveBtn = dlg.querySelector("#dlgSave");
 
-  function refreshSummary() {
-    const n = picked.size;
-    const total = folders.filter(f => picked.has(f.id))
-      .reduce((s, f) => s + f.links.length, 0);
-    sumEl.textContent = `已选 ${n} 个文件夹，共 ${total} 个书签`;
+  function visibleRows() {
+    return [...listEl.querySelectorAll(".bmRow")].filter(r => !r.hidden);
   }
-  refreshSummary();
+
+  function updateSelectAllLabel() {
+    const rows = visibleRows();
+    const allOn = rows.length > 0 && rows.every(r => picked.has(r.dataset.fid));
+    selectAllEl.textContent = allOn ? "取消全选" : "全选";
+    selectAllEl.disabled = rows.length === 0;
+  }
+
+  function updateSplitTags() {
+    folders.forEach(f => {
+      const row = listEl.querySelector(`.bmRow[data-fid="${CSS.escape(String(f.id))}"]`);
+      if (!row) return;
+      const tag = row.querySelector(".bmSplitTag");
+      if (!tag) return;
+      const chunks = Math.ceil(f.links.length / BM_SPLIT_MAX);
+      const show = smart && chunks > 1;
+      tag.hidden = !show;
+      if (show) tag.textContent = `拆 ${chunks} 组`;
+    });
+  }
+
+  function refreshPreview(chosen) {
+    if (!chosen.length) {
+      previewEl.classList.add("is-empty");
+      previewTextEl.textContent = "选择文件夹后即可预览导入效果";
+      fitTagEl.textContent = "";
+      fitTagEl.className = "bmPreviewTag";
+      return;
+    }
+    const existingCat = asNewCategory ? null : Store.findCategory(targetCat);
+    const plan = bmPlanImport(chosen, existingCat, smart);
+    previewEl.classList.remove("is-empty");
+    if (!plan) {
+      previewTextEl.textContent = "没有可导入的书签";
+      fitTagEl.textContent = "";
+      fitTagEl.className = "bmPreviewTag";
+      return;
+    }
+    if (smart) {
+      previewTextEl.textContent =
+        `预计 ${plan.totalCols} 列 · ${plan.totalGroups} 个分组 · 折叠 ${plan.collapsedCount} 个 · ${plan.totalLinks} 条书签`;
+      fitTagEl.textContent = plan.fits ? "一屏看完" : "已尽量压缩";
+      fitTagEl.className = "bmPreviewTag " + (plan.fits ? "ok" : "warn");
+    } else {
+      previewTextEl.textContent =
+        `原样导入 · 预计 ${plan.totalCols} 列 · ${plan.totalGroups} 个分组 · ${plan.totalLinks} 条书签`;
+      fitTagEl.textContent = "全部展开";
+      fitTagEl.className = "bmPreviewTag";
+    }
+  }
+
+  function refreshMeta() {
+    const chosen = folders.filter(f => picked.has(f.id));
+    const totalLinks = chosen.reduce((s, f) => s + f.links.length, 0);
+    dlg.querySelector("#bmSelCount").textContent = chosen.length;
+    dlg.querySelector("#bmSelLinks").textContent = totalLinks;
+    if (saveBtn) {
+      saveBtn.textContent = chosen.length ? `导入 ${totalLinks} 条` : "导入";
+      saveBtn.disabled = chosen.length === 0;
+    }
+    refreshPreview(chosen);
+    updateSelectAllLabel();
+  }
+
+  function applyFilter() {
+    const kw = (searchEl.value || "").trim().toLowerCase();
+    let visible = 0;
+    listEl.querySelectorAll(".bmRow").forEach(row => {
+      const show = !kw || (row.dataset.search || "").includes(kw);
+      row.hidden = !show;
+      if (show) visible++;
+    });
+    emptyEl.hidden = visible > 0;
+    updateSelectAllLabel();
+  }
+
+  updateSplitTags();
+  refreshMeta();
 
   listEl.addEventListener("change", e => {
     const cb = e.target.closest('input[type="checkbox"]');
     if (!cb) return;
     const fid = cb.dataset.fid;
     if (cb.checked) picked.add(fid); else picked.delete(fid);
-    refreshSummary();
+    refreshMeta();
+  });
+
+  searchEl.addEventListener("input", applyFilter);
+
+  selectAllEl.addEventListener("click", () => {
+    const rows = visibleRows();
+    if (!rows.length) return;
+    const allOn = rows.every(r => picked.has(r.dataset.fid));
+    rows.forEach(row => {
+      const fid = row.dataset.fid;
+      const cb = row.querySelector('input[type="checkbox"]');
+      if (allOn) {
+        picked.delete(fid);
+        if (cb) cb.checked = false;
+      } else {
+        picked.add(fid);
+        if (cb) cb.checked = true;
+      }
+    });
+    refreshMeta();
   });
 
   modeEl.addEventListener("click", e => {
@@ -2437,19 +2792,28 @@ document.getElementById("btnBookmarks").onclick = async () => {
     if (!b) return;
     asNewCategory = b.dataset.mode === "new";
     modeEl.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
-    existWrap.style.display = asNewCategory ? "none" : "";
+    newWrap.hidden = !asNewCategory;
+    existWrap.hidden = asNewCategory;
+    refreshMeta();
   });
 
   if (catListEl) {
-    const first = catListEl.querySelector(".moveopt");
-    if (first) first.classList.add("on");
     catListEl.addEventListener("click", e => {
       const b = e.target.closest("[data-cat]");
       if (!b) return;
       targetCat = b.dataset.cat;
-      catListEl.querySelectorAll(".moveopt").forEach(x => x.classList.toggle("on", x === b));
+      catListEl.querySelectorAll(".bmCatOpt").forEach(x => x.classList.toggle("on", x === b));
+      refreshMeta();
     });
   }
+
+  smartEl.addEventListener("click", () => {
+    smart = !smart;
+    smartEl.classList.toggle("on", smart);
+    smartEl.setAttribute("aria-checked", String(smart));
+    updateSplitTags();
+    refreshMeta();
+  });
 };
 
 /* ===================== 飞书同步 ===================== */
@@ -2506,6 +2870,7 @@ function openFsConfigDialog() {
   let loadedDocId = savedDocId;
   let fileInfo = null;
 
+  dlg.className = "dlg";
   dlg.innerHTML = `
       <h3>飞书连接配置</h3>
       <div class="body fsbody">
