@@ -290,7 +290,7 @@
     /* ---- 方案 03：时钟 + 右侧竖排日期块 ---- */
     .clockrow {
       display: flex;
-      align-items: center;
+      align-items: flex-end;
       justify-content: center;
       gap: 20px;
     }
@@ -951,6 +951,7 @@
 
       .clockrow {
         flex-direction: column;
+        align-items: center;
         gap: 10px;
       }
 
