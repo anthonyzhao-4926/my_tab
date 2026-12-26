@@ -980,18 +980,25 @@
     it.text = String(text || "");
     it.links = links;
     syncInboxPrimary(it);
+    /* 原始输入文本：二次编辑时原样回显；旧数据没有该字段时用「文字 + 网址行」兜底 */
+    it.raw = typeof it.raw === "string" && it.raw.trim()
+      ? it.raw
+      : [it.text, ...it.links.map(l => l.url)].filter(Boolean).join("\n");
     return it;
   }
 
   function addInbox(input) {
     let text = "";
     let links = [];
+    let raw = "";
 
     if (typeof input === "string") {
+      raw = input.trim();
       const parsed = parseInput(input);
       text = parsed.text;
       links = parsed.links;
     } else if (input && typeof input === "object") {
+      raw = typeof input.raw === "string" ? input.raw.trim() : "";
       text = String(input.text || "").trim();
       if (Array.isArray(input.links) && input.links.length) {
         links = input.links;
@@ -1006,6 +1013,7 @@
 
     links = links.map(normalizeInboxLink).filter(Boolean);
     if (!text && !links.length) return null;
+    if (!raw) raw = [text, ...links.map(l => l.url)].filter(Boolean).join("\n");
 
     const item = {
       id: uid("ibx"),
@@ -1013,6 +1021,7 @@
       links,
       url: links.length ? links[0].url : "",
       title: links.length ? links[0].title : "",
+      raw,
       createdAt: Date.now(),
       deletedAt: 0
     };
@@ -1045,6 +1054,9 @@
       item.text = parsed.text;
       item.links = parsed.links.map(normalizeInboxLink).filter(Boolean);
       syncInboxPrimary(item);
+      if (patch.raw === undefined) {
+        item.raw = [item.text, ...item.links.map(l => l.url)].filter(Boolean).join("\n");
+      }
     }
     commit();
   }
