@@ -53,7 +53,9 @@ const DEFAULTS = {
   updateLatestVersion: "",
   updateLatestTag: "",
   updateLatestUrl: "",
-  updateLatestDate: ""
+  updateLatestDate: "",
+  updateLastManualCheck: 0,
+  dirPromptSeen: false
 };
 
 let prefs = { ...DEFAULTS };
@@ -181,7 +183,7 @@ const SEC_DEFAULT_OPEN = {
   layout: true, search: false,
   bg: false, bookmarks: false,
   feishu: false, data: false,
-  about: false
+  about: true
 };
 
 function initSections() {
@@ -238,15 +240,22 @@ function initSections() {
    并在关于区显示轻量文字，不弹窗、不 toast、不自动打开设置 */
 const aboutVersionEl = document.getElementById("aboutVersion");
 const fabSettingsEl = document.getElementById("fab");
-const aboutUpdateEl = document.getElementById("aboutUpdate");
+const btnCoffeeEl = document.getElementById("btnCoffee");
+const aboutMoreBtn = document.getElementById("btnAboutMore");
+const aboutMenuEl = document.getElementById("aboutMenu");
+const aboutReleaseLink = document.getElementById("aboutReleaseLink");
+const aboutStatusEl = document.getElementById("aboutStatus");
 const updateStatusEl = document.getElementById("updateStatus");
 const updateActionsEl = document.getElementById("updateActions");
 const btnCheckUpdate = document.getElementById("btnCheckUpdate");
+const btnCheckUpdateLabel = document.getElementById("btnCheckUpdateLabel");
 const btnUpgrade = document.getElementById("btnUpgrade");
 const updateNotesLink = document.getElementById("updateNotesLink");
 const UPDATE_RELEASES_URL = "https://github.com/anthonyzhao-4926/my_tab/releases";
 const UPDATE_CHECK_INTERVAL = 24 * 60 * 60 * 1000;
 const UPDATE_AUTO_DELAY = 1600;
+const UPDATE_MANUAL_COOLDOWN = 30 * 1000;
+const UPDATE_LOCK_NAME = "mytab.update-check.v1";
 
 let updateChecking = false;
 let updateUpgrading = false;
@@ -275,6 +284,34 @@ function setUpdateStatus(text, kind) {
   if (!updateStatusEl) return;
   updateStatusEl.textContent = text || "";
   updateStatusEl.className = "updateStatus" + (kind ? " " + kind : "");
+  if (aboutStatusEl) aboutStatusEl.hidden = !text;
+}
+
+function syncCheckButton() {
+  if (!btnCheckUpdate) return;
+  const busy = updateChecking;
+  btnCheckUpdate.disabled = busy || updateUpgrading;
+  btnCheckUpdate.classList.toggle("busy", busy);
+  if (btnCheckUpdateLabel) btnCheckUpdateLabel.textContent = busy ? "检查中…" : "检查更新";
+}
+
+function closeAboutMenu() {
+  if (!aboutMenuEl || aboutMenuEl.hidden) return false;
+  aboutMenuEl.hidden = true;
+  if (aboutMoreBtn) aboutMoreBtn.setAttribute("aria-expanded", "false");
+  return true;
+}
+
+function openAboutMenu() {
+  if (!aboutMenuEl || !aboutMoreBtn) return;
+  aboutMenuEl.classList.remove("up");
+  aboutMenuEl.hidden = false;
+  aboutMoreBtn.setAttribute("aria-expanded", "true");
+  const rect = aboutMenuEl.getBoundingClientRect();
+  const dbody = document.querySelector(".dbody");
+  const bodyBottom = dbody ? dbody.getBoundingClientRect().bottom : window.innerHeight;
+  const limit = Math.min(window.innerHeight, bodyBottom);
+  if (rect.bottom > limit - 8) aboutMenuEl.classList.add("up");
 }
 
 function renderUpdateIndicator() {
@@ -292,7 +329,6 @@ function renderUpdateIndicator() {
     fabSettingsEl.classList.toggle("has-update", newer);
     fabSettingsEl.title = newer ? `设置 · 发现新版本 ${verLabel}` : "设置";
   }
-  if (aboutUpdateEl) aboutUpdateEl.classList.toggle("has-update", newer);
   if (updateActionsEl) updateActionsEl.hidden = !newer;
   if (updateNotesLink) {
     updateNotesLink.href = newer && prefs.updateLatestUrl
@@ -304,10 +340,7 @@ function renderUpdateIndicator() {
     btnUpgrade.disabled = !newer;
     btnUpgrade.textContent = "一键升级";
   }
-  if (btnCheckUpdate && !updateChecking && !updateUpgrading) {
-    btnCheckUpdate.disabled = false;
-    btnCheckUpdate.textContent = "检查更新";
-  }
+  syncCheckButton();
 }
 
 function saveUpdateInfo(rel) {
@@ -321,43 +354,77 @@ function saveUpdateInfo(rel) {
   savePrefs();
 }
 
+async function runWithUpdateLock(task) {
+  if (typeof navigator !== "undefined" && navigator.locks &&
+    typeof navigator.locks.request === "function") {
+    let ran = false;
+    try {
+      await navigator.locks.request(UPDATE_LOCK_NAME, { ifAvailable: true }, async lock => {
+        if (!lock) return;
+        ran = true;
+        await task();
+      });
+      return ran;
+    } catch (e) {
+      if (ran) return true;
+    }
+  }
+  await task();
+  return true;
+}
+
 async function checkForUpdate({ manual = false } = {}) {
   if (updateChecking || updateUpgrading) return;
   if (typeof Updater === "undefined") {
     if (manual) setUpdateStatus("更新模块未加载", "err");
     return;
   }
-  updateChecking = true;
-  if (btnCheckUpdate) {
-    btnCheckUpdate.disabled = true;
-    btnCheckUpdate.textContent = "检查中…";
-  }
-  if (manual) setUpdateStatus("正在检查最新版本…", "busy");
-  try {
-    const rel = await Updater.checkLatest();
-    saveUpdateInfo(rel);
-    renderUpdateIndicator();
-    if (hasNewerVersion()) {
-      setUpdateStatus(`发现新版本 v${rel.version}，可一键升级`, "new");
-    } else if (manual) {
-      setUpdateStatus(`已是最新版本 v${appVersion()}`, "ok");
-    } else if (updateStatusEl && updateStatusEl.classList.contains("new")) {
-      setUpdateStatus("检查是否有新版本", "");
+  if (manual) {
+    const lastManual = Number(prefs.updateLastManualCheck) || 0;
+    const remain = UPDATE_MANUAL_COOLDOWN - (Date.now() - lastManual);
+    if (remain > 0) {
+      setUpdateStatus(`检查太频繁，请 ${Math.ceil(remain / 1000)} 秒后再试`, "busy");
+      return;
     }
-  } catch (err) {
-    /* 自动检查失败保持静默；记录本次尝试时间，避免每次打开新标签页都请求 */
-    prefs.updateLastCheck = Date.now();
-    savePrefs();
+  }
+  updateChecking = true;
+  syncCheckButton();
+  const task = async () => {
     if (manual) {
-      const msg = (err && err.message) ? err.message : "网络异常";
-      setUpdateStatus("检查更新失败：" + msg, "err");
+      prefs.updateLastManualCheck = Date.now();
+      savePrefs();
+      setUpdateStatus("正在检查最新版本…", "busy");
+    }
+    try {
+      const rel = await Updater.checkLatest();
+      saveUpdateInfo(rel);
+      renderUpdateIndicator();
+      if (hasNewerVersion()) {
+        setUpdateStatus(`发现新版本 v${rel.version}，可一键升级`, "new");
+      } else if (manual) {
+        setUpdateStatus("", "");
+      } else if (updateStatusEl &&
+        (updateStatusEl.classList.contains("new") || updateStatusEl.classList.contains("busy"))) {
+        setUpdateStatus("", "");
+      }
+    } catch (err) {
+      /* 自动检查失败保持静默；记录本次尝试时间，避免每次打开新标签页都请求 */
+      prefs.updateLastCheck = Date.now();
+      savePrefs();
+      if (manual) {
+        const msg = (err && err.message) ? err.message : "网络异常";
+        setUpdateStatus("检查更新失败：" + msg, "err");
+      }
+    }
+  };
+  try {
+    const ran = await runWithUpdateLock(task);
+    if (!ran && manual) {
+      setUpdateStatus("其他标签页正在检查更新，请稍候", "busy");
     }
   } finally {
     updateChecking = false;
-    if (btnCheckUpdate) {
-      btnCheckUpdate.disabled = updateUpgrading;
-      btnCheckUpdate.textContent = "检查更新";
-    }
+    syncCheckButton();
   }
 }
 
@@ -367,7 +434,7 @@ function setUpgradeBusy(busy) {
     btnUpgrade.disabled = busy || !hasNewerVersion();
     if (!busy) btnUpgrade.textContent = "一键升级";
   }
-  if (btnCheckUpdate) btnCheckUpdate.disabled = busy || updateChecking;
+  syncCheckButton();
 }
 
 async function startUpgrade() {
@@ -408,7 +475,27 @@ async function startUpgrade() {
 function initUpdateUI() {
   applyAboutVersion();
   renderUpdateIndicator();
-  if (btnCheckUpdate) btnCheckUpdate.onclick = () => checkForUpdate({ manual: true });
+  if (btnCoffeeEl) btnCoffeeEl.onclick = openCoffeeDialog;
+  if (aboutMoreBtn && aboutMenuEl) {
+    aboutMoreBtn.onclick = (e) => {
+      e.stopPropagation();
+      if (aboutMenuEl.hidden) openAboutMenu();
+      else closeAboutMenu();
+    };
+    aboutMenuEl.addEventListener("click", (e) => e.stopPropagation());
+    document.addEventListener("pointerdown", (e) => {
+      if (aboutMenuEl.hidden) return;
+      if (aboutMenuEl.contains(e.target) || aboutMoreBtn.contains(e.target)) return;
+      closeAboutMenu();
+    });
+  }
+  if (aboutReleaseLink) aboutReleaseLink.addEventListener("click", closeAboutMenu);
+  if (btnCheckUpdate) {
+    btnCheckUpdate.onclick = () => {
+      closeAboutMenu();
+      checkForUpdate({ manual: true });
+    };
+  }
   if (btnUpgrade) btnUpgrade.onclick = startUpgrade;
   if (hasNewerVersion()) {
     setUpdateStatus(`发现新版本 v${prefs.updateLatestVersion}，可一键升级`, "new");
@@ -806,7 +893,7 @@ const drawer = document.getElementById("drawer");
 const dmask = document.getElementById("dmask");
 
 function openDrawer() { closeInbox(); drawer.classList.add("open"); dmask.classList.add("open"); refreshPurgeHint(); }
-function closeDrawer() { closeDefaultCategoryMenu(); drawer.classList.remove("open"); dmask.classList.remove("open"); }
+function closeDrawer() { closeDefaultCategoryMenu(); closeAboutMenu(); drawer.classList.remove("open"); dmask.classList.remove("open"); }
 
 document.getElementById("fab").onclick = openDrawer;
 document.getElementById("closeDrawer").onclick = closeDrawer;
@@ -1370,10 +1457,112 @@ function closeDialog() {
 }
 mask?.addEventListener("mousedown", e => { if (e.target === mask) closeDialog(); });
 
+function openCoffeeDialog() {
+  dlg.className = "dlg coffeeDlg";
+  dlg.innerHTML = `
+      <div class="coffeeHead">
+        <div>
+          <h3>请作者喝咖啡</h3>
+          <span>感谢使用 My Tab</span>
+        </div>
+        <button type="button" class="coffeeClose" id="coffeeClose" aria-label="关闭">✕</button>
+      </div>
+      <div class="coffeeBody">
+        <img src="docs/赞赏码.png" alt="请作者喝咖啡赞赏码" />
+        <p>如果这个小工具帮到了你，欢迎请作者喝杯咖啡。</p>
+      </div>`;
+  mask.classList.add("open");
+  const closeBtn = dlg.querySelector("#coffeeClose");
+  if (closeBtn) closeBtn.onclick = closeDialog;
+}
+
+function openDirSetupDialog() {
+  dlg.className = "dlg dirDlg";
+  dlg.innerHTML = `
+      <h3>开启一键更新</h3>
+      <div class="body">
+        <div class="dirIntro">
+          <span class="dirIconWrap" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h4l2 2.2h6.5a2 2 0 0 1 2 2v7.3a2 2 0 0 1-2 2h-12a2 2 0 0 1-2-2z" />
+            </svg>
+          </span>
+          <div class="dirText">
+            <b>请再选择一次加载 My Tab 时用的文件夹，之后就能一键更新。</b>
+          </div>
+        </div>
+        <div class="dirStatus" id="dirSetupMsg" role="status" aria-live="polite"></div>
+      </div>
+      <div class="acts">
+        <button type="button" id="dirSetupLater">以后再说</button>
+        <button type="button" class="primary" id="dirSetupPick">选择文件夹</button>
+      </div>`;
+  mask.classList.add("open");
+
+  const msgEl = dlg.querySelector("#dirSetupMsg");
+  const pickBtn = dlg.querySelector("#dirSetupPick");
+  const laterBtn = dlg.querySelector("#dirSetupLater");
+  const setMsg = (text, kind) => {
+    if (!msgEl) return;
+    msgEl.textContent = text || "";
+    msgEl.className = "dirStatus" + (kind ? " " + kind : "");
+  };
+  if (laterBtn) laterBtn.onclick = closeDialog;
+  if (pickBtn) {
+    pickBtn.onclick = async () => {
+      if (pickBtn.disabled) return;
+      pickBtn.disabled = true;
+      pickBtn.textContent = "请选择文件夹…";
+      setMsg("", "");
+      try {
+        await Updater.chooseDir();
+        closeDialog();
+        toast("已记住位置，之后可直接一键更新");
+      } catch (err) {
+        const code = err && err.code;
+        let text = (err && err.message) || "选择文件夹失败，请重试";
+        if (code === "CANCELLED") {
+          text = "已取消选择，可以重新选择。";
+        } else if (code === "WRONG_DIR") {
+          text = "选错文件夹了，请再选择一次加载 My Tab 时用的那个文件夹。";
+        } else if (code === "SECURITY") {
+          text = "未获得文件夹访问权限，请重试。";
+        } else if (code === "NO_FSA") {
+          text = "当前浏览器不支持一键更新，请前往 GitHub 手动更新。";
+        }
+        setMsg(text, code === "CANCELLED" ? "busy" : "err");
+        pickBtn.disabled = false;
+        pickBtn.textContent = "选择文件夹";
+      }
+    };
+  }
+}
+
+async function maybePromptDirSetup() {
+  const isExtension = typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.id;
+  if (!isExtension) return;
+  if (typeof Updater === "undefined" || typeof Updater.hasSavedDir !== "function") return;
+  if (typeof window.showDirectoryPicker !== "function") return;
+  if (prefs.dirPromptSeen) return;
+  setTimeout(async () => {
+    if (prefs.dirPromptSeen) return;
+    let hasSaved = false;
+    try {
+      hasSaved = await Updater.hasSavedDir();
+    } catch (e) { /* 读取失败时按未设置处理 */ }
+    if (hasSaved) return;
+    prefs.dirPromptSeen = true;
+    savePrefs();
+    openDirSetupDialog();
+  }, 700);
+}
+
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
   if (closeDefaultCategoryMenu()) return;
   if (mask.classList.contains("open")) { closeDialog(); return; }
+  if (closeAboutMenu()) return;
   if (inboxEl.classList.contains("open")) {
     if (inboxEditingId != null) { cancelInboxEdit(); return; }
     if (inboxSearchOpen || inboxQuery) { setInboxSearchOpen(false); return; }
@@ -3861,8 +4050,10 @@ Store.subscribe(scheduleAutoSync);
 
 /* ===================== 时钟 / 搜索 ===================== */
 const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
+const WEEKDAYS_SHORT = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 const dateBtnEl = document.getElementById("dateBtn");
 const dateTextEl = document.getElementById("dateText");
+const dateWeekEl = document.getElementById("dateWeek");
 const calendarPopEl = document.getElementById("calendarPop");
 const calYearEl = document.getElementById("calYear");
 const calMonthEl = document.getElementById("calMonth");
@@ -3888,7 +4079,7 @@ function startOfDay(d) {
 }
 
 function formatDateText(d) {
-  return (d.getMonth() + 1) + "月" + d.getDate() + "日 " + WEEKDAYS[d.getDay()];
+  return (d.getMonth() + 1) + "月" + d.getDate() + "日";
 }
 
 function formatDateFull(d) {
@@ -4051,6 +4242,7 @@ function tick() {
   if (key !== lastDateKey) {
     lastDateKey = key;
     dateTextEl.textContent = formatDateText(d);
+    if (dateWeekEl) dateWeekEl.textContent = WEEKDAYS_SHORT[d.getDay()];
     if (calOpen) renderCalendar();
   }
 }
@@ -4192,6 +4384,7 @@ async function boot() {
     renderInbox();
     updateFsConnection();
     refreshPurgeHint();
+    maybePromptDirSetup();
 
     /* 首次渲染完成后开启自动同步，避免启动阶段的 commit 触发写回 */
     lastPushedJSON = Store.exportJSON();

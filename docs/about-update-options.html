@@ -1,0 +1,1491 @@
+<!doctype html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>关于页 · 版本记录与检查更新布局 6 方案</title>
+  <style>
+    :root {
+      --ink: #182433;
+      --ink-2: #566475;
+      --ink-3: #94a2b3;
+      --line: rgba(24, 44, 74, .11);
+      --soft: rgba(37, 99, 235, .05);
+      --accent: #2563eb;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+        "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(900px 520px at 0% 0%, #e4edfb 0%, rgba(228, 237, 251, 0) 62%),
+        radial-gradient(900px 540px at 100% 0%, #eef2fb 0%, rgba(238, 242, 251, 0) 58%),
+        #edf2f8;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    button,
+    input {
+      font-family: inherit;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    /* ================= 页面头 ================= */
+    .page-head {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 36px 26px 18px;
+    }
+
+    .kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      color: var(--ink-3);
+      font-size: 10px;
+      font-weight: 650;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    .kicker::before {
+      content: "";
+      width: 18px;
+      height: 1px;
+      background: rgba(24, 44, 74, .25);
+    }
+
+    .page-head h1 {
+      margin: 0 0 10px;
+      font-size: 25px;
+      letter-spacing: -.025em;
+      line-height: 1.25;
+    }
+
+    .page-head p {
+      margin: 0;
+      max-width: 780px;
+      color: var(--ink-2);
+      font-size: 12.5px;
+      line-height: 1.85;
+    }
+
+    .page-head p b {
+      color: var(--ink);
+      font-weight: 650;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .seg {
+      display: inline-flex;
+      gap: 3px;
+      padding: 3px;
+      border: 1px solid rgba(24, 44, 74, .08);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, .62);
+    }
+
+    .seg button {
+      height: 28px;
+      padding: 0 11px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--ink-3);
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: .16s;
+      white-space: nowrap;
+    }
+
+    .seg button:hover {
+      color: var(--ink-2);
+    }
+
+    .seg button.on {
+      background: #fff;
+      color: var(--ink);
+      box-shadow: 0 2px 7px -3px rgba(17, 37, 66, .2);
+    }
+
+    .seg button.on[data-state="update"] {
+      color: var(--accent);
+    }
+
+    .hint {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--ink-2);
+      font-size: 10.5px;
+      line-height: 1.4;
+    }
+
+    .hint i {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex: none;
+    }
+
+    /* ================= 网格 ================= */
+    .grid {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 0 26px 64px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 1320px) {
+      .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 900px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .page-head {
+        padding: 26px 14px 14px;
+      }
+
+      .grid {
+        padding: 0 14px 44px;
+        gap: 16px;
+      }
+    }
+
+    .option {
+      min-width: 0;
+      padding: 14px;
+      border: 1px solid rgba(255, 255, 255, .86);
+      border-radius: 20px;
+      background: rgba(255, 255, 255, .52);
+      box-shadow:
+        0 1px 2px rgba(17, 37, 66, .04),
+        0 18px 42px -32px rgba(17, 37, 66, .3),
+        inset 0 1px 0 rgba(255, 255, 255, .9);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    .op-head {
+      padding: 2px 2px 11px;
+    }
+
+    .op-title {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 6px;
+    }
+
+    .op-num {
+      display: inline-grid;
+      place-items: center;
+      height: 20px;
+      min-width: 28px;
+      padding: 0 6px;
+      border-radius: 7px;
+      background: rgba(37, 99, 235, .1);
+      color: var(--accent);
+      font-size: 10px;
+      font-weight: 750;
+      letter-spacing: .04em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .op-title h2 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 680;
+      letter-spacing: -.01em;
+    }
+
+    .op-tag {
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: rgba(24, 44, 74, .055);
+      color: var(--ink-2);
+      font-size: 9.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .op-desc {
+      margin: 0;
+      color: var(--ink-2);
+      font-size: 11px;
+      line-height: 1.7;
+    }
+
+    .op-foot {
+      display: grid;
+      gap: 4px;
+      margin-top: 11px;
+      padding: 0 2px;
+    }
+
+    .kv {
+      display: grid;
+      grid-template-columns: 48px minmax(0, 1fr);
+      gap: 8px;
+      color: var(--ink-2);
+      font-size: 10px;
+      line-height: 1.65;
+    }
+
+    .kv b {
+      color: var(--ink-3);
+      font-size: 9.5px;
+      font-weight: 600;
+      padding-top: 1px;
+    }
+
+    /* ================= 抽屉与分区 ================= */
+    .drawer-preview {
+      width: min(392px, 100%);
+      margin: 0 auto;
+      padding: 14px;
+      border: 1px solid rgba(22, 42, 68, .08);
+      border-radius: 17px;
+      background: rgba(250, 253, 252, .95);
+      box-shadow:
+        0 10px 28px -24px rgba(13, 32, 54, .35),
+        inset 0 1px 0 #fff;
+    }
+
+    .sec {
+      padding: 14px;
+      border: 1px solid rgba(20, 42, 72, .07);
+      border-radius: 14px;
+      background: rgba(255, 255, 255, .9);
+      box-shadow: 0 1px 2px rgba(17, 37, 66, .03);
+    }
+
+    .sec h4 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 12px;
+      font-size: 10px;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+      font-weight: 650;
+    }
+
+    .sec h4::after {
+      content: "";
+      order: 2;
+      flex: 1;
+      height: 1px;
+      background: var(--line);
+    }
+
+    .sec h4 .secSum {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 9px;
+      letter-spacing: .02em;
+      text-transform: none;
+      font-weight: 600;
+      color: var(--ink-3);
+      background: rgba(20, 42, 72, .05);
+    }
+
+    .sec h4 .secChev {
+      order: 3;
+      flex: none;
+      width: 12px;
+      height: 12px;
+      display: grid;
+      place-items: center;
+      opacity: .5;
+    }
+
+    .sec h4 .secChev svg {
+      width: 12px;
+      height: 12px;
+    }
+
+    /* 公共：Hero / 作者 / 咖啡 */
+    .aboutHero {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .aboutIcon {
+      flex: none;
+      width: 42px;
+      height: 42px;
+      border-radius: 11px;
+      display: block;
+      object-fit: contain;
+      box-shadow: 0 5px 14px -8px rgba(37, 99, 235, .55);
+    }
+
+    .aboutInfo {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .aboutInfo b {
+      font-size: 14px;
+      font-weight: 680;
+      letter-spacing: -.01em;
+      color: var(--ink);
+      line-height: 1.15;
+    }
+
+    .aboutInfo i {
+      font-style: normal;
+      font-size: 10.5px;
+      color: var(--ink-3);
+      line-height: 1.35;
+    }
+
+    .aboutFoot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 10px;
+      padding: 0 2px;
+    }
+
+    .aboutAuthor {
+      min-width: 0;
+      font-size: 10.5px;
+      color: var(--ink-3);
+      line-height: 1.4;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .aboutAuthor b {
+      color: var(--ink-2);
+      font-weight: 600;
+    }
+
+    .aboutCoffee {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 4px 2px 2px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--ink-3);
+      font-size: 10.5px;
+      line-height: 1.4;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: color .16s;
+    }
+
+    .aboutCoffee:hover {
+      color: #b8860b;
+    }
+
+    .coffeeIcon {
+      flex: none;
+      width: 13px;
+      height: 13px;
+      display: grid;
+      place-items: center;
+      color: currentColor;
+    }
+
+    .coffeeIcon svg {
+      width: 13px;
+      height: 13px;
+    }
+
+    .aboutCoffee:hover .coffeeIcon {
+      color: #b8860b;
+    }
+
+    /* 公共：弱化的版本记录链接 */
+    .relLink {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--ink-3);
+      font-size: 9.5px;
+      line-height: 1.4;
+      text-decoration: none;
+      white-space: nowrap;
+      opacity: .82;
+      cursor: pointer;
+      transition: color .16s, opacity .16s;
+    }
+
+    .relLink:hover {
+      color: var(--ink-2);
+      opacity: 1;
+    }
+
+    .relLink svg {
+      flex: none;
+      width: 9px;
+      height: 9px;
+    }
+
+    .relInline {
+      margin-left: 4px;
+      font-size: 9.5px;
+      opacity: .78;
+    }
+
+    /* 公共：状态行与操作 */
+    .statusLine {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin: 9px 2px 0;
+      font-size: 10.5px;
+      line-height: 1.5;
+      color: var(--ink-2);
+    }
+
+    .statusLine::before {
+      content: "";
+      flex: none;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: .72;
+    }
+
+    .statusLine.ok {
+      color: #2f9e44;
+    }
+
+    .statusLine.new {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .statusLine.busy {
+      color: var(--ink-3);
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 9px;
+      padding-top: 9px;
+      border-top: 1px solid rgba(37, 99, 235, .12);
+    }
+
+    .upgradeBtn {
+      height: 28px;
+      padding: 0 12px;
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 10.5px;
+      font-weight: 600;
+      line-height: 1;
+      white-space: nowrap;
+      cursor: pointer;
+      box-shadow: 0 4px 12px -6px rgba(37, 99, 235, .6);
+      transition: .16s;
+    }
+
+    .upgradeBtn:hover {
+      filter: brightness(1.08);
+      box-shadow: 0 6px 16px -6px rgba(37, 99, 235, .55);
+    }
+
+    .notesLink {
+      font-size: 10px;
+      color: var(--accent);
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .refreshSvg {
+      display: block;
+    }
+
+    [data-state="busy"] .refreshSvg {
+      animation: spin .75s linear infinite;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    /* ================= 方案 01：标题版本胶囊旁刷新 ================= */
+    .hdrIcon {
+      flex: none;
+      width: 22px;
+      height: 22px;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--ink-3);
+      cursor: pointer;
+      transition: color .16s, background .16s;
+    }
+
+    .hdrIcon:hover {
+      color: var(--accent);
+      background: rgba(37, 99, 235, .07);
+    }
+
+    .hdrIcon svg {
+      width: 12px;
+      height: 12px;
+    }
+
+    .footLine {
+      margin-top: 8px;
+      padding: 0 2px;
+    }
+
+    /* ================= 方案 02：版本胶囊即检查按钮 ================= */
+    .verPill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 20px;
+      padding: 0 7px;
+      border: 0;
+      border-radius: 999px;
+      background: rgba(20, 42, 72, .05);
+      color: var(--ink-3);
+      font-size: 9px;
+      font-weight: 650;
+      letter-spacing: .02em;
+      text-transform: none;
+      cursor: pointer;
+      transition: color .16s, background .16s;
+    }
+
+    .verPill svg {
+      width: 9px;
+      height: 9px;
+    }
+
+    .verPill:hover {
+      color: var(--accent);
+      background: rgba(37, 99, 235, .1);
+    }
+
+    /* ================= 方案 03：底部工具行 ================= */
+    .utilRow {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 10px;
+      padding-top: 9px;
+      border-top: 1px solid rgba(24, 44, 74, .08);
+    }
+
+    .textCheck {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 0;
+      border: 0;
+      background: none;
+      color: var(--ink-2);
+      font-size: 10.5px;
+      font-weight: 600;
+      line-height: 1.4;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: color .16s;
+    }
+
+    .textCheck svg {
+      width: 11px;
+      height: 11px;
+      color: var(--ink-3);
+      transition: color .16s;
+    }
+
+    .textCheck:hover,
+    .textCheck:hover svg {
+      color: var(--accent);
+    }
+
+    /* ================= 方案 04：Hero 右上刷新圆钮 ================= */
+    .heroBtn {
+      flex: none;
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: 1px solid rgba(20, 42, 72, .1);
+      border-radius: 50%;
+      background: #fff;
+      color: var(--ink-2);
+      cursor: pointer;
+      box-shadow: 0 1px 2px rgba(20, 42, 72, .04);
+      transition: color .16s, border-color .16s, box-shadow .16s;
+    }
+
+    .heroBtn:hover {
+      color: var(--accent);
+      border-color: rgba(37, 99, 235, .3);
+      box-shadow: 0 4px 10px -6px rgba(37, 99, 235, .42);
+    }
+
+    .heroBtn svg {
+      width: 13px;
+      height: 13px;
+    }
+
+    .authorWrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .authorWrap .dot {
+      flex: none;
+      width: 2px;
+      height: 2px;
+      border-radius: 50%;
+      background: var(--ink-3);
+      opacity: .45;
+    }
+
+    /* ================= 方案 05：状态胶囊即检查按钮 ================= */
+    .verExt {
+      flex: none;
+      width: 18px;
+      height: 18px;
+      display: grid;
+      place-items: center;
+      border-radius: 5px;
+      color: var(--ink-3);
+      opacity: .75;
+      text-decoration: none;
+      transition: color .16s, opacity .16s, background .16s;
+    }
+
+    .verExt:hover {
+      color: var(--accent);
+      opacity: 1;
+      background: rgba(37, 99, 235, .06);
+    }
+
+    .verExt svg {
+      width: 10px;
+      height: 10px;
+    }
+
+    .statusPill {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 26px;
+      padding: 0 9px;
+      border: 1px solid rgba(20, 42, 72, .1);
+      border-radius: 999px;
+      background: rgba(247, 250, 253, .9);
+      color: var(--ink-2);
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: color .16s, border-color .16s, background .16s;
+    }
+
+    .statusPill svg {
+      width: 11px;
+      height: 11px;
+      color: var(--ink-3);
+      transition: color .16s;
+    }
+
+    .statusPill:hover {
+      color: var(--ink);
+      border-color: rgba(20, 42, 72, .22);
+      background: #fff;
+    }
+
+    .statusPill[data-status="update"] {
+      color: var(--accent);
+      border-color: rgba(37, 99, 235, .24);
+      background: rgba(37, 99, 235, .06);
+    }
+
+    .statusPill[data-status="update"] svg {
+      color: var(--accent);
+    }
+
+    /* ================= 方案 06：更多菜单收纳 ================= */
+    .moreWrap {
+      position: relative;
+      flex: none;
+    }
+
+    .moreBtn {
+      width: 26px;
+      height: 26px;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--ink-3);
+      cursor: pointer;
+      transition: color .16s, background .16s;
+    }
+
+    .moreBtn:hover,
+    .moreBtn[aria-expanded="true"] {
+      color: var(--ink-2);
+      background: rgba(20, 42, 72, .06);
+    }
+
+    .moreBtn svg {
+      width: 15px;
+      height: 15px;
+    }
+
+    .menu {
+      position: absolute;
+      top: calc(100% + 5px);
+      right: 0;
+      z-index: 10;
+      width: 156px;
+      padding: 5px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fff;
+      box-shadow:
+        0 16px 34px -16px rgba(17, 37, 66, .38),
+        0 2px 6px rgba(17, 37, 66, .06);
+    }
+
+    .menuItem {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 8px;
+      border: 0;
+      border-radius: 7px;
+      background: none;
+      color: var(--ink-2);
+      font-size: 10.5px;
+      line-height: 1.4;
+      text-align: left;
+      text-decoration: none;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background .14s, color .14s;
+    }
+
+    .menuItem svg {
+      flex: none;
+      width: 11px;
+      height: 11px;
+      color: var(--ink-3);
+    }
+
+    .menuItem:hover {
+      background: var(--soft);
+      color: var(--ink);
+    }
+
+    .menuItem .menuState {
+      margin-left: auto;
+      font-size: 9px;
+      color: var(--ink-3);
+    }
+
+    .menuSep {
+      height: 1px;
+      margin: 4px 2px;
+      background: var(--line);
+    }
+
+    /* 提示条 */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 26px;
+      transform: translateX(-50%) translateY(8px);
+      z-index: 100;
+      padding: 8px 13px;
+      border-radius: 9px;
+      background: rgba(24, 36, 51, .9);
+      color: #fff;
+      font-size: 11px;
+      line-height: 1.4;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .18s, transform .18s;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+
+<body>
+  <header class="page-head">
+    <div class="kicker">My Tab · About Section</div>
+    <h1>关于页改版：弱化版本记录，重新安排检查更新</h1>
+    <p>
+      现状里「版本记录」占了 Hero 右侧一个按钮位，「检查更新」则单独占了一张更新卡片。下面 6 版都把
+      <b>版本记录弱化成不起眼的小字入口</b>，并尝试了 6 种不同的「检查更新」位置，整体保持轻量克制。
+    </p>
+    <div class="toolbar">
+      <div class="seg" id="stateSeg" role="group" aria-label="预览更新状态">
+        <button type="button" class="on" data-state="latest">已是最新版本</button>
+        <button type="button" data-state="update">发现新版本 v1.17.0</button>
+      </div>
+      <span class="hint"><i></i>点击任意稿子里的「检查更新」可预览检查中 → 结果；「版本记录」仅演示不跳转</span>
+    </div>
+  </header>
+
+  <main class="grid">
+    <!-- 01 -->
+    <article class="option">
+      <div class="op-head">
+        <div class="op-title">
+          <span class="op-num">01</span>
+          <h2>标题版本号旁 · 刷新图标</h2>
+          <span class="op-tag">版本记录退到底部</span>
+        </div>
+        <p class="op-desc">检查更新收进标题行，紧挨版本号胶囊的小刷新按钮；版本记录变成底部一行不起眼的小字。</p>
+      </div>
+      <div class="drawer-preview">
+        <section class="sec mock" data-variant="01" data-state="latest">
+          <h4>
+            <span>关于</span>
+            <span class="secSum">v1.16.0</span>
+            <button class="hdrIcon m-check" type="button" title="检查更新" aria-label="检查更新">
+              <svg class="refreshSvg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 11a8 8 0 1 0 2 5.3" />
+                <path d="M20 4v7h-7" />
+              </svg>
+            </button>
+            <span class="secChev" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+                stroke-linejoin="round">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </span>
+          </h4>
+          <div class="aboutHero">
+            <img class="aboutIcon" src="../icons/icon128.png" alt="" aria-hidden="true" />
+            <span class="aboutInfo">
+              <b>My Tab</b>
+              <i>自定义新标签页</i>
+            </span>
+          </div>
+          <div class="statusLine m-status ok">已是最新版本 v1.16.0</div>
+          <div class="actions m-actions" hidden>
+            <button type="button" class="upgradeBtn m-upgrade">一键升级</button>
+            <a href="#" class="notesLink m-notes">查看更新说明 ↗</a>
+          </div>
+          <div class="aboutFoot">
+            <span class="aboutAuthor">作者：<b>Anthonyzhao</b></span>
+            <button type="button" class="aboutCoffee">
+              <span class="coffeeIcon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z" />
+                  <path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16" />
+                  <path d="M8 5.5c0-.8.6-1.2.6-2M11.5 5.5c0-.8.6-1.2.6-2" />
+                </svg>
+              </span>
+              <span>请作者喝咖啡</span>
+            </button>
+          </div>
+          <div class="footLine">
+            <a href="#" class="relLink m-release">
+              版本记录
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                stroke-linejoin="round" aria-hidden="true">
+                <path d="M7 17 17 7M9 7h8v8" />
+              </svg>
+            </a>
+          </div>
+        </section>
+      </div>
+      <div class="op-foot">
+        <div class="kv"><b>版本记录</b><span>弱化为底部小字链接，靠近作者行，不抢视线</span></div>
+        <div class="kv"><b>检查更新</b><span>标题行版本号旁，语义最集中；图标较小，存在感低</span></div>
+      </div>
+    </article>
+
+    <!-- 02 -->
+    <article class="option">
+      <div class="op-head">
+        <div class="op-title">
+          <span class="op-num">02</span>
+          <h2>版本胶囊即检查按钮</h2>
+          <span class="op-tag">零新增按钮</span>
+        </div>
+        <p class="op-desc">把版本号胶囊本身做成检查更新按钮，里面带一个小刷新图标；版本记录则并入副标题的末尾。</p>
+      </div>
+      <div class="drawer-preview">
+        <section class="sec mock" data-variant="02" data-state="latest">
+          <h4>
+            <span>关于</span>
+            <button type="button" class="verPill m-check" title="点击检查更新" aria-label="点击检查更新">
+              v1.16.0
+              <svg class="refreshSvg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 11a8 8 0 1 0 2 5.3" />
+                <path d="M20 4v7h-7" />
+              </svg>
+            </button>
+            <span class="secChev" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+                stroke-linejoin="round">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </span>
+          </h4>
+          <div class="aboutHero">
+            <img class="aboutIcon" src="../icons/icon128.png" alt="" aria-hidden="true" />
+            <span class="aboutInfo">
+              <b>My Tab</b>
+              <i>
+                自定义新标签页<a href="#" class="relLink relInline m-release">版本记录 ↗</a>
+              </i>
+            </span>
+          </div>
+          <div class="statusLine m-status ok">已是最新版本 v1.16.0</div>
+          <div class="actions m-actions" hidden>
+            <button type="button" class="upgradeBtn m-upgrade">一键升级</button>
+            <a href="#" class="notesLink m-notes">查看更新说明 ↗</a>
+          </div>
+          <div class="aboutFoot">
+            <span class="aboutAuthor">作者：<b>Anthonyzhao</b></span>
+            <button type="button" class="aboutCoffee">
+              <span class="coffeeIcon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z" />
+                  <path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16" />
+                  <path d="M8 5.5c0-.8.6-1.2.6-2M11.5 5.5c0-.8.6-1.2.6-2" />
+                </svg>
+              </span>
+              <span>请作者喝咖啡</span>
+            </button>
+          </div>
+        </section>
+      </div>
+      <div class="op-foot">
+        <div class="kv"><b>版本记录</b><span>弱化为副标题后的行内小字，几乎不占额外空间</span></div>
+        <div class="kv"><b>检查更新</b><span>合并进版本胶囊，零新增按钮；需要用户意识到可点击</span></div>
+      </div>
+    </article>
+
+    <!-- 03 -->
+    <article class="option">
+      <div class="op-head">
+        <div class="op-title">
+          <span class="op-num">03</span>
+          <h2>底部工具行</h2>
+          <span class="op-tag">最克制</span>
+        </div>
+        <p class="op-desc">Hero 区完全干净；作者行下面加一条细分隔线，左侧放版本记录小字，右侧放「检查更新」文字按钮。</p>
+      </div>
+      <div class="drawer-preview">
+        <section class="sec mock" data-variant="03" data-state="latest">
+          <h4>
+            <span>关于</span>
+            <span class="secSum">v1.16.0</span>
+            <span class="secChev" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+                stroke-linejoin="round">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </span>
+          </h4>
+          <div class="aboutHero">
+            <img class="aboutIcon" src="../icons/icon128.png" alt="" aria-hidden="true" />
+            <span class="aboutInfo">
+              <b>My Tab</b>
+              <i>自定义新标签页</i>
+            </span>
+          </div>
+          <div class="statusLine m-status ok">已是最新版本 v1.16.0</div>
+          <div class="actions m-actions" hidden>
+            <button type="button" class="upgradeBtn m-upgrade">一键升级</button>
+            <a href="#" class="notesLink m-notes">查看更新说明 ↗</a>
+          </div>
+          <div class="aboutFoot">
+            <span class="aboutAuthor">作者：<b>Anthonyzhao</b></span>
+            <button type="button" class="aboutCoffee">
+              <span class="coffeeIcon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z" />
+                  <path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16" />
+                  <path d="M8 5.5c0-.8.6-1.2.6-2M11.5 5.5c0-.8.6-1.2.6-2" />
+                </svg>
+              </span>
+              <span>请作者喝咖啡</span>
+            </button>
+          </div>
+          <div class="utilRow">
+            <a href="#" class="relLink m-release">
+              版本记录
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                stroke-linejoin="round" aria-hidden="true">
+                <path d="M7 17 17 7M9 7h8v8" />
+              </svg>
+            </a>
+            <button type="button" class="textCheck m-check">
+              <svg class="refreshSvg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 11a8 8 0 1 0 2 5.3" />
+                <path d="M20 4v7h-7" />
+              </svg>
+              检查更新
+            </button>
+          </div>
+        </section>
+      </div>
+      <div class="op-foot">
+        <div class="kv"><b>版本记录</b><span>落到底部左侧，和检查更新共处一行工具区</span></div>
+        <div class="kv"><b>检查更新</b><span>底部右侧文字按钮，存在感很轻；需要滑到底部</span></div>
+      </div>
+    </article>
+
+    <!-- 04 -->
+    <article class="option">
+      <div class="op-head">
+        <div class="op-title">
+          <span class="op-num">04</span>
+          <h2>Hero 右上刷新圆钮</h2>
+          <span class="op-tag">替换原版本记录位置</span>
+        </div>
+        <p class="op-desc">保留 Hero 右上角这个熟悉的位置，但把「版本记录」换成一个小巧的圆形刷新按钮；版本记录挪到作者名字旁边。</p>
+      </div>
+      <div class="drawer-preview">
+        <section class="sec mock" data-variant="04" data-state="latest">
+          <h4>
+            <span>关于</span>
+            <span class="secSum">v1.16.0</span>
+            <span class="secChev" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+                stroke-linejoin="round">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </span>
+          </h4>
+          <div class="aboutHero">
+            <img class="aboutIcon" src="../icons/icon128.png" alt="" aria-hidden="true" />
+            <span class="aboutInfo">
+              <b>My Tab</b>
+              <i>自定义新标签页</i>
+            </span>
+            <button type="button" class="heroBtn m-check" title="检查更新" aria-label="检查更新">
+              <svg class="refreshSvg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 11a8 8 0 1 0 2 5.3" />
+                <path d="M20 4v7h-7" />
+              </svg>
+            </button>
+          </div>
+          <div class="statusLine m-status ok">已是最新版本 v1.16.0</div>
+          <div class="actions m-actions" hidden>
+            <button type="button" class="upgradeBtn m-upgrade">一键升级</button>
+            <a href="#" class="notesLink m-notes">查看更新说明 ↗</a>
+          </div>
+          <div class="aboutFoot">
+            <span class="authorWrap">
+              <span class="aboutAuthor">作者：<b>Anthonyzhao</b></span>
+              <span class="dot" aria-hidden="true"></span>
+              <a href="#" class="relLink m-release">
+                版本记录
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                  stroke-linejoin="round" aria-hidden="true">
+                  <path d="M7 17 17 7M9 7h8v8" />
+                </svg>
+              </a>
+            </span>
+            <button type="button" class="aboutCoffee">
+              <span class="coffeeIcon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z" />
+                  <path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16" />
+                  <path d="M8 5.5c0-.8.6-1.2.6-2M11.5 5.5c0-.8.6-1.2.6-2" />
+                </svg>
+              </span>
+              <span>请作者喝咖啡</span>
+            </button>
+          </div>
+        </section>
+      </div>
+      <div class="op-foot">
+        <div class="kv"><b>版本记录</b><span>退到作者名字之后，用圆点分隔，存在感很低</span></div>
+        <div class="kv"><b>检查更新</b><span>沿用 Hero 右上位置改为刷新圆钮，动手位置不变</span></div>
+      </div>
+    </article>
+
+    <!-- 05 -->
+    <article class="option">
+      <div class="op-head">
+        <div class="op-title">
+          <span class="op-num">05</span>
+          <h2>状态胶囊即按钮</h2>
+          <span class="op-tag">状态与操作合一</span>
+        </div>
+        <p class="op-desc">Hero 右侧放一枚状态胶囊，平时显示「已是最新」，点击即检查更新，发现新版本时变成蓝色提示；版本记录退成版本号旁的小外链图标。</p>
+      </div>
+      <div class="drawer-preview">
+        <section class="sec mock" data-variant="05" data-state="latest">
+          <h4>
+            <span>关于</span>
+            <span class="secSum">v1.16.0</span>
+            <a href="#" class="verExt m-release" title="版本记录" aria-label="版本记录">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                stroke-linejoin="round" aria-hidden="true">
+                <path d="M7 17 17 7M9 7h8v8" />
+              </svg>
+            </a>
+            <span class="secChev" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+                stroke-linejoin="round">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </span>
+          </h4>
+          <div class="aboutHero">
+            <img class="aboutIcon" src="../icons/icon128.png" alt="" aria-hidden="true" />
+            <span class="aboutInfo">
+              <b>My Tab</b>
+              <i>自定义新标签页</i>
+            </span>
+            <button type="button" class="statusPill m-check" data-status="latest" title="点击检查更新">
+              <svg class="refreshSvg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 11a8 8 0 1 0 2 5.3" />
+                <path d="M20 4v7h-7" />
+              </svg>
+              <span class="m-status">已是最新</span>
+            </button>
+          </div>
+          <div class="actions m-actions" hidden>
+            <button type="button" class="upgradeBtn m-upgrade">一键升级</button>
+            <a href="#" class="notesLink m-notes">查看更新说明 ↗</a>
+          </div>
+          <div class="aboutFoot">
+            <span class="aboutAuthor">作者：<b>Anthonyzhao</b></span>
+            <button type="button" class="aboutCoffee">
+              <span class="coffeeIcon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z" />
+                  <path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16" />
+                  <path d="M8 5.5c0-.8.6-1.2.6-2M11.5 5.5c0-.8.6-1.2.6-2" />
+                </svg>
+              </span>
+              <span>请作者喝咖啡</span>
+            </button>
+          </div>
+        </section>
+      </div>
+      <div class="op-foot">
+        <div class="kv"><b>版本记录</b><span>缩成版本号旁的 10px 外链图标，悬停才明显</span></div>
+        <div class="kv"><b>检查更新</b><span>状态胶囊本身可点，状态与操作合一，发现更新更醒目</span></div>
+      </div>
+    </article>
+
+    <!-- 06 -->
+    <article class="option">
+      <div class="op-head">
+        <div class="op-title">
+          <span class="op-num">06</span>
+          <h2>更多菜单收纳</h2>
+          <span class="op-tag">最极简</span>
+        </div>
+        <p class="op-desc">Hero 右上只留一个「⋯」更多按钮，点击展开小菜单，里面同时收纳「检查更新」和「版本记录」；平时不展示版本状态，只有检查中或发现新版本时才出现提示。</p>
+      </div>
+      <div class="drawer-preview">
+        <section class="sec mock" data-variant="06" data-state="latest">
+          <h4>
+            <span>关于</span>
+            <span class="secSum">v1.16.0</span>
+            <span class="secChev" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+                stroke-linejoin="round">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </span>
+          </h4>
+          <div class="aboutHero">
+            <img class="aboutIcon" src="../icons/icon128.png" alt="" aria-hidden="true" />
+            <span class="aboutInfo">
+              <b>My Tab</b>
+              <i>自定义新标签页</i>
+            </span>
+            <div class="moreWrap">
+              <button type="button" class="moreBtn m-menu-toggle" title="更多" aria-label="更多" aria-expanded="false">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <circle cx="5.5" cy="12" r="1.7" />
+                  <circle cx="12" cy="12" r="1.7" />
+                  <circle cx="18.5" cy="12" r="1.7" />
+                </svg>
+              </button>
+              <div class="menu m-menu" hidden>
+                <button type="button" class="menuItem m-check">
+                  <svg class="refreshSvg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 11a8 8 0 1 0 2 5.3" />
+                    <path d="M20 4v7h-7" />
+                  </svg>
+                  检查更新
+                </button>
+                <div class="menuSep"></div>
+                <a href="#" class="menuItem m-release">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                    stroke-linejoin="round" aria-hidden="true">
+                    <path d="M7 17 17 7M9 7h8v8" />
+                  </svg>
+                  版本记录
+               </a>
+             </div>
+           </div>
+         </div>
+          <div class="statusLine m-status ok" hidden>已是最新版本 v1.16.0</div>
+          <div class="actions m-actions" hidden>
+            <button type="button" class="upgradeBtn m-upgrade">一键升级</button>
+            <a href="#" class="notesLink m-notes">查看更新说明 ↗</a>
+          </div>
+          <div class="aboutFoot">
+            <span class="aboutAuthor">作者：<b>Anthonyzhao</b></span>
+            <button type="button" class="aboutCoffee">
+              <span class="coffeeIcon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z" />
+                  <path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16" />
+                  <path d="M8 5.5c0-.8.6-1.2.6-2M11.5 5.5c0-.8.6-1.2.6-2" />
+                </svg>
+              </span>
+              <span>请作者喝咖啡</span>
+            </button>
+          </div>
+        </section>
+      </div>
+      <div class="op-foot">
+        <div class="kv"><b>版本记录</b><span>收纳进菜单，平时完全不可见</span></div>
+        <div class="kv"><b>检查更新</b><span>同样收纳进菜单；平时不显示「已是最新」，检查中与发现新版本时才出现提示和升级卡片</span></div>
+      </div>
+    </article>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      const toastEl = document.getElementById('toast');
+      let toastTimer;
+      function toast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1600);
+      }
+
+      let globalState = 'latest'; // 'latest' | 'update'
+
+      function renderMock(mock) {
+        const state = mock.dataset.state;
+        const status = mock.querySelector('.m-status');
+        const actions = mock.querySelector('.m-actions');
+        const pill = mock.querySelector('.statusPill');
+
+        if (status) {
+          if (mock.dataset.variant === '06' && state === 'latest') {
+            status.hidden = true;
+          } else if (state === 'busy') {
+            status.hidden = false;
+            status.textContent = mock.dataset.variant === '05' ? '检查中…' : '正在检查最新版本…';
+            status.className = 'm-status busy' + (mock.dataset.variant === '05' ? '' : ' statusLine');
+          } else if (state === 'update') {
+            status.hidden = false;
+            status.textContent = mock.dataset.variant === '05' ? '发现 v1.17.0' : '发现新版本 v1.17.0，可一键升级';
+            status.className = 'm-status new' + (mock.dataset.variant === '05' ? '' : ' statusLine');
+          } else {
+            status.hidden = false;
+            status.textContent = mock.dataset.variant === '05' ? '已是最新' : '已是最新版本 v1.16.0';
+            status.className = 'm-status ok' + (mock.dataset.variant === '05' ? '' : ' statusLine');
+          }
+        }
+        if (pill) {
+          pill.dataset.status = state === 'update' ? 'update' : (state === 'busy' ? 'busy' : 'latest');
+        }
+        if (actions) actions.hidden = state !== 'update';
+      }
+
+      function setMockState(mock, state) {
+        mock.dataset.state = state;
+        renderMock(mock);
+      }
+
+      function resetAll() {
+        document.querySelectorAll('.mock').forEach(mock => {
+          const menu = mock.querySelector('.m-menu');
+          if (menu) {
+            menu.hidden = true;
+            const toggle = mock.querySelector('.m-menu-toggle');
+            if (toggle) toggle.setAttribute('aria-expanded', 'false');
+          }
+          setMockState(mock, globalState);
+        });
+      }
+
+      document.querySelectorAll('.seg button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          globalState = btn.dataset.state;
+          document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b === btn));
+          resetAll();
+        });
+      });
+
+      // 检查更新：模拟 busy -> 当前全局状态
+      document.querySelectorAll('.m-check').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const mock = btn.closest('.mock');
+          if (!mock || mock.dataset.state === 'busy') return;
+          const menu = mock.querySelector('.m-menu');
+          if (menu) menu.hidden = true;
+          const toggle = mock.querySelector('.m-menu-toggle');
+          if (toggle) toggle.setAttribute('aria-expanded', 'false');
+          setMockState(mock, 'busy');
+          const status = mock.querySelector('.statusPill');
+          // 记录按钮自身状态，供 busy 时显示
+          setTimeout(() => {
+            setMockState(mock, globalState);
+          }, 700);
+        });
+      });
+
+      // 版本记录：演示不跳转
+      document.querySelectorAll('.m-release').forEach(a => {
+        a.addEventListener('click', (e) => {
+          e.preventDefault();
+          toast('将打开 GitHub 版本记录（预览不跳转）');
+        });
+      });
+
+      // 一键升级 / 更新说明 / 咖啡：演示提示
+      document.querySelectorAll('.m-upgrade').forEach(btn => {
+        btn.addEventListener('click', () => toast('将开始一键升级（预览）'));
+      });
+      document.querySelectorAll('.m-notes').forEach(a => {
+        a.addEventListener('click', (e) => {
+          e.preventDefault();
+          toast('将打开更新说明（预览不跳转）');
+        });
+      });
+      document.querySelectorAll('.aboutCoffee').forEach(btn => {
+        btn.addEventListener('click', () => toast('将弹出赞赏码（预览）'));
+      });
+
+      // 更多菜单
+      document.querySelectorAll('.m-menu-toggle').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const mock = btn.closest('.mock');
+          const menu = mock.querySelector('.m-menu');
+          const open = menu.hidden;
+          document.querySelectorAll('.m-menu').forEach(m => { m.hidden = true; });
+          document.querySelectorAll('.m-menu-toggle').forEach(t => t.setAttribute('aria-expanded', 'false'));
+          if (open) {
+            menu.hidden = false;
+            btn.setAttribute('aria-expanded', 'true');
+          }
+        });
+      });
+      document.querySelectorAll('.m-menu').forEach(menu => {
+        menu.addEventListener('click', (e) => e.stopPropagation());
+      });
+      document.addEventListener('click', () => {
+        document.querySelectorAll('.m-menu').forEach(m => { m.hidden = true; });
+        document.querySelectorAll('.m-menu-toggle').forEach(t => t.setAttribute('aria-expanded', 'false'));
+      });
+
+      resetAll();
+    })();
+  </script>
+</body>
+
+</html>

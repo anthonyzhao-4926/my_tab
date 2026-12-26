@@ -568,10 +568,14 @@
     text-overflow: ellipsis;
   }
 
-  /* 时钟：仅显示时间，细体居中 */
+  /* 时钟与右侧日期：同一行垂直居中组合 */
   .now {
+    display: flex;
+    align-items: center;
+    gap: 18px;
     font-variant-numeric: tabular-nums;
     flex: none;
+    position: relative;
   }
 
   .now .t {
@@ -592,27 +596,48 @@
   .datewrap {
     position: relative;
     display: flex;
+    align-items: center;
     justify-content: center;
-    margin-top: 10px;
   }
 
   .datebtn {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    border: 1px solid transparent;
-    border-radius: 999px;
-    padding: 6px 12px;
+    gap: 10px;
+    border: 0;
+    border-left: 1px solid rgba(24, 44, 74, .14);
+    border-radius: 0 12px 12px 0;
+    padding: 6px 10px 6px 18px;
     background: transparent;
-    color: var(--ink-2);
+    color: var(--ink);
     font-family: inherit;
-    font-size: 15px;
-    font-weight: 500;
-    letter-spacing: .01em;
-    line-height: 1.25;
     font-variant-numeric: tabular-nums;
     cursor: pointer;
-    transition: background .18s, border-color .18s, color .18s, box-shadow .18s;
+    text-align: left;
+    transition: background .18s, color .18s, box-shadow .18s;
+  }
+
+  .dateinfo {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    line-height: 1.15;
+  }
+
+  .dateweek {
+    color: var(--ink-3);
+    font-size: 11.5px;
+    font-weight: 520;
+    letter-spacing: .08em;
+  }
+
+  .datemain {
+    color: var(--ink);
+    font-size: 17px;
+    font-weight: 650;
+    letter-spacing: -.01em;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
 
   .datebtn .dateico {
@@ -623,10 +648,7 @@
 
   .datebtn:hover,
   .datebtn[aria-expanded="true"] {
-    background: rgba(255, 255, 255, .78);
-    border-color: var(--line);
-    color: var(--ink);
-    box-shadow: 0 6px 18px -10px rgba(24, 44, 74, .35);
+    background: rgba(255, 255, 255, .66);
   }
 
   .datebtn:hover .dateico,
@@ -637,7 +659,7 @@
   .datebtn:focus-visible {
     outline: none;
     box-shadow: 0 0 0 4px rgba(37, 99, 235, .16);
-    border-color: rgba(37, 99, 235, .4);
+    background: rgba(255, 255, 255, .66);
     color: var(--ink);
   }
 
@@ -948,10 +970,32 @@
 
   @media (max-width:700px) {
     .datebtn {
-      font-size: 14px;
+      gap: 7px;
+      padding: 4px 8px 4px 12px;
+    }
+
+    .dateinfo {
+      gap: 3px;
+    }
+
+    .dateweek {
+      font-size: 10px;
+    }
+
+    .datemain {
+      font-size: 13px;
+    }
+
+    .now {
+      gap: 12px;
+    }
+
+    .datewrap {
+      position: static;
     }
 
     .calpop {
+      top: calc(100% + 15px);
       width: 340px;
       padding: 14px 13px 12px;
     }
@@ -2724,67 +2768,363 @@
     line-height: 1.3;
   }
 
-  .aboutRelease {
+  /* 关于 Hero 右上更多菜单：收纳检查更新与版本记录 */
+  .aboutMoreWrap {
+    position: relative;
     flex: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    height: 28px;
-    padding: 0 8px;
-    border-radius: 8px;
+  }
+
+  .aboutMoreBtn {
+    width: 26px;
+    height: 26px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
     color: var(--ink-3);
-    font-size: 10.5px;
-    font-weight: 600;
-    line-height: 1;
-    text-decoration: none;
-    white-space: nowrap;
+    cursor: pointer;
     transition: color .16s, background .16s;
   }
 
-  .aboutRelease svg {
-    flex: none;
-    width: 10px;
-    height: 10px;
+  .aboutMoreBtn:hover,
+  .aboutMoreBtn[aria-expanded="true"] {
+    color: var(--ink-2);
+    background: rgba(20, 42, 72, .06);
   }
 
-  .aboutRelease:hover {
-    color: var(--accent);
-    background: rgba(37, 99, 235, .06);
-  }
-
-  .aboutRelease:focus-visible {
+  .aboutMoreBtn:focus-visible {
     outline: 2px solid rgba(37, 99, 235, .35);
     outline-offset: 2px;
   }
 
-  /* 更新卡片：默认低调，发现新版本时才轻微强调 */
-  .aboutUpdate {
-    margin-top: 12px;
-    padding: 11px 12px;
-    border: 1px solid rgba(20, 42, 72, .08);
-    border-radius: 11px;
-    background: rgba(246, 249, 253, .78);
-    transition: border-color .18s, background .18s;
+  .aboutMoreBtn svg {
+    width: 15px;
+    height: 15px;
   }
 
-  .aboutUpdate.has-update {
-    border-color: rgba(37, 99, 235, .18);
-    background: rgba(37, 99, 235, .045);
+  .aboutMenu {
+    position: absolute;
+    top: calc(100% + 5px);
+    right: 0;
+    z-index: 30;
+    width: 156px;
+    padding: 5px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fff;
+    box-shadow:
+      0 16px 34px -16px rgba(17, 37, 66, .38),
+      0 2px 6px rgba(17, 37, 66, .06);
+    animation: fadein .14s ease both;
   }
 
-  .aboutUpdateRow {
+  .aboutMenu[hidden] {
+    display: none;
+  }
+
+  .aboutMenu.up {
+    top: auto;
+    bottom: calc(100% + 5px);
+  }
+
+  .aboutMenuItem {
+    width: 100%;
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 7px;
+    padding: 7px 8px;
+    border: 0;
+    border-radius: 7px;
+    background: none;
+    color: var(--ink-2);
+    font-family: inherit;
+    font-size: 10.5px;
+    line-height: 1.4;
+    text-align: left;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background .14s, color .14s;
+  }
+
+  .aboutMenuItem svg {
+    flex: none;
+    width: 11px;
+    height: 11px;
+    color: var(--ink-3);
+  }
+
+  .aboutMenuItem:hover {
+    background: var(--soft);
+    color: var(--ink);
+  }
+
+  .aboutMenuItem:focus-visible {
+    outline: 2px solid rgba(37, 99, 235, .35);
+    outline-offset: -2px;
+  }
+
+  .aboutMenuItem:disabled {
+    opacity: .55;
+    cursor: default;
+  }
+
+  .aboutMenuItem:disabled:hover {
+    background: none;
+    color: var(--ink-2);
+  }
+
+  .aboutMenuSep {
+    height: 1px;
+    margin: 4px 2px;
+    background: var(--line);
+  }
+
+  #btnCheckUpdate.busy .aboutMenuIcon {
+    animation: aboutSpin .75s linear infinite;
+  }
+
+  @keyframes aboutSpin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  /* 作者与赞赏入口：低调的文字按钮，悬停时才有一点暖色回应 */
+  .aboutFoot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 10px;
+    padding: 0 2px;
+  }
+
+  .aboutAuthor {
+    min-width: 0;
+    font-size: 10.5px;
+    color: var(--ink-3);
+    line-height: 1.4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .aboutAuthor b {
+    color: var(--ink-2);
+    font-weight: 600;
+  }
+
+  .aboutCoffee {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 4px 2px 2px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--ink-3);
+    font-family: inherit;
+    font-size: 10.5px;
+    line-height: 1.4;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color .16s;
+  }
+
+  .aboutCoffee:hover {
+    color: #b8860b;
+  }
+
+  .aboutCoffee:focus-visible {
+    outline: 2px solid rgba(196, 132, 42, .38);
+    outline-offset: 2px;
+  }
+
+  .coffeeIcon {
+    flex: none;
+    width: 13px;
+    height: 13px;
+    display: grid;
+    place-items: center;
+    color: currentColor;
+    transition: color .16s;
+  }
+
+  .coffeeIcon svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .aboutCoffee:hover .coffeeIcon {
+    color: #b8860b;
+  }
+
+  /* 赞赏码弹窗 */
+  .dlg.coffeeDlg {
+    width: min(340px, 100%);
+  }
+
+  .coffeeDlg .coffeeHead {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 16px 18px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .coffeeDlg .coffeeHead h3 {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 14px;
+    font-weight: 650;
+    letter-spacing: -.01em;
+  }
+
+  .coffeeDlg .coffeeHead span {
+    display: block;
+    margin-top: 4px;
+    font-size: 10.5px;
+    color: var(--ink-3);
+  }
+
+  .coffeeClose {
+    flex: none;
+    width: 26px;
+    height: 26px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: rgba(255, 255, 255, .8);
+    color: var(--ink-2);
+    font-size: 11px;
+    line-height: 1;
+    cursor: pointer;
+    transition: .16s;
+  }
+
+  .coffeeClose:hover {
+    background: #fff;
+    color: var(--ink);
+  }
+
+  .coffeeDlg .coffeeBody {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 18px 16px;
+  }
+
+  .coffeeBody img {
+    display: block;
+    width: min(280px, 100%);
+    max-height: min(46vh, 320px);
+    aspect-ratio: 1 / 1;
+    object-fit: contain;
+    border-radius: 12px;
+    box-shadow: 0 12px 28px -18px rgba(10, 26, 45, .45);
+  }
+
+  .coffeeBody p {
+    margin: 0;
+    font-size: 10.5px;
+    line-height: 1.6;
+    color: var(--ink-3);
+    text-align: center;
+  }
+
+  /* 首次安装：选择扩展文件夹引导弹窗 */
+  .dlg.dirDlg {
+    width: min(400px, 100%);
+  }
+
+  .dirIntro {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .dirIconWrap {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    background: rgba(37, 99, 235, .08);
+    color: var(--accent);
+  }
+
+  .dirIconWrap svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .dirText {
+    min-width: 0;
+  }
+
+  .dirText b {
+    display: block;
+    font-size: 13px;
+    font-weight: 650;
+    color: var(--ink);
+    line-height: 1.35;
+  }
+
+  .dirStatus {
+    color: var(--ink-3);
+    font-size: 10.5px;
+    line-height: 1.55;
+  }
+
+  .dirStatus:empty {
+    display: none;
+  }
+
+  .dirStatus.err {
+    color: #d0564e;
+  }
+
+  .dirStatus.busy {
+    color: var(--ink-3);
+  }
+
+  /* 更新状态与操作：平时隐藏，检查中 / 发现新版本 / 出错时才出现 */
+  .aboutStatus {
+    margin: 9px 2px 0;
+  }
+
+  .aboutStatus[hidden] {
+    display: none;
   }
 
   .updateStatus {
-    flex: 1;
-    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 5px;
     font-size: 10.5px;
     line-height: 1.5;
     color: var(--ink-2);
     word-break: break-word;
+  }
+
+  .updateStatus::before {
+    content: "";
+    flex: none;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: .72;
   }
 
   .updateStatus.new {
@@ -2804,37 +3144,12 @@
     color: var(--ink-3);
   }
 
-  .updateCheckBtn {
-    flex: none;
-    height: 27px;
-    padding: 0 10px;
-    border: 1px solid rgba(20, 42, 72, .13);
-    border-radius: 8px;
-    background: #fff;
-    color: var(--ink-2);
-    font-family: inherit;
-    font-size: 10.5px;
-    font-weight: 600;
-    line-height: 1;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: .16s;
-  }
-
-  .updateCheckBtn:hover {
-    color: var(--ink);
-    border-color: rgba(20, 42, 72, .26);
-    box-shadow: 0 2px 8px -2px rgba(17, 37, 66, .12);
-  }
-
-  .updateCheckBtn:focus-visible,
   .updateUpgradeBtn:focus-visible,
   .updateNotes:focus-visible {
     outline: 2px solid rgba(37, 99, 235, .35);
     outline-offset: 2px;
   }
 
-  .updateCheckBtn:disabled,
   .updateUpgradeBtn:disabled {
     opacity: .55;
     cursor: default;

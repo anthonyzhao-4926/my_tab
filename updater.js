@@ -14,6 +14,8 @@
   const API_BASE = "https://api.github.com/repos/" + REPO;
   const RAW_BASE = "https://raw.githubusercontent.com/" + REPO;
   const RELEASES_PAGE = "https://github.com/" + REPO + "/releases";
+  const RELEASES_FEED = "https://github.com/" + REPO + "/releases.atom";
+  const DOWNLOAD_BASE = "https://github.com/" + REPO + "/releases/download/";
 
   const CHECK_TIMEOUT_MS = 10000;
   const DOWNLOAD_TIMEOUT_MS = 30000;
@@ -89,8 +91,10 @@
       headers: { Accept: "application/vnd.github+json" }
     }, CHECK_TIMEOUT_MS);
     if (res.status === 403 || res.status === 429) {
-      if (res.headers.get("x-ratelimit-remaining") === "0") {
-        throw new Error("GitHub 接口请求过于频繁，请稍后再试");
+      const retryAfter = Number(res.headers.get("retry-after"));
+      if (res.headers.get("x-ratelimit-remaining") === "0" ||
+        (Number.isFinite(retryAfter) && retryAfter > 0)) {
+        throw new Error(rateLimitMessage(res));
       }
     }
     if (res.status === 404) {
@@ -100,6 +104,84 @@
     }
     if (!res.ok) throw new Error("版本服务返回 " + res.status);
     return res.json();
+  }
+
+  function rateLimitMessage(res) {
+    const p = n => String(n).padStart(2, "0");
+    const retryAfter = Number(res.headers.get("retry-after"));
+    let waitSec = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 0;
+    if (!waitSec) {
+      const reset = Number(res.headers.get("x-ratelimit-reset"));
+      if (Number.isFinite(reset) && reset > 0) {
+        waitSec = Math.max(0, Math.ceil(reset - Date.now() / 1000));
+      }
+    }
+    if (!waitSec) return "GitHub 接口请求过于频繁，请稍后再试";
+    const at = new Date(Date.now() + waitSec * 1000);
+    const now = new Date();
+    const sameDay = at.getFullYear() === now.getFullYear() &&
+      at.getMonth() === now.getMonth() && at.getDate() === now.getDate();
+    const clock = p(at.getHours()) + ":" + p(at.getMinutes());
+    const when = sameDay ? clock : (at.getMonth() + 1) + "月" + at.getDate() + "日 " + clock;
+    const span = waitSec < 60 ? `约 ${waitSec} 秒后` : `约 ${Math.ceil(waitSec / 60)} 分钟后`;
+    return `GitHub 接口请求过于频繁，预计 ${when} 恢复（${span}）`;
+  }
+
+  /* GitHub Releases Atom 流不占用 REST API 配额，优先用它检查版本 */
+  function parseReleasesFeed(xmlText) {
+    if (typeof DOMParser !== "function") throw new Error("当前环境无法解析版本信息");
+    const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+    if (doc.getElementsByTagName("parsererror").length) {
+      throw new Error("版本信息解析失败");
+    }
+    const entries = Array.from(doc.getElementsByTagName("entry"));
+    const releases = [];
+    entries.forEach(entry => {
+      const titleEl = entry.getElementsByTagName("title")[0];
+      const tag = String(titleEl && titleEl.textContent || "").trim();
+      const version = tag.replace(/^v/i, "");
+      if (!tag || !parseVersion(version)) return;
+
+      let url = "";
+      const links = entry.getElementsByTagName("link");
+      for (let i = 0; i < links.length; i++) {
+        const link = links[i];
+        if (link.getAttribute("rel") === "alternate" && link.getAttribute("href")) {
+          url = link.getAttribute("href");
+          break;
+        }
+      }
+      if (!url && links.length) url = links[0].getAttribute("href") || "";
+
+      const updatedEl = entry.getElementsByTagName("updated")[0];
+      const contentEl = entry.getElementsByTagName("content")[0];
+      releases.push({
+        version,
+        tag,
+        url: url || (RELEASES_PAGE + "/tag/" + encodeURIComponent(tag)),
+        publishedAt: String(updatedEl && updatedEl.textContent || "").trim(),
+        notes: contentEl ? String(contentEl.textContent || "") : "",
+        assetName: ""
+      });
+    });
+    if (!releases.length) throw new Error("还没有可用的发布版本");
+    releases.sort((a, b) => compareVersions(b.version, a.version));
+    return releases[0];
+  }
+
+  async function latestFromFeed() {
+    const res = await fetchWithTimeout(RELEASES_FEED, {
+      headers: { Accept: "application/atom+xml, application/xml;q=0.9, */*;q=0.5" }
+    }, CHECK_TIMEOUT_MS);
+    if (res.status === 403 || res.status === 429) {
+      const retryAfter = Number(res.headers.get("retry-after"));
+      if (res.headers.get("x-ratelimit-remaining") === "0" ||
+        (Number.isFinite(retryAfter) && retryAfter > 0)) {
+        throw new Error(rateLimitMessage(res));
+      }
+    }
+    if (!res.ok) throw new Error("版本服务返回 " + res.status);
+    return parseReleasesFeed(await res.text());
   }
 
   async function latestFromTags() {
@@ -123,7 +205,7 @@
     };
   }
 
-  async function checkLatest() {
+  async function checkLatestViaApi() {
     try {
       const data = await requestJSON(API_BASE + "/releases/latest");
       const rawTag = String(data && data.tag_name || "").trim();
@@ -143,9 +225,54 @@
     }
   }
 
+  async function checkLatest() {
+    try {
+      return await latestFromFeed();
+    } catch (feedErr) {
+      /* Atom 流异常时再回退到 GitHub REST API（会占用匿名 API 配额） */
+      try {
+        return await checkLatestViaApi();
+      } catch (apiErr) {
+        throw apiErr || feedErr;
+      }
+    }
+  }
+
   /* ---------------- Release 压缩包 ---------------- */
   async function getReleaseByTag(tag) {
     return requestJSON(API_BASE + "/releases/tags/" + encodeURIComponent(tag));
+  }
+
+  function directZipNames(tag, version) {
+    const names = [];
+    const add = name => {
+      if (name && !names.includes(name)) names.push(name);
+    };
+    if (tag) add("my_tab-" + tag + ".zip");
+    if (version) {
+      add("my_tab-v" + version + ".zip");
+      add("my_tab-" + version + ".zip");
+    }
+    return names;
+  }
+
+  /* 按 Release 附件命名约定直接尝试下载地址，避免额外消耗 API 配额 */
+  async function findDirectZipAsset(tag, version) {
+    if (!tag) return null;
+    for (const name of directZipNames(tag, version)) {
+      const url = DOWNLOAD_BASE + encodeURIComponent(tag) + "/" + encodeURIComponent(name);
+      try {
+        const res = await fetchWithTimeout(url, { method: "HEAD" }, CHECK_TIMEOUT_MS);
+        if (res.ok) {
+          return {
+            name,
+            browser_download_url: url,
+            size: Number(res.headers.get("content-length")) || 0
+          };
+        }
+      } catch (e) { /* 尝试下一个候选文件名 */ }
+    }
+    return null;
   }
 
   function findZipAsset(release, tag, version) {
@@ -463,6 +590,36 @@
     return handle;
   }
 
+  /* 是否已经记住扩展目录：只检查本地句柄与目录有效性，不触发系统选择器 */
+  async function hasSavedDir() {
+    const handle = await idbGet(DIR_KEY).catch(() => null);
+    if (!handle) return false;
+    try {
+      if (!(await isMyTabDir(handle))) return false;
+      if (typeof handle.queryPermission === "function") {
+        const perm = await handle.queryPermission({ mode: "readwrite" });
+        /* prompt 仍可在升级点击时申请授权，不需要重新选择路径 */
+        return perm === "granted" || perm === "prompt";
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function chooseDir() {
+    try {
+      return await pickDirHandle();
+    } catch (err) {
+      if (err && err.name === "SecurityError") {
+        const e = new Error("未能获得扩展文件夹的访问授权，请重试");
+        e.code = "SECURITY";
+        throw e;
+      }
+      throw normalizeUpgradeError(err);
+    }
+  }
+
   async function ensureDirHandle(onDirectoryPrompt) {
     let handle = await idbGet(DIR_KEY).catch(() => null);
     if (handle) {
@@ -548,13 +705,16 @@
         version = version || rel.version;
       }
       say("正在读取新版本信息…", "busy");
-      let release = null;
-      try {
-        release = await getReleaseByTag(tag);
-      } catch (err) {
-        if (!err || err.status !== 404) throw err;
+      let zipAsset = await findDirectZipAsset(tag, version);
+      if (!zipAsset) {
+        let release = null;
+        try {
+          release = await getReleaseByTag(tag);
+        } catch (err) {
+          if (!err || err.status !== 404) throw err;
+        }
+        zipAsset = findZipAsset(release, tag, version);
       }
-      const zipAsset = findZipAsset(release, tag, version);
       let files;
       if (zipAsset) {
         say("正在从 Release 下载压缩包…", "busy");
@@ -611,6 +771,8 @@
     compareVersions,
     currentVersion,
     checkLatest,
+    hasSavedDir,
+    chooseDir,
     upgrade,
     reloadExtension
   };
