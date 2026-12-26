@@ -1489,7 +1489,7 @@ function openDirSetupDialog() {
             </svg>
           </span>
           <div class="dirText">
-            <b>选择一下加载 My Tab 时用的文件夹，之后就能一键更新。</b>
+            <b>请再选择一次加载 My Tab 时用的文件夹，之后就能一键更新。</b>
           </div>
         </div>
         <div class="dirStatus" id="dirSetupMsg" role="status" aria-live="polite"></div>
@@ -1525,7 +1525,7 @@ function openDirSetupDialog() {
         if (code === "CANCELLED") {
           text = "已取消选择，可以重新选择。";
         } else if (code === "WRONG_DIR") {
-          text = "选错文件夹了，请选择加载 My Tab 时用的那个文件夹。";
+          text = "选错文件夹了，请再选择一次加载 My Tab 时用的那个文件夹。";
         } else if (code === "SECURITY") {
           text = "未获得文件夹访问权限，请重试。";
         } else if (code === "NO_FSA") {
