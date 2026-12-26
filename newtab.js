@@ -1479,7 +1479,7 @@ function openCoffeeDialog() {
 function openDirSetupDialog() {
   dlg.className = "dlg dirDlg";
   dlg.innerHTML = `
-      <h3>设置扩展文件夹</h3>
+      <h3>开启一键更新</h3>
       <div class="body">
         <div class="dirIntro">
           <span class="dirIconWrap" aria-hidden="true">
@@ -1489,16 +1489,14 @@ function openDirSetupDialog() {
             </svg>
           </span>
           <div class="dirText">
-            <b>选择一次扩展文件夹，之后升级更省心</b>
-            <p>为了让「一键升级」以后可以直接更新扩展，请选择 My Tab 扩展所在文件夹。只需选择一次，后续升级不会再弹出这个提示。</p>
+            <b>选择一下加载 My Tab 时用的文件夹，之后就能一键更新。</b>
           </div>
         </div>
-        <div class="dirHint">通常是你加载扩展时选择的文件夹，里面包含 manifest.json。</div>
         <div class="dirStatus" id="dirSetupMsg" role="status" aria-live="polite"></div>
       </div>
       <div class="acts">
-        <button type="button" id="dirSetupLater">暂不设置</button>
-        <button type="button" class="primary" id="dirSetupPick">选择扩展文件夹</button>
+        <button type="button" id="dirSetupLater">以后再说</button>
+        <button type="button" class="primary" id="dirSetupPick">选择文件夹</button>
       </div>`;
   mask.classList.add("open");
 
@@ -1520,18 +1518,22 @@ function openDirSetupDialog() {
       try {
         await Updater.chooseDir();
         closeDialog();
-        toast("已记住扩展文件夹，之后可直接一键升级");
+        toast("已记住位置，之后可直接一键更新");
       } catch (err) {
         const code = err && err.code;
         let text = (err && err.message) || "选择文件夹失败，请重试";
         if (code === "CANCELLED") {
-          text = "已取消选择，可以重新选择，或点击「暂不设置」。";
+          text = "已取消选择，可以重新选择。";
         } else if (code === "WRONG_DIR") {
-          text = "所选文件夹不是 My Tab 扩展目录，请选择包含 manifest.json 的文件夹。";
+          text = "选错文件夹了，请选择加载 My Tab 时用的那个文件夹。";
+        } else if (code === "SECURITY") {
+          text = "未获得文件夹访问权限，请重试。";
+        } else if (code === "NO_FSA") {
+          text = "当前浏览器不支持一键更新，请前往 GitHub 手动更新。";
         }
         setMsg(text, code === "CANCELLED" ? "busy" : "err");
         pickBtn.disabled = false;
-        pickBtn.textContent = "选择扩展文件夹";
+        pickBtn.textContent = "选择文件夹";
       }
     };
   }
