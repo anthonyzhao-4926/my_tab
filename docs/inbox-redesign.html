@@ -1,0 +1,3394 @@
+<!doctype html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>收集箱优化 · 设计稿</title>
+  <style>
+    :root {
+      --ink: #182433;
+      --ink-2: #566475;
+      --ink-3: #94a2b3;
+      --line: rgba(24, 44, 74, .11);
+      --soft: rgba(37, 99, 235, .05);
+      --accent: #2563eb;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+        "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(1100px 600px at 8% 0%, #e7effb 0%, rgba(231, 239, 251, 0) 60%),
+        radial-gradient(900px 600px at 100% 0%, #eef3fb 0%, rgba(238, 243, 251, 0) 55%),
+        #eef2f8;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+      font-size: 13px;
+    }
+
+    button,
+    input,
+    textarea {
+      font: inherit;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    /* ================= 页面头部 ================= */
+    .pv-head {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 34px 26px 20px;
+    }
+
+    .pv-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 9px;
+      color: var(--ink-3);
+      font-size: 10px;
+      font-weight: 650;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    .pv-kicker::before {
+      content: "";
+      width: 18px;
+      height: 1px;
+      background: rgba(24, 44, 74, .25);
+    }
+
+    .pv-head h1 {
+      margin: 0 0 8px;
+      font-size: 25px;
+      letter-spacing: -.02em;
+    }
+
+    .pv-head p {
+      margin: 0;
+      max-width: 760px;
+      color: var(--ink-2);
+      font-size: 12.5px;
+      line-height: 1.8;
+    }
+
+    .pv-head code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      background: rgba(24, 44, 74, .06);
+      border-radius: 4px;
+      padding: 1px 5px;
+      color: var(--ink-2);
+    }
+
+    /* ================= 布局 ================= */
+    .pv-layout {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 26px 56px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 356px;
+      gap: 22px;
+      align-items: start;
+    }
+
+    .stage-col {
+      min-width: 0;
+    }
+
+    /* ================= 场景切换 ================= */
+    .scenarios {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 11px;
+    }
+
+    .scenarios-lab {
+      font-size: 9.5px;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+      font-weight: 650;
+      margin-right: 3px;
+    }
+
+    .scenarios button {
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, .72);
+      color: var(--ink-2);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 11px;
+      cursor: pointer;
+      transition: .16s;
+    }
+
+    .scenarios button:hover {
+      background: #fff;
+      color: var(--ink);
+    }
+
+    .scenarios button.on {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 550;
+      box-shadow: 0 4px 12px -6px rgba(37, 99, 235, .6);
+    }
+
+    .scenarios-tip {
+      margin-left: auto;
+      font-size: 10px;
+      color: var(--ink-3);
+    }
+
+    /* ================= 预览框 ================= */
+    .frame {
+      position: relative;
+      height: 700px;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid rgba(24, 44, 74, .13);
+      background: #e8eef8;
+      box-shadow: 0 26px 60px -34px rgba(13, 32, 54, .45);
+    }
+
+    .desk {
+      position: absolute;
+      inset: 0;
+      background-image: url("screenshot.png");
+      background-size: cover;
+      background-position: center;
+      filter: saturate(.95);
+    }
+
+    .desk-mask {
+      position: absolute;
+      inset: 0;
+      background: rgba(12, 28, 48, .26);
+      backdrop-filter: blur(2px);
+      -webkit-backdrop-filter: blur(2px);
+      transition: opacity .26s;
+    }
+
+    .frame.closed .desk-mask {
+      opacity: 0;
+    }
+
+    /* ================= 收集箱抽屉 ================= */
+    .inbox-mock {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 5;
+      width: min(408px, 100%);
+      background: rgba(252, 254, 254, .975);
+      backdrop-filter: blur(30px) saturate(180%);
+      -webkit-backdrop-filter: blur(30px) saturate(180%);
+      border-left: 1px solid rgba(22, 42, 68, .1);
+      box-shadow: -30px 0 80px -40px rgba(13, 32, 54, .45);
+      display: flex;
+      flex-direction: column;
+      color: var(--ink);
+      transition: transform .3s cubic-bezier(.32, .72, 0, 1);
+    }
+
+    .frame.closed .inbox-mock {
+      transform: translateX(102%);
+    }
+
+    .ibx-head {
+      flex: none;
+      padding: 16px 12px 0;
+    }
+
+    .hdrow {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hdrow h3 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 650;
+      letter-spacing: -.01em;
+    }
+
+    .cnt {
+      font-size: 10.5px;
+      color: var(--ink-3);
+      letter-spacing: .04em;
+      background: rgba(20, 42, 72, .05);
+      border-radius: 5px;
+      padding: 2px 7px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hdacts {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .ic {
+      width: 27px;
+      height: 27px;
+      border-radius: 7px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, .82);
+      color: var(--ink-2);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      transition: .16s;
+      position: relative;
+    }
+
+    .ic svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    .ic:hover {
+      background: #fff;
+      color: var(--ink);
+    }
+
+    .ic.on {
+      background: var(--soft);
+      border-color: rgba(37, 99, 235, .3);
+      color: var(--accent);
+    }
+
+    .close {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, .8);
+      color: var(--ink-2);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      line-height: 1;
+      padding: 0;
+      transition: .16s;
+    }
+
+    .close:hover {
+      background: #fff;
+      color: var(--ink);
+    }
+
+    .menu-wrap {
+      position: relative;
+    }
+
+    .menu {
+      position: absolute;
+      top: 32px;
+      right: 0;
+      z-index: 30;
+      min-width: 170px;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      box-shadow: 0 14px 34px -14px rgba(13, 32, 54, .4);
+      padding: 5px;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .menu button {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 0;
+      background: none;
+      border-radius: 7px;
+      padding: 7px 8px;
+      font-size: 11.5px;
+      color: var(--ink-2);
+      cursor: pointer;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    .menu button svg {
+      width: 13px;
+      height: 13px;
+      opacity: .7;
+      flex: none;
+    }
+
+    .menu button:hover {
+      background: rgba(20, 42, 72, .05);
+      color: var(--ink);
+    }
+
+    .menu button.danger {
+      color: #c95048;
+    }
+
+    .menu button.danger:hover {
+      background: rgba(208, 86, 78, .09);
+    }
+
+    /* 搜索 */
+    .ibxsearch {
+      margin: 11px 12px 0;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      border: 1px solid rgba(37, 99, 235, .32);
+      border-radius: 10px;
+      background: #fff;
+      padding: 0 9px;
+      height: 33px;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, .07);
+    }
+
+    .ibxsearch .smi {
+      flex: none;
+      width: 14px;
+      height: 14px;
+      color: var(--ink-3);
+      display: grid;
+      place-items: center;
+    }
+
+    .ibxsearch .smi svg {
+      width: 13px;
+      height: 13px;
+    }
+
+    .ibxsearch input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      outline: 0;
+      background: none;
+      font-size: 12px;
+      color: var(--ink);
+      padding: 0;
+      height: 30px;
+    }
+
+    .ibxsearch input::placeholder {
+      color: var(--ink-3);
+    }
+
+    .sclr {
+      flex: none;
+      border: 0;
+      background: rgba(20, 42, 72, .06);
+      color: var(--ink-2);
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      font-size: 9px;
+      line-height: 1;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      padding: 0;
+    }
+
+    .sclr.hide {
+      display: none;
+    }
+
+    /* 输入区 */
+    .ibxcomposer {
+      margin: 11px 12px 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid rgba(20, 42, 72, .1);
+      border-radius: 11px;
+      background: #fff;
+      padding: 5px 5px 5px 11px;
+      min-height: 40px;
+      transition: border-color .2s, box-shadow .2s;
+    }
+
+    .ibxcomposer:focus-within {
+      border-color: rgba(37, 99, 235, .42);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, .08);
+    }
+
+    .ibxcomposer .lead {
+      flex: none;
+      width: 15px;
+      height: 15px;
+      color: var(--ink-3);
+      opacity: .55;
+      display: grid;
+      place-items: center;
+    }
+
+    .ibxcomposer .lead svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    .ibxcomposer textarea {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      outline: 0;
+      background: none;
+      resize: none;
+      font-size: 12.6px;
+      line-height: 19px;
+      color: var(--ink);
+      padding: 0;
+      height: 19px;
+      min-height: 19px;
+      max-height: 114px;
+      overflow-y: auto;
+      display: block;
+    }
+
+    .ibxcomposer textarea::placeholder {
+      color: var(--ink-3);
+    }
+
+    .send {
+      flex: none;
+      width: 29px;
+      height: 29px;
+      padding: 0;
+      border: 0;
+      border-radius: 8px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      background: var(--accent);
+      color: #fff;
+      opacity: .22;
+      pointer-events: none;
+      transition: opacity .18s, transform .18s, background .18s;
+    }
+
+    .send.on {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .send:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .send svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    .ibxhint {
+      margin: 7px 12px 0;
+      min-height: 15px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10.5px;
+      color: var(--ink-3);
+      letter-spacing: .01em;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .ibxhint svg {
+      flex: none;
+      width: 11px;
+      height: 11px;
+      opacity: .5;
+    }
+
+    .ibxhint b {
+      font-weight: 600;
+      color: var(--ink-2);
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ibxhint.hit {
+      color: var(--accent);
+    }
+
+    .ibxhint.hit svg {
+      opacity: 1;
+    }
+
+    .ibxhint.hit b {
+      color: var(--accent);
+    }
+
+    .ibxhint kbd {
+      font-family: inherit;
+      font-size: 10px;
+      color: var(--ink-2);
+      border: 1px solid rgba(20, 42, 72, .14);
+      border-radius: 4px;
+      padding: 0 4px;
+      line-height: 15px;
+      margin: 0 1px;
+    }
+
+    /* 权限提示条 */
+    .permbar {
+      margin: 8px 12px 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 7px 5px 8px;
+      border-radius: 8px;
+      background: rgba(37, 99, 235, .055);
+      border: 1px solid rgba(37, 99, 235, .12);
+      font-size: 10.5px;
+      color: var(--ink-2);
+    }
+
+    .permbar .pmi {
+      flex: none;
+      width: 13px;
+      height: 13px;
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+    }
+
+    .permbar .pmi svg {
+      width: 13px;
+      height: 13px;
+    }
+
+    .pmtxt {
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pmbtn {
+      flex: none;
+      border: 0;
+      background: rgba(37, 99, 235, .1);
+      color: var(--accent);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .pmbtn:hover {
+      background: rgba(37, 99, 235, .16);
+    }
+
+    .pmx {
+      flex: none;
+      border: 0;
+      background: none;
+      color: var(--ink-3);
+      font-size: 10px;
+      cursor: pointer;
+      padding: 2px 3px;
+      line-height: 1;
+    }
+
+    /* 筛选胶囊 */
+    .filters {
+      display: flex;
+      gap: 5px;
+      padding: 10px 12px 0;
+      flex-wrap: wrap;
+    }
+
+    .fchip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, .72);
+      color: var(--ink-2);
+      font-size: 10.5px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: .15s;
+      line-height: 1.2;
+    }
+
+    .fchip i {
+      font-style: normal;
+      font-size: 9px;
+      color: var(--ink-3);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .fchip:hover {
+      background: #fff;
+    }
+
+    .fchip.on {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 550;
+    }
+
+    .fchip.on i {
+      color: rgba(255, 255, 255, .78);
+    }
+
+    /* ================= 列表 ================= */
+    .ibxlist {
+      flex: 1;
+      overflow-y: auto;
+      padding: 2px 12px 18px;
+      position: relative;
+      scrollbar-width: thin;
+    }
+
+    .ibxlist::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    .ibxlist::-webkit-scrollbar-thumb {
+      background: rgba(20, 42, 72, .14);
+      border-radius: 3px;
+    }
+
+    .ibxday {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 13px 0 7px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .ibxday .daylab {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: .05em;
+      color: var(--ink-3);
+      text-transform: uppercase;
+    }
+
+    .ibxday .daylab b {
+      font-weight: 600;
+    }
+
+    .ibxday .daylab i {
+      font-style: normal;
+      font-size: 9px;
+      letter-spacing: 0;
+      background: rgba(20, 42, 72, .06);
+      border-radius: 4px;
+      padding: 1px 5px;
+      color: var(--ink-3);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ibxday .dayline {
+      flex: 1;
+      height: 1px;
+      background: var(--line);
+    }
+
+    .ibxday .chev {
+      width: 11px;
+      height: 11px;
+      display: grid;
+      place-items: center;
+      color: var(--ink-3);
+      transition: transform .18s;
+    }
+
+    .ibxday .chev svg {
+      width: 10px;
+      height: 10px;
+    }
+
+    .ibxday.closed .chev {
+      transform: rotate(-90deg);
+    }
+
+    .ibxday.pinned-day {
+      cursor: default;
+    }
+
+    .ibxday.pinned-day .daylab {
+      color: var(--accent);
+    }
+
+    .ibxday.pinned-day .daylab i {
+      background: rgba(37, 99, 235, .1);
+      color: var(--accent);
+    }
+
+    .ibxday.pinned-day .daylab svg {
+      width: 11px;
+      height: 11px;
+    }
+
+    /* 卡片 */
+    .card {
+      position: relative;
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      background: #fff;
+      border: 1px solid rgba(24, 44, 74, .085);
+      border-radius: 10px;
+      padding: 9px 10px;
+      margin-bottom: 7px;
+      transition: border-color .15s, box-shadow .15s, background .15s;
+    }
+
+    .card:hover {
+      border-color: rgba(24, 44, 74, .16);
+      box-shadow: 0 6px 18px -14px rgba(13, 32, 54, .35);
+    }
+
+    .card.pinned {
+      background: linear-gradient(180deg, #fff, #f7faff);
+      border-color: rgba(37, 99, 235, .2);
+    }
+
+    .card.sel {
+      border-color: rgba(37, 99, 235, .45);
+      background: #f5f9ff;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, .08);
+    }
+
+    .card.selectable {
+      cursor: pointer;
+    }
+
+    .card.editing {
+      display: block;
+      padding: 10px;
+    }
+
+    .bd {
+      flex: 1;
+      min-width: 0;
+      padding-right: 48px;
+    }
+
+    .card.editing .bd {
+      padding-right: 0;
+    }
+
+    .txt {
+      font-size: 12.4px;
+      line-height: 1.58;
+      color: var(--ink);
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+
+    .txtrow {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+    }
+
+    .txtrow .txt {
+      padding-top: 2px;
+    }
+
+    .noteico {
+      flex: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background: #fff4e3;
+      color: #c77700;
+      display: grid;
+      place-items: center;
+      margin-top: -1px;
+    }
+
+    .noteico svg {
+      width: 13px;
+      height: 13px;
+    }
+
+    .lkrow {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 2px 0;
+    }
+
+    .txt + .lkrow,
+    .txtrow + .lkrow {
+      margin-top: 6px;
+    }
+
+    .lkrow + .lkrow {
+      margin-top: 4px;
+    }
+
+    .fav {
+      flex: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      display: grid;
+      place-items: center;
+      font-size: 10.5px;
+      font-weight: 650;
+      line-height: 1;
+    }
+
+    .lkmeta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .lktitle {
+      display: block;
+      font-size: 12.2px;
+      font-weight: 520;
+      color: var(--accent);
+      text-decoration: none;
+      line-height: 1.45;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lktitle:hover {
+      text-decoration: underline;
+    }
+
+    .lkrow.pending .lktitle {
+      opacity: .55;
+    }
+
+    .lkhost {
+      display: block;
+      font-size: 9.8px;
+      color: var(--ink-3);
+      line-height: 1.45;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 1px;
+    }
+
+    .side {
+      position: absolute;
+      top: 9px;
+      right: 9px;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .tm {
+      font-size: 9.5px;
+      color: var(--ink-3);
+      opacity: .85;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: .02em;
+    }
+
+    .pinmark {
+      width: 11px;
+      height: 11px;
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+    }
+
+    .pinmark svg {
+      width: 11px;
+      height: 11px;
+    }
+
+    .acts {
+      display: none;
+      align-items: center;
+      gap: 1px;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 2px;
+      box-shadow: 0 4px 14px -6px rgba(13, 32, 54, .3);
+    }
+
+    .card:hover .side .tm,
+    .card:hover .side .pinmark {
+      display: none;
+    }
+
+    .card:hover .side .acts {
+      display: flex;
+    }
+
+    .iact {
+      width: 22px;
+      height: 22px;
+      border: 0;
+      border-radius: 6px;
+      background: none;
+      color: var(--ink-2);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      transition: .14s;
+    }
+
+    .iact svg {
+      width: 13px;
+      height: 13px;
+    }
+
+    .iact:hover {
+      background: rgba(20, 42, 72, .06);
+      color: var(--ink);
+    }
+
+    .iact.primary {
+      color: var(--accent);
+      background: rgba(37, 99, 235, .075);
+    }
+
+    .iact.primary:hover {
+      background: rgba(37, 99, 235, .15);
+    }
+
+    .iact.danger:hover {
+      background: rgba(208, 86, 78, .12);
+      color: #d0564e;
+    }
+
+    .chk {
+      flex: none;
+      width: 17px;
+      height: 17px;
+      border-radius: 5px;
+      border: 1.5px solid rgba(20, 42, 72, .22);
+      background: #fff;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      margin-top: 3px;
+      transition: .14s;
+    }
+
+    .chk svg {
+      width: 11px;
+      height: 11px;
+    }
+
+    .chk.on {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    /* 编辑卡片 */
+    .editbox {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .ef-text {
+      width: 100%;
+      border: 1px solid rgba(20, 42, 72, .12);
+      border-radius: 8px;
+      background: #fff;
+      font-size: 12.2px;
+      line-height: 1.55;
+      color: var(--ink);
+      padding: 7px 8px;
+      resize: vertical;
+      min-height: 54px;
+      outline: none;
+    }
+
+    .ef-text:focus,
+    .ef-link input:focus {
+      border-color: rgba(37, 99, 235, .45);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, .07);
+    }
+
+    .edit-links {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .ef-link {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      border: 1px solid rgba(20, 42, 72, .08);
+      background: rgba(20, 42, 72, .02);
+      border-radius: 8px;
+      padding: 6px;
+      position: relative;
+    }
+
+    .ef-link input {
+      width: 100%;
+      border: 1px solid rgba(20, 42, 72, .1);
+      border-radius: 6px;
+      background: #fff;
+      font-size: 11px;
+      color: var(--ink);
+      padding: 5px 7px;
+      outline: none;
+    }
+
+    .ef-link input.ef-title {
+      padding-right: 26px;
+    }
+
+    .ef-rm {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 20px;
+      height: 20px;
+      border: 0;
+      border-radius: 5px;
+      background: none;
+      color: var(--ink-3);
+      font-size: 10px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      padding: 0;
+    }
+
+    .ef-rm:hover {
+      background: rgba(208, 86, 78, .1);
+      color: #d0564e;
+    }
+
+    .ef-add {
+      align-self: flex-start;
+      border: 1px dashed rgba(20, 42, 72, .18);
+      background: none;
+      color: var(--ink-2);
+      font-size: 10.5px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .ef-add:hover {
+      background: rgba(20, 42, 72, .04);
+    }
+
+    .efacts {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      margin-top: 1px;
+    }
+
+    .btn-ghost,
+    .btn-primary {
+      font-size: 11px;
+      border-radius: 7px;
+      padding: 5px 11px;
+      cursor: pointer;
+      transition: .15s;
+    }
+
+    .btn-ghost {
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, .8);
+      color: var(--ink-2);
+    }
+
+    .btn-ghost:hover {
+      background: #fff;
+      color: var(--ink);
+    }
+
+    .btn-primary {
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #fff;
+      font-weight: 550;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.07);
+    }
+
+    /* 空状态 / 无结果 */
+    .ibxempty {
+      text-align: center;
+      color: var(--ink-3);
+      font-size: 11.5px;
+      padding: 46px 18px 24px;
+      line-height: 1.8;
+    }
+
+    .ibxempty>svg {
+      opacity: .25;
+      margin-bottom: 10px;
+    }
+
+    .etitle {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-2);
+    }
+
+    .etip {
+      font-size: 10.5px;
+      opacity: .9;
+      margin-top: 3px;
+    }
+
+    .etips {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin: 18px auto 0;
+      max-width: 270px;
+      text-align: left;
+    }
+
+    .etips span {
+      position: relative;
+      padding-left: 14px;
+      font-size: 10.5px;
+      color: var(--ink-2);
+      line-height: 1.55;
+    }
+
+    .etips span::before {
+      content: "";
+      position: absolute;
+      left: 2px;
+      top: 6px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: rgba(37, 99, 235, .45);
+    }
+
+    .ibxempty.small {
+      padding: 56px 18px;
+    }
+
+    .ebtn {
+      margin-top: 12px;
+      border: 1px solid rgba(37, 99, 235, .25);
+      background: rgba(37, 99, 235, .06);
+      color: var(--accent);
+      font-size: 11px;
+      padding: 5px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    .ebtn:hover {
+      background: rgba(37, 99, 235, .11);
+    }
+
+    /* 底部 & 多选条 */
+    .ibxfoot {
+      flex: none;
+      padding: 10px 14px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 10px;
+      color: var(--ink-3);
+      letter-spacing: .03em;
+    }
+
+    .foot-hint {
+      margin-left: auto;
+      opacity: .8;
+    }
+
+    .selbar {
+      flex: none;
+      padding: 9px 12px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(250, 252, 255, .96);
+    }
+
+    .selall {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink-2);
+      font-size: 10.5px;
+      padding: 4px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    .selall:hover {
+      color: var(--ink);
+    }
+
+    .selcnt {
+      font-size: 10.5px;
+      color: var(--ink-3);
+    }
+
+    .selcnt b {
+      color: var(--accent);
+      font-weight: 650;
+    }
+
+    .selacts {
+      margin-left: auto;
+      display: flex;
+      gap: 5px;
+    }
+
+    .sbtn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink-2);
+      font-size: 10.5px;
+      padding: 5px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    .sbtn svg {
+      width: 12px;
+      height: 12px;
+    }
+
+    .sbtn:hover {
+      color: var(--ink);
+      border-color: rgba(24, 44, 74, .2);
+    }
+
+    .sbtn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 550;
+    }
+
+    .sbtn.primary:hover {
+      filter: brightness(1.07);
+    }
+
+    .sbtn.danger:hover {
+      background: rgba(208, 86, 78, .08);
+      color: #d0564e;
+      border-color: rgba(208, 86, 78, .3);
+    }
+
+    .sbtn:disabled {
+      opacity: .4;
+      cursor: not-allowed;
+      filter: none;
+    }
+
+    /* Toast */
+    .toast {
+      position: absolute;
+      left: 50%;
+      bottom: 26px;
+      transform: translate(-50%, 14px);
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(24, 36, 51, .92);
+      color: #fff;
+      font-size: 11.5px;
+      padding: 8px 12px;
+      border-radius: 9px;
+      box-shadow: 0 12px 30px -12px rgba(0, 0, 0, .5);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s, transform .2s;
+      max-width: calc(100% - 40px);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+      pointer-events: auto;
+    }
+
+    .toast button {
+      border: 0;
+      background: rgba(255, 255, 255, .14);
+      color: #fff;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .toast button:hover {
+      background: rgba(255, 255, 255, .24);
+    }
+
+    /* 整理弹窗 */
+    .dlg-mask {
+      position: absolute;
+      inset: 0;
+      z-index: 35;
+      background: rgba(12, 28, 48, .32);
+      backdrop-filter: blur(3px);
+      -webkit-backdrop-filter: blur(3px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .move-dlg {
+      width: min(392px, 100%);
+      max-height: 100%;
+      overflow: auto;
+      background: #fff;
+      border-radius: 15px;
+      border: 1px solid rgba(24, 44, 74, .1);
+      box-shadow: 0 30px 70px -30px rgba(13, 32, 54, .55);
+      padding: 16px;
+    }
+
+    .dlg-head {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+
+    .dlg-ico {
+      flex: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: var(--soft);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+    }
+
+    .dlg-ico svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    .dlg-head h3 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 650;
+      letter-spacing: -.01em;
+    }
+
+    .dlg-head p {
+      margin: 3px 0 0;
+      font-size: 10.5px;
+      color: var(--ink-3);
+      line-height: 1.55;
+    }
+
+    .dlg-x {
+      margin-left: auto;
+      flex: none;
+      width: 24px;
+      height: 24px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: rgba(255, 255, 255, .8);
+      color: var(--ink-2);
+      font-size: 10px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      padding: 0;
+    }
+
+    .dlg-x:hover {
+      background: #fff;
+      color: var(--ink);
+    }
+
+    .dpre {
+      margin-top: 11px;
+      border: 1px solid rgba(24, 44, 74, .08);
+      background: rgba(20, 42, 72, .025);
+      border-radius: 9px;
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .dpre-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--ink-2);
+      min-width: 0;
+    }
+
+    .dpre-item>span:last-child {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dpre-ico {
+      flex: none;
+      width: 15px;
+      height: 15px;
+      display: grid;
+      place-items: center;
+      color: var(--ink-3);
+    }
+
+    .dpre-ico svg {
+      width: 12px;
+      height: 12px;
+    }
+
+    .dpre-more {
+      font-size: 10px;
+      color: var(--ink-3);
+      padding-left: 21px;
+    }
+
+    .dpick {
+      display: grid;
+      grid-template-columns: 118px minmax(0, 1fr);
+      gap: 9px;
+      margin-top: 12px;
+    }
+
+    .dpick-cats {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .dcat {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      border: 1px solid transparent;
+      background: none;
+      border-radius: 7px;
+      padding: 6px 8px;
+      font-size: 11.5px;
+      color: var(--ink-2);
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .dcat i {
+      font-style: normal;
+      font-size: 9px;
+      color: var(--ink-3);
+    }
+
+    .dcat:hover {
+      background: rgba(20, 42, 72, .04);
+    }
+
+    .dcat.on {
+      background: var(--soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .dcat.on i {
+      color: rgba(37, 99, 235, .65);
+    }
+
+    .dpick-groups {
+      border: 1px solid rgba(24, 44, 74, .08);
+      border-radius: 9px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      max-height: 232px;
+      overflow: auto;
+    }
+
+    .dpick-lbl {
+      font-size: 9.5px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+      padding: 2px 4px 4px;
+    }
+
+    .dgrp {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      border: 0;
+      background: none;
+      border-radius: 7px;
+      padding: 5px 6px;
+      font-size: 11.5px;
+      color: var(--ink-2);
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .dgrp:hover {
+      background: rgba(20, 42, 72, .04);
+    }
+
+    .dgrp.on {
+      background: var(--soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .dradio {
+      flex: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(20, 42, 72, .2);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      background: #fff;
+    }
+
+    .dgrp.on .dradio {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .dradio svg {
+      width: 9px;
+      height: 9px;
+    }
+
+    .dgrp.add {
+      color: var(--ink-3);
+      border-top: 1px dashed rgba(24, 44, 74, .1);
+      border-radius: 0;
+      margin-top: 3px;
+      padding-top: 7px;
+    }
+
+    .dgrp.add:hover {
+      color: var(--accent);
+    }
+
+    .dnew {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      padding: 2px 0 2px 2px;
+    }
+
+    .dnew input {
+      flex: 1;
+      min-width: 0;
+      border: 1px solid rgba(37, 99, 235, .35);
+      border-radius: 6px;
+      padding: 5px 7px;
+      font-size: 11px;
+      outline: none;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, .06);
+    }
+
+    .dnew button {
+      flex: none;
+      border: 0;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 10px;
+      padding: 5px 7px;
+      cursor: pointer;
+    }
+
+    .dnew button.ghost {
+      background: rgba(20, 42, 72, .06);
+      color: var(--ink-2);
+    }
+
+    .dtip {
+      margin-top: 11px;
+      padding: 8px 9px;
+      border-radius: 8px;
+      background: rgba(37, 99, 235, .05);
+      border: 1px solid rgba(37, 99, 235, .1);
+      font-size: 10.5px;
+      color: var(--ink-2);
+      line-height: 1.6;
+    }
+
+    .dlg-foot {
+      display: flex;
+      justify-content: flex-end;
+      gap: 7px;
+      margin-top: 13px;
+    }
+
+    .dlg-foot .btn-primary,
+    .dlg-foot .btn-ghost {
+      font-size: 11px;
+      padding: 6px 12px;
+    }
+
+    /* 重新打开按钮 */
+    .reopen {
+      position: absolute;
+      z-index: 8;
+      right: 24px;
+      bottom: 24px;
+      border: 1px solid rgba(24, 44, 74, .12);
+      background: rgba(255, 255, 255, .94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-radius: 10px;
+      padding: 9px 13px;
+      font-size: 11.5px;
+      font-weight: 550;
+      color: var(--ink);
+      cursor: pointer;
+      box-shadow: 0 12px 28px -14px rgba(13, 32, 54, .45);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .reopen svg {
+      width: 14px;
+      height: 14px;
+      color: var(--accent);
+    }
+
+    /* ================= 右侧规划面板 ================= */
+    .plan {
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      min-width: 0;
+    }
+
+    .pcard {
+      background: rgba(255, 255, 255, .82);
+      border: 1px solid rgba(24, 44, 74, .09);
+      border-radius: 14px;
+      padding: 15px 16px 13px;
+      box-shadow: 0 12px 30px -26px rgba(13, 32, 54, .35);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .pcard h2 {
+      margin: 0 0 4px;
+      font-size: 13px;
+      letter-spacing: -.01em;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .pcard .sub {
+      font-size: 10.5px;
+      color: var(--ink-3);
+      line-height: 1.6;
+      margin: 0 0 8px;
+    }
+
+    .pdesc {
+      margin: 6px 0 0;
+      font-size: 11.5px;
+      color: var(--ink-2);
+      line-height: 1.75;
+    }
+
+    .badge {
+      font-size: 9px;
+      font-weight: 650;
+      letter-spacing: .08em;
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+
+    .badge.p0 {
+      background: rgba(37, 99, 235, .1);
+      color: #2563eb;
+    }
+
+    .badge.p1 {
+      background: rgba(15, 138, 95, .11);
+      color: #0f8a5f;
+    }
+
+    .badge.p2 {
+      background: rgba(148, 162, 179, .16);
+      color: #6b7a8d;
+    }
+
+    .featlist {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .feat {
+      display: flex;
+      gap: 9px;
+      padding: 8px 0;
+      border-top: 1px dashed rgba(24, 44, 74, .09);
+    }
+
+    .feat:first-child {
+      border-top: 0;
+      padding-top: 3px;
+    }
+
+    .feat:last-child {
+      padding-bottom: 2px;
+    }
+
+    .feat .no {
+      width: 18px;
+      height: 18px;
+      border-radius: 6px;
+      background: rgba(37, 99, 235, .08);
+      color: var(--accent);
+      font-size: 10px;
+      font-weight: 650;
+      display: grid;
+      place-items: center;
+      flex: none;
+      margin-top: 1px;
+    }
+
+    .feat.p1 .no {
+      background: rgba(15, 138, 95, .09);
+      color: #0f8a5f;
+    }
+
+    .feat.p2 .no {
+      background: rgba(148, 162, 179, .16);
+      color: #6b7a8d;
+    }
+
+    .feat b {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 620;
+      margin-bottom: 2px;
+      color: var(--ink);
+    }
+
+    .feat span {
+      display: block;
+      font-size: 10.5px;
+      color: var(--ink-2);
+      line-height: 1.65;
+    }
+
+    .feat.p2 b {
+      color: var(--ink-2);
+    }
+
+    .feat.p2 span {
+      color: #7b8898;
+    }
+
+    .confirm {
+      background: linear-gradient(180deg, #f5f9ff, #eef5ff);
+      border-color: rgba(37, 99, 235, .16);
+    }
+
+    .confirm h2 {
+      color: #1e4fc4;
+    }
+
+    .q {
+      display: flex;
+      gap: 7px;
+      font-size: 11px;
+      line-height: 1.65;
+      color: var(--ink-2);
+      margin-top: 8px;
+    }
+
+    .q i {
+      flex: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: rgba(37, 99, 235, .12);
+      color: var(--accent);
+      font-style: normal;
+      font-size: 9px;
+      font-weight: 650;
+      display: grid;
+      place-items: center;
+      margin-top: 1px;
+    }
+
+    .q b {
+      color: var(--ink);
+      font-weight: 620;
+    }
+
+    .recommend {
+      margin-top: 12px;
+      padding: 9px 10px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, .78);
+      border: 1px solid rgba(37, 99, 235, .14);
+      font-size: 10.5px;
+      color: var(--ink-2);
+      line-height: 1.7;
+    }
+
+    .recommend b {
+      color: var(--accent);
+    }
+
+    .notes {
+      margin: 6px 0 0;
+      padding: 0 0 0 16px;
+      font-size: 10.5px;
+      color: var(--ink-2);
+      line-height: 1.7;
+    }
+
+    .notes li {
+      margin-bottom: 5px;
+    }
+
+    .notes li::marker {
+      color: var(--ink-3);
+    }
+
+    .notes b {
+      color: var(--ink);
+      font-weight: 620;
+    }
+
+    .notes code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 9.8px;
+      background: rgba(24, 44, 74, .06);
+      border-radius: 4px;
+      padding: 1px 4px;
+      color: var(--ink-2);
+    }
+
+    @media (max-width: 1080px) {
+      .pv-layout {
+        grid-template-columns: 1fr;
+      }
+
+      .plan {
+        order: 2;
+      }
+
+      .frame {
+        height: 670px;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .pv-head {
+        padding: 24px 16px 14px;
+      }
+
+      .pv-layout {
+        padding: 0 16px 40px;
+      }
+
+      .frame {
+        height: 620px;
+        border-radius: 12px;
+      }
+
+      .scenarios-tip {
+        display: none;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header class="pv-head">
+    <div class="pv-kicker">Inbox · Design Proposal</div>
+    <h1>收集箱优化设计稿</h1>
+    <p>
+      分支 <code>feature/inbox_optimization</code> · 这是确认前的高保真交互设计稿：补齐「收集 → 回看 → 整理成书签」的闭环，并增强查找、批量操作与误操作保护。确认方案后再开始改代码。
+    </p>
+  </header>
+
+  <main class="pv-layout">
+    <section class="stage-col">
+      <div class="scenarios">
+        <span class="scenarios-lab">场景预览</span>
+        <button data-sc="default" class="on">主视图</button>
+        <button data-sc="search">搜索筛选</button>
+        <button data-sc="select">批量整理</button>
+        <button data-sc="move">整理弹窗</button>
+        <button data-sc="edit">编辑条目</button>
+        <button data-sc="empty">空状态</button>
+        <span class="scenarios-tip">设计稿可直接点击体验</span>
+      </div>
+
+      <div class="frame" id="frame">
+        <div class="desk"></div>
+        <div class="desk-mask"></div>
+        <aside class="inbox-mock" id="inboxMock"></aside>
+        <button class="reopen" id="reopen" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+            stroke-linejoin="round">
+            <path d="M3.5 12.5 5.2 5.6A1.6 1.6 0 0 1 6.8 4.3h10.4a1.6 1.6 0 0 1 1.6 1.3l1.7 6.9" />
+            <path
+              d="M3.5 12.5h4.2l1 2.1h6.6l1-2.1h4.2v5.3a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7z" />
+          </svg>
+          <span>重新打开收集箱</span>
+        </button>
+        <div class="toast" id="toast"></div>
+        <div class="dlg-mask" id="dlgMask" hidden>
+          <div class="move-dlg" id="moveDlg"></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="plan">
+      <section class="pcard">
+        <h2>规划总览</h2>
+        <p class="pdesc">
+          保留现有「随手丢、按天分组」的轻量手感，重点补齐「整理成书签」这一环，同时增强搜索筛选、条目编辑、置顶、批量处理和误操作保护。共 10 项建议本次实现，另附 4 项可选迭代。
+        </p>
+      </section>
+
+      <section class="pcard">
+        <h2><span class="badge p0">P0</span> 核心整理体验</h2>
+        <p class="sub">解决「只收不理」的痛点，建议本次必做。</p>
+        <div class="featlist">
+          <div class="feat">
+            <span class="no">1</span>
+            <div><b>整理到书签</b><span>弹出「分类 / 分组」选择器，一键把条目添加为书签并移出收集箱；多链接逐条添加，纯文字生成「待补链接」书签，支持撤销。</span></div>
+          </div>
+          <div class="feat">
+            <span class="no">2</span>
+            <div><b>搜索与筛选</b><span>按文字、链接标题、网址关键词实时搜索；胶囊筛选「全部 / 链接 / 文字 / 置顶」，每项带实时计数。</span></div>
+          </div>
+          <div class="feat">
+            <span class="no">3</span>
+            <div><b>条目编辑</b><span>行内编辑文字内容、链接标题与网址，支持增删链接；保存时自动补全网址协议。</span></div>
+          </div>
+          <div class="feat">
+            <span class="no">4</span>
+            <div><b>置顶</b><span>重要内容固定到顶部独立区域，不随按天分组沉底；可随时取消置顶。</span></div>
+          </div>
+          <div class="feat">
+            <span class="no">5</span>
+            <div><b>撤销保护</b><span>删除、整理、清空后底部 Toast 提供「撤销」，避免误操作；清空仍保留二次确认。</span></div>
+          </div>
+          <div class="feat">
+            <span class="no">6</span>
+            <div><b>卡片化列表</b><span>链接显示站点图标 + 标题 + 域名，多链接同卡片展示；读取中 / 失败状态明确；未授权标题读取时顶部提示条可一键开启；按天分组可折叠并显示条数。</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="pcard">
+        <h2><span class="badge p1">P1</span> 效率增强</h2>
+        <p class="sub">配合批量场景，让整理更快一步。</p>
+        <div class="featlist">
+          <div class="feat p1">
+            <span class="no">7</span>
+            <div><b>多选批量操作</b><span>进入多选模式后可全选 / 取消全选，对所选条目批量整理到书签、复制或删除。</span></div>
+          </div>
+          <div class="feat p1">
+            <span class="no">8</span>
+            <div><b>一键复制</b><span>复制单条内容（文字 + 链接）或批量复制所选条目，格式化输出。</span></div>
+          </div>
+          <div class="feat p1">
+            <span class="no">9</span>
+            <div><b>更多菜单</b><span>头部「⋯」菜单：复制全部为文本、清空收集箱，把低频危险操作收起来。</span></div>
+          </div>
+          <div class="feat p1">
+            <span class="no">10</span>
+            <div><b>快捷键</b><span>「/」聚焦搜索，「⌘ / Ctrl + Enter」收集，「Esc」逐级关闭（弹窗 → 编辑 → 搜索 → 多选）。</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="pcard">
+        <h2><span class="badge p2">P2</span> 可选迭代</h2>
+        <p class="sub">本次可不做，按需后续再加。</p>
+        <div class="featlist">
+          <div class="feat p2">
+            <span class="no">11</span>
+            <div><b>重复链接提示</b><span>收集时检测已存在的链接，提示并选择跳过或仍收集。</span></div>
+          </div>
+          <div class="feat p2">
+            <span class="no">12</span>
+            <div><b>超期未整理提醒</b><span>超过 7 天未整理的条目给出轻提醒，可一键筛出。</span></div>
+          </div>
+          <div class="feat p2">
+            <span class="no">13</span>
+            <div><b>拖拽手动排序</b><span>置顶之外的二级自定义顺序，调整条目先后。</span></div>
+          </div>
+          <div class="feat p2">
+            <span class="no">14</span>
+            <div><b>标签</b><span>自定义标签与按标签筛选，适合收集量大时分类。</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="pcard confirm">
+        <h2>待你确认</h2>
+        <div class="q"><i>1</i><span><b>范围：</b>本次先做 P0 + P1 共 10 项？P2 是否也要一起纳入？</span></div>
+        <div class="q"><i>2</i><span><b>纯文字整理：</b>按「名称 = 文字，网址留空」生成书签条目，可接受吗？</span></div>
+        <div class="q"><i>3</i><span><b>排序：</b>本期用「置顶 + 时间倒序」即可，拖拽手动排序放到后续？</span></div>
+        <div class="q"><i>4</i><span><b>清空行为：</b>保留二次确认弹窗，再叠加撤销 Toast，是否合适？</span></div>
+        <div class="recommend">
+          <b>我的建议：</b>本次实现 P0 + P1（共 10 项）；纯文字转「待补链接」书签；排序先做置顶；清空保留确认 + 撤销。P2 视使用反馈再迭代。
+        </div>
+      </section>
+
+      <section class="pcard">
+        <h2>实现要点</h2>
+        <ul class="notes">
+          <li><b>数据结构：</b>收集箱条目新增 <code>pinned</code> / <code>pinnedAt</code>；沿用 <code>text</code>、<code>links</code>、<code>createdAt</code>，旧数据与飞书同步无需迁移。</li>
+          <li><b>Store 扩展：</b>新增置顶切换、多条目整理为书签、删除 / 清空恢复；编辑复用 <code>updateInbox</code>。</li>
+          <li><b>整理逻辑：</b>多链接条目逐个生成书签；纯文字条目名称取文字、网址留空；整理后原条目软删，可撤销。</li>
+          <li><b>涉及文件：</b><code>newtab.html</code>、<code>newtab.css</code>、<code>newtab.js</code>、<code>store.js</code>，同步更新 <code>README.md</code>。</li>
+        </ul>
+      </section>
+    </aside>
+  </main>
+
+  <script>
+    /* ===================== 基础工具 ===================== */
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+
+    const clone = x => JSON.parse(JSON.stringify(x));
+
+    const clip = (s, n) => {
+      s = String(s == null ? '' : s);
+      return s.length > n ? s.slice(0, n) + '…' : s;
+    };
+
+    function hostOf(u) {
+      try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return String(u || ''); }
+    }
+
+    function fmtTime(ts) {
+      const d = new Date(ts);
+      const p = n => String(n).padStart(2, '0');
+      return `${p(d.getHours())}:${p(d.getMinutes())}`;
+    }
+
+    function dayKey(ts) {
+      return new Date(ts).toDateString();
+    }
+
+    function dayLabel(ts) {
+      const d = new Date(ts);
+      const today = new Date();
+      const p = n => String(n).padStart(2, '0');
+      const W = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+      const dkey = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+      const tkey = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+      const y = new Date(today);
+      y.setDate(today.getDate() - 1);
+      const ykey = new Date(y.getFullYear(), y.getMonth(), y.getDate()).getTime();
+      const md = `${p(d.getMonth() + 1)}-${p(d.getDate())} ${W[d.getDay()]}`;
+      if (dkey === tkey) return `今天 · ${md}`;
+      if (dkey === ykey) return `昨天 · ${md}`;
+      return `${d.getFullYear()}-${md}`;
+    }
+
+    /* ===================== 图标 ===================== */
+    const stroke = (inner, sw = 1.8) =>
+      `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+
+    const I = {
+      search: stroke('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>', 2),
+      select: stroke('<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="m8.5 12 2.5 2.5 4.5-5"/>', 1.8),
+      more: stroke('<circle cx="5.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.2" fill="currentColor" stroke="none"/>'),
+      x: stroke('<path d="M6 6l12 12M18 6 6 18"/>', 2),
+      pin: stroke('<path d="M8.5 4.5h7"/><path d="M10 4.5 9.2 10 6.5 12.2v1.3h11v-1.3L14.8 10 14 4.5"/><path d="M12 13.5V20"/>', 1.7),
+      copy: stroke('<rect x="8" y="8" width="11" height="11" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/>', 1.7),
+      edit: stroke('<path d="M4 20h4.2L19 9.2 14.8 5 4 15.8z"/><path d="m13 6.8 4.2 4.2"/>', 1.7),
+      folder: stroke('<path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h4l1.8 2h7.2a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/>', 1.7),
+      trash: stroke('<path d="M4.5 7h15M9.5 7V5.2a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V7M6.5 7l.8 11.3a1.7 1.7 0 0 0 1.7 1.6h6a1.7 1.7 0 0 0 1.7-1.6L17.5 7"/><path d="M10 10.8v5.4M14 10.8v5.4"/>', 1.7),
+      note: stroke('<path d="M5 7h14M5 12h10M5 17h7"/>', 2),
+      link: stroke('<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>', 2),
+      check: stroke('<path d="m5 12.5 4.2 4.2L19 7"/>', 2.4),
+      shield: stroke('<path d="M12 3.5 5.5 6v5.5c0 4 2.7 7.2 6.5 9 3.8-1.8 6.5-5 6.5-9V6z"/><path d="m9 11.8 2.2 2.2 4-4.2"/>', 1.7),
+      chevron: stroke('<path d="m6.5 9.5 5.5 5.5 5.5-5.5"/>', 2),
+      arrowUp: stroke('<path d="M12 19V6M5.5 12.5 12 6l6.5 6.5"/>', 2.4),
+      box: `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12.5 5.2 5.6A1.6 1.6 0 0 1 6.8 4.3h10.4a1.6 1.6 0 0 1 1.6 1.3l1.7 6.9"/><path d="M3.5 12.5h4.2l1 2.1h6.6l1-2.1h4.2v5.3a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7z"/></svg>`
+    };
+
+    const FAV_MAP = {
+      'developer.mozilla.org': { ch: 'M', bg: '#e7f7f0', fg: '#0f8a5f' },
+      'sspai.com': { ch: '少', bg: '#ffeef0', fg: '#d14343' },
+      'github.com': { ch: 'G', bg: '#eef1f5', fg: '#24292f' },
+      'my.feishu.cn': { ch: '飞', bg: '#e8f1ff', fg: '#2563eb' },
+      'feishu.cn': { ch: '飞', bg: '#e8f1ff', fg: '#2563eb' },
+      'yuque.com': { ch: '语', bg: '#eef7ea', fg: '#4d9a2e' },
+      'figma.com': { ch: 'F', bg: '#fdeee7', fg: '#f24e1e' },
+      'juejin.cn': { ch: '掘', bg: '#e9f2ff', fg: '#1e6fff' }
+    };
+    const PALETTE = [
+      ['#e8f1ff', '#2563eb'], ['#eef7ea', '#4d9a2e'], ['#fdeee7', '#f24e1e'],
+      ['#e9f2ff', '#1e6fff'], ['#ffeef0', '#d14343'], ['#f3edff', '#7c4dff'],
+      ['#e7f7f0', '#0f8a5f'], ['#fff4e5', '#c77700']
+    ];
+
+    function favFor(url) {
+      const h = hostOf(url);
+      if (FAV_MAP[h]) return FAV_MAP[h];
+      let sum = 0;
+      for (const ch of h) sum += ch.codePointAt(0);
+      const [bg, fg] = PALETTE[sum % PALETTE.length];
+      return { ch: (h[0] || '?').toUpperCase(), bg, fg };
+    }
+
+    /* ===================== 数据 ===================== */
+    const BASE_CATS = [
+      {
+        id: 'home', name: '我的主页', groups: [
+          { id: 'common', name: '常用' },
+          { id: 'collab', name: '协作' },
+          { id: 'design', name: '设计' },
+          { id: 'read', name: '阅读' },
+          { id: 'idea', name: '灵感' }
+        ]
+      },
+      {
+        id: 'work', name: '工作', groups: [
+          { id: 'project', name: '项目' },
+          { id: 'docs', name: '文档' },
+          { id: 'tools', name: '工具' }
+        ]
+      },
+      {
+        id: 'study', name: '学习', groups: [
+          { id: 'course', name: '课程' },
+          { id: 'material', name: '资料' }
+        ]
+      }
+    ];
+
+    let CATS = clone(BASE_CATS);
+
+    function makeInitialItems() {
+      const now = new Date();
+      const at = (daysAgo, h, m) => {
+        const d = new Date(now);
+        d.setDate(d.getDate() - daysAgo);
+        d.setHours(h, m, 0, 0);
+        return d.getTime();
+      };
+      return [
+        {
+          id: 'i1', text: '周末想看的几篇文章，先存着',
+          links: [
+            { url: 'https://developer.mozilla.org/zh-CN/docs/Web/CSS/CSS_grid_layout', title: 'CSS Grid 布局完全指南', state: 'done' },
+            { url: 'https://sspai.com/post/86001', title: '为什么我们总在收藏，却很少回看', state: 'done' }
+          ],
+          createdAt: at(0, 18, 42), pinned: false, pinnedAt: 0
+        },
+        {
+          id: 'i2', text: '',
+          links: [{ url: 'https://github.com/anthonyzhao-4926/my_tab', title: 'anthonyzhao-4926/my_tab', state: 'pending' }],
+          createdAt: at(0, 17, 20), pinned: false, pinnedAt: 0
+        },
+        {
+          id: 'i3', text: '周五前把收集箱里的设计参考整理到「设计 > 灵感」分组，顺手清掉重复链接。',
+          links: [], createdAt: at(0, 16, 5), pinned: false, pinnedAt: 0
+        },
+        {
+          id: 'i4', text: '',
+          links: [{ url: 'https://my.feishu.cn/docx/E9Uddt6E5oIG4SxPVXOcqphvnAf', title: 'My Tab 设计规范 v2', state: 'done' }],
+          createdAt: at(0, 11, 30), pinned: true, pinnedAt: at(0, 11, 31)
+        },
+        {
+          id: 'i5', text: '想法：给收集箱加一个「整理到书签」入口，少一步复制粘贴。',
+          links: [], createdAt: at(1, 21, 10), pinned: true, pinnedAt: at(1, 21, 12)
+        },
+        {
+          id: 'i6', text: '会议纪要：下周一评审新标签页改版方案，记得带上交互稿。',
+          links: [], createdAt: at(1, 14, 22), pinned: false, pinnedAt: 0
+        },
+        {
+          id: 'i7', text: '',
+          links: [{ url: 'https://www.yuque.com/books/share/frontend-perf', title: '前端性能优化清单', state: 'done' }],
+          createdAt: at(1, 9, 48), pinned: false, pinnedAt: 0
+        },
+        {
+          id: 'i8', text: '',
+          links: [{ url: 'https://www.figma.com/file/xxxx/newtab-kit', title: 'Figma – 新标签页组件库', state: 'done' }],
+          createdAt: at(2, 20, 15), pinned: false, pinnedAt: 0
+        },
+        {
+          id: 'i9', text: '做设计时参考',
+          links: [
+            { url: 'https://juejin.cn/post/7210000000000000000', title: '设计系统落地实践', state: 'done' },
+            { url: 'https://www.figma.com/community/file/design-tokens', title: 'Design Tokens 起步指南', state: 'done' }
+          ],
+          createdAt: at(3, 10, 2), pinned: false, pinnedAt: 0
+        },
+        {
+          id: 'i10', text: '买一本《设计中的设计》',
+          links: [], createdAt: at(4, 8, 30), pinned: false, pinnedAt: 0
+        }
+      ];
+    }
+
+    /* ===================== 状态 ===================== */
+    const state = {
+      items: [],
+      searchOpen: false,
+      query: '',
+      filter: 'all',
+      selectMode: false,
+      selected: new Set(),
+      editingId: null,
+      editDraft: null,
+      collapsed: new Set(),
+      permVisible: true,
+      menuOpen: false,
+      dialog: null,
+      moveIds: null
+    };
+
+    const inboxMock = document.getElementById('inboxMock');
+    const frameEl = document.getElementById('frame');
+    const dlgMask = document.getElementById('dlgMask');
+    const dlgEl = document.getElementById('moveDlg');
+    const toastEl = document.getElementById('toast');
+    const reopenBtn = document.getElementById('reopen');
+
+    /* ===================== 计数与匹配 ===================== */
+    const linkCount = items => items.filter(it => it.links && it.links.length).length;
+    const textCount = items => items.filter(it => !it.links || !it.links.length).length;
+
+    function matches(it) {
+      if (state.filter === 'link' && !(it.links && it.links.length)) return false;
+      if (state.filter === 'text' && (it.links && it.links.length)) return false;
+      if (state.filter === 'pinned' && !it.pinned) return false;
+      const q = state.query.trim().toLowerCase();
+      if (!q) return true;
+      const hay = [
+        it.text || '',
+        ...(it.links || []).flatMap(l => [l.title || '', l.url || '', hostOf(l.url)])
+      ].join(' ').toLowerCase();
+      return hay.includes(q);
+    }
+
+    /* ===================== 渲染 ===================== */
+    function parseMockInput(raw) {
+      const urls = [];
+      const re = /https?:\/\/[^\s，。；、）)】\]>"']+/g;
+      let m;
+      while ((m = re.exec(raw))) urls.push(m[0].replace(/[.,;:!?]+$/, ''));
+      let text = raw;
+      urls.forEach(u => { text = text.replace(u, ' '); });
+      text = text.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+      return {
+        text,
+        links: urls.map(u => ({ url: u, title: hostOf(u), state: 'done' }))
+      };
+    }
+
+    function renderComposerArea() {
+      const items = state.items;
+      return `
+        ${state.searchOpen ? `
+        <div class="ibxsearch">
+          <span class="smi">${I.search}</span>
+          <input id="ibxSearch" type="text" placeholder="搜索文字、标题或网址…" value="${esc(state.query)}" autocomplete="off" />
+          <button class="sclr ${state.query ? '' : 'hide'}" data-act="search-clear" title="清空">✕</button>
+        </div>` : ''}
+
+        <div class="ibxcomposer">
+          <span class="lead">${I.link}</span>
+          <textarea id="ibxText" rows="1" placeholder="粘贴文字或链接，可一次多个…"></textarea>
+          <button class="send" id="ibxAdd" data-act="send" title="收集">${I.arrowUp}</button>
+        </div>
+
+        <div class="ibxhint" id="ibxHint"></div>
+
+        ${state.permVisible ? `
+        <div class="permbar">
+          <span class="pmi">${I.shield}</span>
+          <span class="pmtxt">开启网页标题读取，链接自动显示标题</span>
+          <button class="pmbtn" data-act="perm-enable">开启</button>
+          <button class="pmx" data-act="perm-close" title="暂不开启">✕</button>
+        </div>` : ''}
+
+        ${items.length ? `
+        <div class="filters">
+          ${[['all', '全部'], ['link', '链接'], ['text', '文字'], ['pinned', '置顶']].map(([k, label]) => {
+        const n = k === 'all' ? items.length
+          : k === 'link' ? linkCount(items)
+            : k === 'text' ? textCount(items)
+              : items.filter(x => x.pinned).length;
+        return `<button class="fchip ${state.filter === k ? 'on' : ''}" data-act="filter" data-filter="${k}">${label}<i>${n}</i></button>`;
+      }).join('')}
+        </div>` : ''}
+      `;
+    }
+
+    function emptyInboxHTML() {
+      return `<div class="ibxempty">
+        ${I.box}
+        <div class="etitle">还没有收集任何内容</div>
+        <div class="etip">粘贴文字或链接，按 ⌘/Ctrl + Enter 收集</div>
+        <div class="etips">
+          <span>一次可粘贴多个链接，自动拆成独立条目</span>
+          <span>收集后点文件夹图标，一键整理到书签分组</span>
+          <span>重要内容可置顶，删除后支持撤销</span>
+        </div>
+      </div>`;
+    }
+
+    function noResultsHTML() {
+      const q = state.query.trim();
+      const msg = q
+        ? `没有找到包含「${esc(q)}」的内容`
+        : state.filter === 'pinned'
+          ? '还没有置顶内容'
+          : '当前筛选下没有内容';
+      const tip = q
+        ? '换个关键词，或清除搜索看看'
+        : state.filter === 'pinned'
+          ? '悬停条目，点击图钉即可置顶'
+          : '切换到「全部」查看所有条目';
+      const btn = q
+        ? `<button class="ebtn" data-act="search-clear">清除搜索</button>`
+        : state.filter !== 'all'
+          ? `<button class="ebtn" data-act="filter-all">查看全部</button>`
+          : '';
+      return `<div class="ibxempty small">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+        <div class="etitle">${msg}</div>
+        <div class="etip">${tip}</div>
+        ${btn}
+      </div>`;
+    }
+
+    function cardHTML(it) {
+      if (state.editingId === it.id) return editCardHTML(it);
+      const selected = state.selected.has(it.id);
+      const time = fmtTime(it.createdAt);
+      const hasLinks = it.links && it.links.length;
+      const textBlock = it.text ? `<div class="txt">${esc(it.text)}</div>` : '';
+      const note = hasLinks ? '' : `<span class="noteico">${I.note}</span>`;
+      const linksBlock = (it.links || []).map(l => {
+        const host = hostOf(l.url);
+        const fav = favFor(l.url);
+        const label = l.title || host;
+        const stateNote = l.state === 'pending'
+          ? ' · 读取中…'
+          : l.state === 'failed' ? ' · 未读到标题' : '';
+        return `<div class="lkrow ${l.state === 'pending' ? 'pending' : ''}">
+          <span class="fav" style="background:${fav.bg};color:${fav.fg}">${esc(fav.ch)}</span>
+          <span class="lkmeta">
+            <a class="lktitle" href="${esc(l.url)}" target="_blank" rel="noopener" title="${esc(l.title || l.url)}">${esc(label)}</a>
+            <span class="lkhost">${esc(host)}${stateNote}</span>
+          </span>
+        </div>`;
+      }).join('');
+
+      return `<div class="card ${selected ? 'sel' : ''} ${it.pinned ? 'pinned' : ''} ${state.selectMode ? 'selectable' : ''}" data-id="${it.id}">
+        ${state.selectMode ? `<span class="chk ${selected ? 'on' : ''}" data-act="toggle-item" data-id="${it.id}">${selected ? I.check : ''}</span>` : ''}
+        <div class="bd">
+          ${hasLinks ? textBlock : `<div class="txtrow">${note}${textBlock}</div>`}
+          ${linksBlock}
+        </div>
+        <div class="side">
+          ${it.pinned ? `<span class="pinmark" title="已置顶">${I.pin}</span>` : ''}
+          <span class="tm">${time}</span>
+          ${state.selectMode ? '' : `<div class="acts">
+            <button class="iact" data-act="pin" data-id="${it.id}" title="${it.pinned ? '取消置顶' : '置顶'}">${I.pin}</button>
+            <button class="iact" data-act="copy" data-id="${it.id}" title="复制">${I.copy}</button>
+            <button class="iact" data-act="edit" data-id="${it.id}" title="编辑">${I.edit}</button>
+            <button class="iact primary" data-act="move" data-id="${it.id}" title="整理到书签">${I.folder}</button>
+            <button class="iact danger" data-act="del" data-id="${it.id}" title="删除">${I.trash}</button>
+          </div>`}
+        </div>
+      </div>`;
+    }
+
+    function editCardHTML(it) {
+      const draft = state.editDraft || { text: it.text || '', links: [] };
+      return `<div class="card editing" data-id="${it.id}">
+        <div class="editbox">
+          <textarea class="ef-text" rows="2" placeholder="文字内容（可留空）">${esc(draft.text)}</textarea>
+          <div class="edit-links">
+            ${(draft.links || []).map((l, i) => `
+              <div class="ef-link" data-idx="${i}">
+                <input class="ef-title" value="${esc(l.title)}" placeholder="链接标题" />
+                <input class="ef-url" value="${esc(l.url)}" placeholder="https://…" />
+                <button class="ef-rm" data-act="edit-rm-link" data-idx="${i}" title="移除链接">✕</button>
+              </div>`).join('')}
+          </div>
+          <button class="ef-add" data-act="edit-add-link">＋ 添加链接</button>
+          <div class="efacts">
+            <button class="btn-ghost" data-act="edit-cancel">取消</button>
+            <button class="btn-primary" data-act="edit-save">保存</button>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    function listHTML() {
+      const items = state.items;
+      if (!items.length) return emptyInboxHTML();
+
+      const vis = items.filter(matches);
+      const pinned = vis
+        .filter(it => it.pinned)
+        .sort((a, b) => (b.pinnedAt || b.createdAt) - (a.pinnedAt || a.createdAt));
+      const rest = vis
+        .filter(it => !it.pinned)
+        .sort((a, b) => b.createdAt - a.createdAt);
+
+      if (!pinned.length && !rest.length) return noResultsHTML();
+
+      let html = '';
+      if (pinned.length) {
+        html += `<div class="ibxday pinned-day">
+          <span class="daylab">${I.pin}<b>置顶</b><i>${pinned.length}</i></span>
+          <span class="dayline"></span>
+        </div>`;
+        html += pinned.map(cardHTML).join('');
+      }
+
+      const groups = [];
+      rest.forEach(it => {
+        const key = dayKey(it.createdAt);
+        let g = groups[groups.length - 1];
+        if (!g || g.key !== key) {
+          g = { key, label: dayLabel(it.createdAt), items: [] };
+          groups.push(g);
+        }
+        g.items.push(it);
+      });
+
+      html += groups.map(g => {
+        const closed = state.collapsed.has(g.key);
+        return `<div class="ibxday ${closed ? 'closed' : ''}" data-act="day" data-day="${esc(g.key)}">
+            <span class="daylab"><span class="chev">${I.chevron}</span><b>${esc(g.label)}</b><i>${g.items.length}</i></span>
+            <span class="dayline"></span>
+          </div>
+          ${closed ? '' : g.items.map(cardHTML).join('')}`;
+      }).join('');
+
+      return html;
+    }
+
+    function renderSelBar() {
+      const n = state.selected.size;
+      const visible = state.items.filter(matches);
+      const allSel = visible.length > 0 && visible.every(it => state.selected.has(it.id));
+      return `<div class="selbar">
+        <button class="selall" data-act="sel-all">${allSel ? '取消全选' : '全选'}</button>
+        <span class="selcnt">已选 <b>${n}</b> 条</span>
+        <div class="selacts">
+          <button class="sbtn primary" data-act="batch-move" ${n ? '' : 'disabled'}>${I.folder}<span>整理</span></button>
+          <button class="sbtn" data-act="batch-copy" ${n ? '' : 'disabled'}>${I.copy}<span>复制</span></button>
+          <button class="sbtn danger" data-act="batch-del" ${n ? '' : 'disabled'}>${I.trash}<span>删除</span></button>
+        </div>
+      </div>`;
+    }
+
+    function renderAll() {
+      const items = state.items;
+      const linkN = linkCount(items);
+      const textN = textCount(items);
+      const statParts = [`共 ${items.length} 条`];
+      if (linkN) statParts.push(`链接 ${linkN}`);
+      if (textN) statParts.push(`文字 ${textN}`);
+
+      inboxMock.innerHTML = `
+        <header class="ibx-head">
+          <div class="hdrow">
+            <h3>收集箱</h3>
+            <span class="cnt">${items.length} 条</span>
+            <div class="hdacts">
+              ${state.selectMode ? '' : `<button class="ic ${state.searchOpen ? 'on' : ''}" data-act="search-toggle" title="搜索">${I.search}</button>`}
+              <button class="ic ${state.selectMode ? 'on' : ''}" data-act="select-toggle" title="${state.selectMode ? '退出多选' : '批量整理'}">${state.selectMode ? I.x : I.select}</button>
+              ${state.selectMode ? '' : `<div class="menu-wrap">
+                <button class="ic" data-act="menu-toggle" title="更多">${I.more}</button>
+                ${state.menuOpen ? `<div class="menu">
+                  <button data-act="copy-all">${I.copy}<span>复制全部为文本</span></button>
+                  <button data-act="clear-all" class="danger">${I.trash}<span>清空收集箱</span></button>
+                </div>` : ''}
+              </div>`}
+              <button class="close" data-act="close" title="关闭">✕</button>
+            </div>
+          </div>
+          ${state.selectMode ? '' : renderComposerArea()}
+        </header>
+        <div class="ibxlist" id="ibxList">${listHTML()}</div>
+        ${state.selectMode ? renderSelBar() : `<div class="ibxfoot">
+          <span>${statParts.join(' · ')}</span>
+          <span class="foot-hint">按天自动分组</span>
+        </div>`}
+      `;
+
+      updateHint();
+    }
+
+    function renderListOnly() {
+      const list = document.getElementById('ibxList');
+      if (!list) { renderAll(); return; }
+      list.innerHTML = listHTML();
+    }
+
+    function updateHint() {
+      const ta = document.getElementById('ibxText');
+      const hint = document.getElementById('ibxHint');
+      const send = document.getElementById('ibxAdd');
+      if (!ta || !hint || !send) return;
+
+      const v = ta.value.trim();
+      if (!v) {
+        hint.className = 'ibxhint';
+        hint.innerHTML = `<kbd>⌘</kbd><kbd>↵</kbd><span>收集 · 单独回车可换行</span>`;
+        send.classList.remove('on');
+        return;
+      }
+      const parsed = parseMockInput(v);
+      if (parsed.links.length) {
+        const first = parsed.links[0].url;
+        const rest = parsed.links.length > 1 ? ` +${parsed.links.length - 1}` : '';
+        hint.className = 'ibxhint hit';
+        hint.innerHTML = `${I.link}<span>${parsed.text ? '文字 + 链接' : '将存为链接'}${rest} ·</span><b>${esc(hostOf(first))}</b>`;
+      } else {
+        hint.className = 'ibxhint';
+        hint.innerHTML = `${I.note}<span>将存为文本 ·</span><b>${esc(clip(v, 26))}</b>`;
+      }
+      send.classList.add('on');
+    }
+
+    function autoSize(ta) {
+      ta.style.height = '19px';
+      const h = ta.scrollHeight;
+      if (h > 25) ta.style.height = Math.min(h - 6, 114) + 'px';
+    }
+
+    function focusSearch() {
+      const el = document.getElementById('ibxSearch');
+      if (el) {
+        el.focus();
+        el.setSelectionRange(el.value.length, el.value.length);
+      }
+    }
+
+    /* ===================== 交互逻辑 ===================== */
+    function toggleSelect(id) {
+      if (!id) return;
+      if (state.selected.has(id)) state.selected.delete(id);
+      else state.selected.add(id);
+      renderAll();
+    }
+
+    function toggleSelectAll() {
+      const vis = state.items.filter(matches);
+      const allSel = vis.length > 0 && vis.every(it => state.selected.has(it.id));
+      if (allSel) vis.forEach(it => state.selected.delete(it.id));
+      else vis.forEach(it => state.selected.add(it.id));
+      renderAll();
+    }
+
+    function togglePin(id) {
+      const it = state.items.find(x => x.id === id);
+      if (!it) return;
+      it.pinned = !it.pinned;
+      it.pinnedAt = it.pinned ? Date.now() : 0;
+      renderAll();
+    }
+
+    function startEdit(id) {
+      const it = state.items.find(x => x.id === id);
+      if (!it) return;
+      state.editingId = id;
+      state.editDraft = {
+        text: it.text || '',
+        links: (it.links || []).map(l => ({ title: l.title || '', url: l.url || '' }))
+      };
+      state.menuOpen = false;
+      state.dialog = null;
+      state.moveIds = null;
+      dlgMask.hidden = true;
+      dlgEl.innerHTML = '';
+      renderAll();
+      const ta = inboxMock.querySelector('.ef-text');
+      if (ta) ta.focus();
+      const list = document.getElementById('ibxList');
+      const card = inboxMock.querySelector('.card.editing');
+      if (list && card) list.scrollTop = Math.max(0, card.offsetTop - 46);
+    }
+
+    function cancelEdit() {
+      state.editingId = null;
+      state.editDraft = null;
+      renderAll();
+    }
+
+    function syncEditDraft() {
+      const box = inboxMock.querySelector('.editbox');
+      const draft = state.editDraft;
+      if (!box || !draft) return;
+      const ta = box.querySelector('.ef-text');
+      if (ta) draft.text = ta.value;
+      box.querySelectorAll('.ef-link').forEach(row => {
+        const idx = Number(row.dataset.idx);
+        const l = draft.links[idx];
+        if (!l) return;
+        const titleEl = row.querySelector('.ef-title');
+        const urlEl = row.querySelector('.ef-url');
+        if (titleEl) l.title = titleEl.value;
+        if (urlEl) l.url = urlEl.value;
+      });
+    }
+
+    function saveEdit() {
+      syncEditDraft();
+      const draft = state.editDraft;
+      const id = state.editingId;
+      const it = state.items.find(x => x.id === id);
+      if (!it || !draft) return;
+
+      const links = (draft.links || []).map(l => {
+        let url = String(l.url || '').trim();
+        if (!url) return null;
+        if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) url = 'https://' + url.replace(/^\/+/, '');
+        const title = String(l.title || '').trim() || hostOf(url);
+        return { url, title, state: 'done' };
+      }).filter(Boolean);
+      const text = String(draft.text || '').trim();
+
+      if (!text && !links.length) {
+        const snapshot = clone(state.items);
+        state.items = state.items.filter(x => x.id !== id);
+        state.editingId = null;
+        state.editDraft = null;
+        renderAll();
+        showToast('已删除空条目', () => { state.items = snapshot; renderAll(); });
+        return;
+      }
+
+      it.text = text;
+      it.links = links;
+      state.editingId = null;
+      state.editDraft = null;
+      renderAll();
+      showToast('已保存修改');
+    }
+
+    function deleteIds(ids, msg) {
+      if (!ids || !ids.size) return;
+      const snapshot = clone(state.items);
+      state.items = state.items.filter(it => !ids.has(it.id));
+      ids.forEach(id => state.selected.delete(id));
+      if (state.editingId && ids.has(state.editingId)) {
+        state.editingId = null;
+        state.editDraft = null;
+      }
+      renderAll();
+      showToast(msg || `已删除 ${ids.size} 条`, () => {
+        state.items = snapshot;
+        renderAll();
+      });
+    }
+
+    function clearAll() {
+      if (!state.items.length) return;
+      const snapshot = clone(state.items);
+      state.items = [];
+      state.selected = new Set();
+      state.selectMode = false;
+      state.filter = 'all';
+      state.query = '';
+      state.searchOpen = false;
+      state.editingId = null;
+      state.editDraft = null;
+      renderAll();
+      showToast(`已清空 ${snapshot.length} 条`, () => {
+        state.items = snapshot;
+        renderAll();
+      });
+    }
+
+    function itemToText(it) {
+      const parts = [];
+      if (it.text) parts.push(it.text);
+      (it.links || []).forEach(l => {
+        parts.push(`${l.title || hostOf(l.url)} ${l.url}`.trim());
+      });
+      return parts.join('\n');
+    }
+
+    function fallbackCopy(text, done) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) { }
+      ta.remove();
+      done();
+    }
+
+    function copyText(text, msg) {
+      const done = () => showToast(msg || '已复制');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+      } else {
+        fallbackCopy(text, done);
+      }
+    }
+
+    function copyItem(id) {
+      const it = state.items.find(x => x.id === id);
+      if (!it) return;
+      copyText(itemToText(it), '已复制该条内容');
+    }
+
+    function copyItems(ids) {
+      const list = ids.map(id => state.items.find(x => x.id === id)).filter(Boolean);
+      if (!list.length) return;
+      copyText(list.map(itemToText).join('\n\n'), `已复制 ${list.length} 条内容`);
+    }
+
+    function copyAll() {
+      if (!state.items.length) return;
+      copyText(state.items.map(itemToText).join('\n\n'), `已复制全部 ${state.items.length} 条内容`);
+    }
+
+    function submitComposer() {
+      const ta = document.getElementById('ibxText');
+      if (!ta) return;
+      const raw = ta.value.trim();
+      if (!raw) return;
+      const parsed = parseMockInput(raw);
+      if (!parsed.text && !parsed.links.length) return;
+      const item = {
+        id: 'n' + Date.now(),
+        text: parsed.text,
+        links: parsed.links,
+        createdAt: Date.now(),
+        pinned: false,
+        pinnedAt: 0
+      };
+      state.items.unshift(item);
+      state.filter = 'all';
+      renderAll();
+      const msg = parsed.links.length
+        ? (parsed.text ? '已收集文字 + 链接' : '已收集链接')
+        : '已收集文字';
+      showToast(msg);
+    }
+
+    /* ---------- Toast ---------- */
+    let toastTimer = 0;
+
+    function showToast(msg, undoFn) {
+      toastEl.innerHTML = `<span>${esc(msg)}</span>` + (undoFn ? `<button id="toastUndo">撤销</button>` : '');
+      toastEl.classList.add('show');
+      if (undoFn) {
+        const btn = document.getElementById('toastUndo');
+        if (btn) btn.onclick = () => { undoFn(); hideToast(); };
+      }
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(hideToast, undoFn ? 5000 : 2600);
+    }
+
+    function hideToast() {
+      toastEl.classList.remove('show');
+    }
+
+    /* ---------- 整理到书签弹窗 ---------- */
+    function openMove(ids) {
+      if (!ids || !ids.length) return;
+      state.moveIds = ids.slice();
+      state.dialog = { catId: 'home', groupId: 'design', newGroupOpen: false };
+      state.menuOpen = false;
+      renderAll();
+      renderDialog();
+    }
+
+    function closeMove() {
+      state.dialog = null;
+      state.moveIds = null;
+      dlgMask.hidden = true;
+      dlgEl.innerHTML = '';
+    }
+
+    function renderDialog() {
+      if (!state.dialog || !state.moveIds) {
+        dlgMask.hidden = true;
+        dlgEl.innerHTML = '';
+        return;
+      }
+      dlgMask.hidden = false;
+      const dialog = state.dialog;
+      const cat = CATS.find(c => c.id === dialog.catId) || CATS[0];
+      const group = cat.groups.find(g => g.id === dialog.groupId) || cat.groups[0];
+      const items = state.moveIds.map(id => state.items.find(x => x.id === id)).filter(Boolean);
+
+      const preview = items.slice(0, 2).map(it => {
+        const firstLink = (it.links && it.links[0]) || null;
+        const label = it.text || (firstLink ? (firstLink.title || hostOf(firstLink.url)) : '');
+        const ico = it.links && it.links.length ? I.link : I.note;
+        return `<div class="dpre-item"><span class="dpre-ico">${ico}</span><span>${esc(clip(label, 32))}</span></div>`;
+      }).join('');
+      const more = items.length > 2 ? `<div class="dpre-more">+${items.length - 2} 条</div>` : '';
+
+      dlgEl.innerHTML = `
+        <div class="dlg-head">
+          <span class="dlg-ico">${I.folder}</span>
+          <div>
+            <h3>整理到书签</h3>
+            <p>将 ${items.length} 条内容移入书签分组，整理后自动从收集箱移除。</p>
+          </div>
+          <button class="dlg-x" data-dact="close" title="关闭">✕</button>
+        </div>
+
+        <div class="dpre">${preview}${more}</div>
+
+        <div class="dpick">
+          <div class="dpick-cats">
+            ${CATS.map(c => `<button class="dcat ${c.id === cat.id ? 'on' : ''}" data-dact="cat" data-cat="${c.id}">${esc(c.name)}<i>${c.groups.length}</i></button>`).join('')}
+          </div>
+          <div class="dpick-groups">
+            <div class="dpick-lbl">选择分组</div>
+            ${cat.groups.map(g => `<button class="dgrp ${g.id === group.id ? 'on' : ''}" data-dact="group" data-group="${g.id}">
+                <span class="dradio">${g.id === group.id ? I.check : ''}</span><span>${esc(g.name)}</span>
+              </button>`).join('')}
+            ${dialog.newGroupOpen ? `
+              <div class="dnew">
+                <input id="newGroupInput" type="text" placeholder="新分组名称" autocomplete="off" />
+                <button data-dact="newgroup-save">添加</button>
+                <button class="ghost" data-dact="newgroup-cancel">取消</button>
+              </div>` : `
+              <button class="dgrp add" data-dact="newgroup">＋ 新建分组</button>`}
+          </div>
+        </div>
+
+        <div class="dtip">链接将逐个添加为书签；纯文字条目会以文字为名称、网址留空创建书签。</div>
+
+        <div class="dlg-foot">
+          <button class="btn-ghost" data-dact="cancel">取消</button>
+          <button class="btn-primary" data-dact="confirm">整理到「${esc(group.name)}」</button>
+        </div>
+      `;
+
+      if (dialog.newGroupOpen) {
+        const inp = document.getElementById('newGroupInput');
+        if (inp) inp.focus();
+      }
+    }
+
+    function saveNewGroup() {
+      const inp = document.getElementById('newGroupInput');
+      const name = (inp ? inp.value : '').trim();
+      if (!name) {
+        if (inp) inp.focus();
+        return;
+      }
+      const cat = CATS.find(c => c.id === state.dialog.catId);
+      if (!cat) return;
+      let g = cat.groups.find(x => x.name === name);
+      if (!g) {
+        g = { id: 'g' + Date.now(), name };
+        cat.groups.push(g);
+      }
+      state.dialog.groupId = g.id;
+      state.dialog.newGroupOpen = false;
+      renderDialog();
+    }
+
+    function confirmMove() {
+      const ids = new Set(state.moveIds || []);
+      const dialog = state.dialog;
+      if (!ids.size || !dialog) return;
+      const cat = CATS.find(c => c.id === dialog.catId);
+      const group = cat && cat.groups.find(g => g.id === dialog.groupId);
+      if (!group) return;
+
+      const snapshot = clone(state.items);
+      state.items = state.items.filter(it => !ids.has(it.id));
+      state.dialog = null;
+      state.moveIds = null;
+      dlgMask.hidden = true;
+      dlgEl.innerHTML = '';
+      state.selectMode = false;
+      state.selected = new Set();
+      if (state.editingId && ids.has(state.editingId)) {
+        state.editingId = null;
+        state.editDraft = null;
+      }
+      renderAll();
+      showToast(`已整理 ${ids.size} 条到「${cat.name} / ${group.name}」`, () => {
+        state.items = snapshot;
+        renderAll();
+      });
+    }
+
+    /* ---------- 关闭 / 打开抽屉 ---------- */
+    function closeMock() {
+      frameEl.classList.add('closed');
+      reopenBtn.hidden = false;
+    }
+
+    reopenBtn.addEventListener('click', () => {
+      frameEl.classList.remove('closed');
+      reopenBtn.hidden = true;
+      renderAll();
+    });
+
+    /* ===================== 事件委托 ===================== */
+    inboxMock.addEventListener('click', e => {
+      const a = e.target.closest('a.lktitle');
+      if (a) {
+        if (state.selectMode) {
+          e.preventDefault();
+          const card = a.closest('.card');
+          if (card) toggleSelect(card.dataset.id);
+        }
+        return;
+      }
+
+      const el = e.target.closest('[data-act]');
+      const card = e.target.closest('.card');
+
+      if (!el) {
+        if (card && state.selectMode && !card.classList.contains('editing')) {
+          toggleSelect(card.dataset.id);
+        }
+        return;
+      }
+
+      const act = el.dataset.act;
+      if (act !== 'menu-toggle' && state.menuOpen) {
+        state.menuOpen = false;
+      }
+
+      switch (act) {
+        case 'search-toggle':
+          state.searchOpen = !state.searchOpen;
+          if (!state.searchOpen) state.query = '';
+          renderAll();
+          if (state.searchOpen) focusSearch();
+          break;
+        case 'search-clear':
+          state.query = '';
+          renderAll();
+          focusSearch();
+          break;
+        case 'select-toggle':
+          state.selectMode = !state.selectMode;
+          state.selected = new Set();
+          state.editingId = null;
+          state.editDraft = null;
+          state.menuOpen = false;
+          if (state.selectMode) {
+            state.filter = 'all';
+            state.query = '';
+            state.searchOpen = false;
+          }
+          renderAll();
+          break;
+        case 'menu-toggle':
+          state.menuOpen = !state.menuOpen;
+          renderAll();
+          break;
+        case 'copy-all':
+          state.menuOpen = false;
+          renderAll();
+          copyAll();
+          break;
+        case 'clear-all':
+          state.menuOpen = false;
+          clearAll();
+          break;
+        case 'close':
+          closeMock();
+          break;
+        case 'perm-enable':
+          state.permVisible = false;
+          renderAll();
+          showToast('已开启网页标题读取（示意）');
+          break;
+        case 'perm-close':
+          state.permVisible = false;
+          renderAll();
+          break;
+        case 'filter':
+          state.filter = el.dataset.filter;
+          renderAll();
+          break;
+        case 'filter-all':
+          state.filter = 'all';
+          renderAll();
+          break;
+        case 'send':
+          submitComposer();
+          break;
+        case 'day': {
+          const key = el.dataset.day;
+          if (state.collapsed.has(key)) state.collapsed.delete(key);
+          else state.collapsed.add(key);
+          renderAll();
+          break;
+        }
+        case 'toggle-item':
+          toggleSelect(el.dataset.id);
+          break;
+        case 'sel-all':
+          toggleSelectAll();
+          break;
+        case 'batch-move':
+          if (state.selected.size) openMove([...state.selected]);
+          break;
+        case 'batch-copy':
+          if (state.selected.size) copyItems([...state.selected]);
+          break;
+        case 'batch-del':
+          if (state.selected.size) {
+            const ids = new Set([...state.selected]);
+            state.selected = new Set();
+            deleteIds(ids, `已删除 ${ids.size} 条`);
+          }
+          break;
+        case 'pin':
+          togglePin(el.dataset.id);
+          break;
+        case 'copy':
+          copyItem(el.dataset.id);
+          break;
+        case 'edit':
+          startEdit(el.dataset.id);
+          break;
+        case 'move':
+          openMove([el.dataset.id]);
+          break;
+        case 'del':
+          deleteIds(new Set([el.dataset.id]), '已删除该条');
+          break;
+        case 'edit-add-link':
+          syncEditDraft();
+          if (state.editDraft) {
+            state.editDraft.links.push({ title: '', url: '' });
+            renderAll();
+            const rows = inboxMock.querySelectorAll('.ef-link');
+            const last = rows[rows.length - 1];
+            if (last) {
+              const t = last.querySelector('.ef-title');
+              if (t) t.focus();
+            }
+          }
+          break;
+        case 'edit-rm-link':
+          syncEditDraft();
+          if (state.editDraft) {
+            state.editDraft.links.splice(Number(el.dataset.idx), 1);
+            renderAll();
+          }
+          break;
+        case 'edit-cancel':
+          cancelEdit();
+          break;
+        case 'edit-save':
+          saveEdit();
+          break;
+        default:
+          break;
+      }
+    });
+
+    inboxMock.addEventListener('input', e => {
+      const t = e.target;
+      if (t.id === 'ibxSearch') {
+        state.query = t.value;
+        const clr = inboxMock.querySelector('.sclr');
+        if (clr) clr.classList.toggle('hide', !state.query);
+        renderListOnly();
+        return;
+      }
+      if (t.id === 'ibxText') {
+        autoSize(t);
+        updateHint();
+        return;
+      }
+      if (t.classList.contains('ef-text')) {
+        if (state.editDraft) state.editDraft.text = t.value;
+        return;
+      }
+      if (t.classList.contains('ef-title')) {
+        const row = t.closest('.ef-link');
+        const idx = row ? Number(row.dataset.idx) : -1;
+        if (state.editDraft && state.editDraft.links[idx]) state.editDraft.links[idx].title = t.value;
+        return;
+      }
+      if (t.classList.contains('ef-url')) {
+        const row = t.closest('.ef-link');
+        const idx = row ? Number(row.dataset.idx) : -1;
+        if (state.editDraft && state.editDraft.links[idx]) state.editDraft.links[idx].url = t.value;
+      }
+    });
+
+    inboxMock.addEventListener('keydown', e => {
+      if (e.target.id === 'ibxText' && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        submitComposer();
+        return;
+      }
+      if (e.target.id === 'ibxSearch' && e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        state.searchOpen = false;
+        state.query = '';
+        renderAll();
+      }
+    });
+
+    dlgMask.addEventListener('click', e => {
+      if (e.target === dlgMask) {
+        closeMove();
+        return;
+      }
+      const el = e.target.closest('[data-dact]');
+      if (!el || !state.dialog) return;
+      const act = el.dataset.dact;
+      if (act === 'close' || act === 'cancel') {
+        closeMove();
+        return;
+      }
+      if (act === 'cat') {
+        state.dialog.catId = el.dataset.cat;
+        const cat = CATS.find(c => c.id === state.dialog.catId);
+        state.dialog.groupId = cat && cat.groups[0] ? cat.groups[0].id : '';
+        state.dialog.newGroupOpen = false;
+        renderDialog();
+        return;
+      }
+      if (act === 'group') {
+        state.dialog.groupId = el.dataset.group;
+        state.dialog.newGroupOpen = false;
+        renderDialog();
+        return;
+      }
+      if (act === 'newgroup') {
+        state.dialog.newGroupOpen = true;
+        renderDialog();
+        return;
+      }
+      if (act === 'newgroup-cancel') {
+        state.dialog.newGroupOpen = false;
+        renderDialog();
+        return;
+      }
+      if (act === 'newgroup-save') {
+        saveNewGroup();
+        return;
+      }
+      if (act === 'confirm') {
+        confirmMove();
+      }
+    });
+
+    dlgMask.addEventListener('keydown', e => {
+      if (e.target.id === 'newGroupInput') {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          saveNewGroup();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          state.dialog.newGroupOpen = false;
+          renderDialog();
+        }
+      }
+    });
+
+    document.addEventListener('click', e => {
+      if (!state.menuOpen) return;
+      if (e.target.closest && e.target.closest('.menu-wrap')) return;
+      state.menuOpen = false;
+      renderAll();
+    });
+
+    function isTyping(el) {
+      return el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        if (state.dialog) {
+          closeMove();
+          e.preventDefault();
+          return;
+        }
+        if (state.menuOpen) {
+          state.menuOpen = false;
+          renderAll();
+          return;
+        }
+        if (state.editingId) {
+          cancelEdit();
+          return;
+        }
+        if (state.searchOpen || state.query) {
+          state.searchOpen = false;
+          state.query = '';
+          renderAll();
+          return;
+        }
+        if (state.selectMode) {
+          state.selectMode = false;
+          state.selected = new Set();
+          renderAll();
+          return;
+        }
+        return;
+      }
+      if (e.key === '/' && !isTyping(e.target) && !state.dialog) {
+        if (state.selectMode) {
+          state.selectMode = false;
+          state.selected = new Set();
+        }
+        state.searchOpen = true;
+        renderAll();
+        focusSearch();
+        e.preventDefault();
+      }
+    });
+
+    /* ===================== 场景切换 ===================== */
+    function resetState() {
+      state.items = makeInitialItems();
+      CATS = clone(BASE_CATS);
+      state.searchOpen = false;
+      state.query = '';
+      state.filter = 'all';
+      state.selectMode = false;
+      state.selected = new Set();
+      state.editingId = null;
+      state.editDraft = null;
+      state.collapsed = new Set();
+      state.permVisible = true;
+      state.menuOpen = false;
+      state.dialog = null;
+      state.moveIds = null;
+      dlgMask.hidden = true;
+      dlgEl.innerHTML = '';
+      hideToast();
+      frameEl.classList.remove('closed');
+      reopenBtn.hidden = true;
+    }
+
+    function applyScenario(name) {
+      resetState();
+      if (name === 'search') {
+        state.searchOpen = true;
+        state.query = '设计';
+        renderAll();
+        focusSearch();
+      } else if (name === 'select') {
+        state.selectMode = true;
+        state.selected = new Set(['i1', 'i4']);
+        renderAll();
+      } else if (name === 'move') {
+        state.selectMode = true;
+        state.selected = new Set(['i1', 'i7']);
+        renderAll();
+        openMove([...state.selected]);
+      } else if (name === 'edit') {
+        startEdit('i1');
+      } else if (name === 'empty') {
+        state.items = [];
+        renderAll();
+      } else {
+        renderAll();
+      }
+      document.querySelectorAll('.scenarios button').forEach(b => {
+        b.classList.toggle('on', b.dataset.sc === name);
+      });
+    }
+
+    document.querySelectorAll('.scenarios button').forEach(b => {
+      b.addEventListener('click', () => applyScenario(b.dataset.sc));
+    });
+
+    const initSc = new URLSearchParams(location.search).get('sc');
+    applyScenario(['default', 'search', 'select', 'move', 'edit', 'empty'].includes(initSc) ? initSc : 'default');
+  </script>
+</body>
+
+</html>
