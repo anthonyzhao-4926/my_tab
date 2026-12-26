@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>新标签页 · 工作台</title>
-  <link rel="stylesheet" href="newtab.css?v=2026122807" />
+  <link rel="stylesheet" href="newtab.css?v=2026122808" />
 </head>
 
 <body class="booting">
@@ -346,15 +346,44 @@
             <b>My Tab</b>
             <i>自定义新标签页</i>
           </span>
-          <a class="aboutRelease" href="https://github.com/anthonyzhao-4926/my_tab/releases"
-             target="_blank" rel="noopener noreferrer" title="在 GitHub 查看版本发布记录"
-             aria-label="在 GitHub 查看 My Tab 版本记录">
-            <span>版本记录</span>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M7 17 17 7M9 7h8v8" />
-            </svg>
-          </a>
+          <div class="aboutMoreWrap">
+            <button type="button" class="aboutMoreBtn" id="btnAboutMore" title="更多" aria-label="更多"
+              aria-haspopup="menu" aria-expanded="false" aria-controls="aboutMenu">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle cx="5.5" cy="12" r="1.7" />
+                <circle cx="12" cy="12" r="1.7" />
+                <circle cx="18.5" cy="12" r="1.7" />
+              </svg>
+            </button>
+            <div class="aboutMenu" id="aboutMenu" role="menu" hidden>
+              <button type="button" class="aboutMenuItem" id="btnCheckUpdate" role="menuitem">
+                <svg class="aboutMenuIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 11a8 8 0 1 0 2 5.3" />
+                  <path d="M20 4v7h-7" />
+                </svg>
+                <span id="btnCheckUpdateLabel">检查更新</span>
+              </button>
+              <div class="aboutMenuSep" role="separator"></div>
+              <a class="aboutMenuItem" id="aboutReleaseLink"
+                href="https://github.com/anthonyzhao-4926/my_tab/releases"
+                target="_blank" rel="noopener noreferrer" role="menuitem">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M7 17 17 7M9 7h8v8" />
+                </svg>
+                版本记录
+              </a>
+            </div>
+          </div>
+        </div>
+        <div class="aboutStatus" id="aboutStatus" hidden>
+          <span class="updateStatus" id="updateStatus" role="status" aria-live="polite"></span>
+        </div>
+        <div class="updateActions" id="updateActions" hidden>
+          <button type="button" class="updateUpgradeBtn" id="btnUpgrade">一键升级</button>
+          <a class="updateNotes" id="updateNotesLink" href="https://github.com/anthonyzhao-4926/my_tab/releases"
+             target="_blank" rel="noopener noreferrer">查看更新说明 ↗</a>
         </div>
         <div class="aboutFoot">
           <span class="aboutAuthor">作者：<b>Anthonyzhao</b></span>
@@ -367,19 +396,8 @@
                 <path d="M8 5.5c0-.8.6-1.2.6-2M11.5 5.5c0-.8.6-1.2.6-2" />
               </svg>
             </span>
-            <span>请作者喝咖啡</span>
+              <span>请作者喝咖啡</span>
           </button>
-        </div>
-        <div class="aboutUpdate" id="aboutUpdate">
-          <div class="aboutUpdateRow">
-            <span class="updateStatus" id="updateStatus" role="status" aria-live="polite">检查是否有新版本</span>
-            <button type="button" class="updateCheckBtn" id="btnCheckUpdate">检查更新</button>
-          </div>
-          <div class="updateActions" id="updateActions" hidden>
-            <button type="button" class="updateUpgradeBtn" id="btnUpgrade">一键升级</button>
-            <a class="updateNotes" id="updateNotesLink" href="https://github.com/anthonyzhao-4926/my_tab/releases"
-               target="_blank" rel="noopener noreferrer">查看更新说明 ↗</a>
-          </div>
         </div>
       </section>
     </div>
@@ -398,7 +416,7 @@
   <script src="linkMeta.js?v=2026121010"></script>
   <script src="updater.js?v=2026122801"></script>
   <script src="holidays.js?v=2026122621"></script>
-  <script src="newtab.js?v=2026122804"></script>
+  <script src="newtab.js?v=2026122805"></script>
 </body>
 
 </html>
