@@ -21,6 +21,9 @@ const softDeleted = e => !!(e && Number(e.deletedAt) > 0);
 
 /* ===================== 设置持久化 ===================== */
 const PREF_KEY = "mytab.prefs.v1";
+const HISTORY_KEY = "mytab.searchHistory.v1";
+const HISTORY_LIMIT_MIN = 1;
+const HISTORY_LIMIT_MAX = 50;
 const PRESETS = [
   { name: "纯白", value: "#ffffff" },
   { name: "云白", value: "#f7f9fc" },
@@ -40,6 +43,8 @@ const DEFAULTS = {
   bgIndex: 4, bgValue: "", bgCustom: false,
   scrim: 0,
   engine: "google",
+  searchHistoryEnabled: true,
+  searchHistoryLimit: 10,
   defaultCategoryId: "",
   secOpen: {},
   fsLastSync: 0,
@@ -78,6 +83,11 @@ function loadPrefs() {
   prefs.maxCols = Number.isFinite(maxCols)
     ? Math.max(1, Math.min(Store.MAX_COLUMNS, maxCols))
     : DEFAULTS.maxCols;
+  const historyLimit = Math.round(Number(prefs.searchHistoryLimit));
+  prefs.searchHistoryLimit = Number.isFinite(historyLimit)
+    ? Math.max(HISTORY_LIMIT_MIN, Math.min(HISTORY_LIMIT_MAX, historyLimit))
+    : DEFAULTS.searchHistoryLimit;
+  prefs.searchHistoryEnabled = prefs.searchHistoryEnabled !== false;
 }
 function savePrefs() {
   const json = JSON.stringify(prefs);
@@ -85,6 +95,84 @@ function savePrefs() {
     if (typeof Bridge !== "undefined") Bridge.set(PREF_KEY, json);
     else localStorage.setItem(PREF_KEY, json);
   } catch (e) { }
+}
+
+/* ===================== 搜索历史 ===================== */
+let searchHistory = [];
+
+function normalizeHistory(list) {
+  const out = [];
+  const seen = new Set();
+  (Array.isArray(list) ? list : []).forEach(item => {
+    if (typeof item !== "string") return;
+    const text = item.trim();
+    if (!text || seen.has(text)) return;
+    seen.add(text);
+    out.push(text);
+  });
+  return out;
+}
+
+function loadSearchHistory() {
+  try {
+    const raw = (typeof Bridge !== "undefined")
+      ? Bridge.get(HISTORY_KEY)
+      : localStorage.getItem(HISTORY_KEY);
+    searchHistory = raw ? normalizeHistory(JSON.parse(raw)) : [];
+  } catch (e) {
+    searchHistory = [];
+  }
+  const limit = prefs.searchHistoryLimit || DEFAULTS.searchHistoryLimit;
+  if (searchHistory.length > limit) searchHistory = searchHistory.slice(0, limit);
+}
+
+function saveSearchHistory() {
+  const json = JSON.stringify(searchHistory);
+  try {
+    if (typeof Bridge !== "undefined") Bridge.set(HISTORY_KEY, json);
+    else localStorage.setItem(HISTORY_KEY, json);
+  } catch (e) { }
+}
+
+function trimSearchHistory() {
+  const limit = prefs.searchHistoryLimit || DEFAULTS.searchHistoryLimit;
+  if (searchHistory.length <= limit) return false;
+  searchHistory = searchHistory.slice(0, limit);
+  return true;
+}
+
+function addSearchHistory(query) {
+  if (!prefs.searchHistoryEnabled) return;
+  const text = String(query || "").trim();
+  if (!text) return;
+  searchHistory = [text, ...searchHistory.filter(item => item !== text)];
+  trimSearchHistory();
+  saveSearchHistory();
+  renderSearchHistory();
+}
+
+function clearSearchHistory() {
+  searchHistory = [];
+  saveSearchHistory();
+  closeSearchHistory();
+}
+
+function syncHistorySettings() {
+  const sw = document.getElementById("sHistoryEnabled");
+  const label = document.getElementById("vHistoryEnabled");
+  const range = document.getElementById("sHistoryLimit");
+  const value = document.getElementById("vHistoryLimit");
+  if (sw) {
+    sw.classList.toggle("on", !!prefs.searchHistoryEnabled);
+    sw.setAttribute("aria-checked", String(!!prefs.searchHistoryEnabled));
+  }
+  if (label) label.textContent = prefs.searchHistoryEnabled ? "开启" : "关闭";
+  if (range) {
+    range.min = String(HISTORY_LIMIT_MIN);
+    range.max = String(HISTORY_LIMIT_MAX);
+    range.value = String(prefs.searchHistoryLimit);
+  }
+  if (value) value.textContent = prefs.searchHistoryLimit + " 条";
 }
 
 /* ===================== 设置分区折叠 ===================== */
@@ -404,6 +492,25 @@ document.getElementById("engineList")?.addEventListener("click", e => {
   prefs.engine = b.dataset.eng;
   savePrefs();
   renderEngines();
+});
+
+document.getElementById("sHistoryEnabled")?.addEventListener("click", () => {
+  prefs.searchHistoryEnabled = !prefs.searchHistoryEnabled;
+  savePrefs();
+  syncHistorySettings();
+  if (!prefs.searchHistoryEnabled) closeSearchHistory();
+  else renderSearchHistory();
+});
+
+document.getElementById("sHistoryLimit")?.addEventListener("input", e => {
+  const v = Math.round(Number(e.target.value));
+  prefs.searchHistoryLimit = Number.isFinite(v)
+    ? Math.max(HISTORY_LIMIT_MIN, Math.min(HISTORY_LIMIT_MAX, v))
+    : DEFAULTS.searchHistoryLimit;
+  if (trimSearchHistory()) saveSearchHistory();
+  savePrefs();
+  syncHistorySettings();
+  renderSearchHistory();
 });
 
 /* 默认分类：打开新标签页时进入的分类；无效或未设置时回退到第一个分类 */
@@ -3949,16 +4056,102 @@ function tick() {
 }
 tick(); setInterval(tick, 1000);
 
+/* ===================== 搜索框与历史下拉 ===================== */
+let searchHistOpen = false;
+
+function isDirectUrlInput(v) {
+  return /^(https?:\/\/|\w[\w-]*\.\w{2,})/i.test(v) && !v.includes(" ");
+}
+
+function renderSearchHistory() {
+  const panel = document.getElementById("searchHist");
+  const list = document.getElementById("searchHistList");
+  const input = document.getElementById("q");
+  if (!panel || !list) return;
+
+  const kw = String((input && input.value) || "").trim().toLowerCase();
+  const items = kw
+    ? searchHistory.filter(item => item.toLowerCase().includes(kw))
+    : searchHistory;
+  const show = searchHistOpen
+    && !!prefs.searchHistoryEnabled
+    && searchHistory.length > 0
+    && items.length > 0;
+  panel.hidden = !show;
+  if (!show) {
+    list.innerHTML = "";
+    return;
+  }
+
+  list.innerHTML = items.map(item => `
+      <button type="button" class="shitem" data-q="${esc(item)}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="8.5" />
+          <path d="M12 7.5V12l3 1.8" />
+        </svg>
+        <span class="shtext">${esc(item)}</span>
+      </button>`).join("");
+}
+
+function closeSearchHistory() {
+  searchHistOpen = false;
+  renderSearchHistory();
+}
+
 function go(e) {
-  e.preventDefault();
-  navigate(document.getElementById("q").value, prefs.engine);
+  if (e) e.preventDefault();
+  const input = document.getElementById("q");
+  const v = String(input && input.value || "").trim();
+  if (!v) return false;
+  if (prefs.searchHistoryEnabled && !isDirectUrlInput(v)) addSearchHistory(v);
+  closeSearchHistory();
+  navigate(v, prefs.engine);
   return false;
 }
 
 /* 绑定搜索表单提交（MV3 不允许内联 onsubmit） */
 (function bindSearch() {
   const form = document.getElementById("searchForm");
+  const wrap = document.querySelector(".searchwrap");
+  const input = document.getElementById("q");
+  const clearBtn = document.getElementById("searchHistClear");
+  const list = document.getElementById("searchHistList");
   if (form) form.addEventListener("submit", go);
+  if (!input) return;
+
+  input.addEventListener("focus", () => {
+    if (!prefs.searchHistoryEnabled || !searchHistory.length) return;
+    searchHistOpen = true;
+    renderSearchHistory();
+  });
+  input.addEventListener("input", () => {
+    if (!prefs.searchHistoryEnabled) return;
+    searchHistOpen = true;
+    renderSearchHistory();
+  });
+  input.addEventListener("keydown", e => {
+    if (e.key === "Escape" && searchHistOpen) closeSearchHistory();
+  });
+  clearBtn?.addEventListener("click", () => {
+    clearSearchHistory();
+    input.focus();
+  });
+  list?.addEventListener("click", e => {
+    const btn = e.target.closest(".shitem");
+    if (!btn) return;
+    const text = btn.dataset.q || "";
+    if (!text) return;
+    input.value = text;
+    addSearchHistory(text);
+    closeSearchHistory();
+    navigate(text, prefs.engine);
+  });
+  document.addEventListener("pointerdown", e => {
+    if (!searchHistOpen || !wrap) return;
+    if (wrap.contains(e.target)) return;
+    closeSearchHistory();
+  });
 })();
 
 /* ===================== 启动 ===================== */
@@ -3966,12 +4159,13 @@ async function boot() {
   try {
     /* 先在桥接层把 storage 读进内存缓存，之后同步读取才有效 */
     if (typeof Bridge !== "undefined") {
-      await Bridge.loadAll([PREF_KEY, "mytab.data.v2", Feishu.KEY, BG_THUMB_KEY, "mytab.holidays.v1"]);
+      await Bridge.loadAll([PREF_KEY, "mytab.data.v2", Feishu.KEY, BG_THUMB_KEY, "mytab.holidays.v1", HISTORY_KEY]);
       bgThumb = Bridge.get(BG_THUMB_KEY) || "";
     }
 
     /* 先读设置里的列数上限，再初始化数据：加载/归一化时就按该上限归并超出的列 */
     loadPrefs();
+    loadSearchHistory();
     Store.setMaxColumns(prefs.maxCols);
     Store.init();
 
@@ -3991,6 +4185,8 @@ async function boot() {
     applyBg();
     restoreCustomBg();   // 不 await：先用缩略图完成首屏渲染，高清图就绪后无缝替换
     renderEngines();
+    syncHistorySettings();
+    renderSearchHistory();
     renderNav();
     renderFlow();
     renderInbox();
