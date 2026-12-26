@@ -1274,7 +1274,7 @@
           <h2>更多菜单收纳</h2>
           <span class="op-tag">最极简</span>
         </div>
-        <p class="op-desc">Hero 右上只留一个「⋯」更多按钮，点击展开小菜单，里面同时收纳「检查更新」和「版本记录」；平时关于区只显示状态。</p>
+        <p class="op-desc">Hero 右上只留一个「⋯」更多按钮，点击展开小菜单，里面同时收纳「检查更新」和「版本记录」；平时不展示版本状态，只有检查中或发现新版本时才出现提示。</p>
       </div>
       <div class="drawer-preview">
         <section class="sec mock" data-variant="06" data-state="latest">
@@ -1318,11 +1318,11 @@
                     <path d="M7 17 17 7M9 7h8v8" />
                   </svg>
                   版本记录
-                </a>
-              </div>
-            </div>
-          </div>
-          <div class="statusLine m-status ok">已是最新版本 v1.16.0</div>
+               </a>
+             </div>
+           </div>
+         </div>
+          <div class="statusLine m-status ok" hidden>已是最新版本 v1.16.0</div>
           <div class="actions m-actions" hidden>
             <button type="button" class="upgradeBtn m-upgrade">一键升级</button>
             <a href="#" class="notesLink m-notes">查看更新说明 ↗</a>
@@ -1345,7 +1345,7 @@
       </div>
       <div class="op-foot">
         <div class="kv"><b>版本记录</b><span>收纳进菜单，平时完全不可见</span></div>
-        <div class="kv"><b>检查更新</b><span>同样收纳进菜单；发现新版本时仍会自动显示升级卡片，避免漏掉</span></div>
+        <div class="kv"><b>检查更新</b><span>同样收纳进菜单；平时不显示「已是最新」，检查中与发现新版本时才出现提示和升级卡片</span></div>
       </div>
     </article>
   </main>
@@ -1372,13 +1372,18 @@
         const pill = mock.querySelector('.statusPill');
 
         if (status) {
-          if (state === 'busy') {
+          if (mock.dataset.variant === '06' && state === 'latest') {
+            status.hidden = true;
+          } else if (state === 'busy') {
+            status.hidden = false;
             status.textContent = mock.dataset.variant === '05' ? '检查中…' : '正在检查最新版本…';
             status.className = 'm-status busy' + (mock.dataset.variant === '05' ? '' : ' statusLine');
           } else if (state === 'update') {
+            status.hidden = false;
             status.textContent = mock.dataset.variant === '05' ? '发现 v1.17.0' : '发现新版本 v1.17.0，可一键升级';
             status.className = 'm-status new' + (mock.dataset.variant === '05' ? '' : ' statusLine');
           } else {
+            status.hidden = false;
             status.textContent = mock.dataset.variant === '05' ? '已是最新' : '已是最新版本 v1.16.0';
             status.className = 'm-status ok' + (mock.dataset.variant === '05' ? '' : ' statusLine');
           }
