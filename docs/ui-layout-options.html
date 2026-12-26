@@ -1,0 +1,2218 @@
+<!doctype html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>主页顶部布局 · 日历与搜索栏 10 方案</title>
+  <style>
+    :root {
+      --ink: #182433;
+      --ink-2: #566475;
+      --ink-3: #94a2b3;
+      --line: rgba(24, 44, 74, .11);
+      --accent: #2563eb;
+      --soft: rgba(37, 99, 235, .07);
+      --panel: rgba(255, 255, 255, .72);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+        "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(900px 520px at 0% 0%, #e4edfb 0%, rgba(228, 237, 251, 0) 62%),
+        radial-gradient(900px 540px at 100% 0%, #eef2fb 0%, rgba(238, 242, 251, 0) 58%),
+        #edf2f8;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    button {
+      font: inherit;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    /* ================= 页面头 ================= */
+    .page-head {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 38px 26px 22px;
+    }
+
+    .kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      color: var(--ink-3);
+      font-size: 10px;
+      font-weight: 650;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    .kicker::before {
+      content: "";
+      width: 18px;
+      height: 1px;
+      background: rgba(24, 44, 74, .25);
+    }
+
+    .page-head h1 {
+      margin: 0 0 10px;
+      font-size: 26px;
+      letter-spacing: -.025em;
+      line-height: 1.25;
+    }
+
+    .page-head p {
+      margin: 0;
+      max-width: 760px;
+      color: var(--ink-2);
+      font-size: 12.5px;
+      line-height: 1.85;
+    }
+
+    .page-head p b {
+      color: var(--ink);
+      font-weight: 650;
+    }
+
+    .tips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .tip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border: 1px solid rgba(24, 44, 74, .08);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .55);
+      color: var(--ink-2);
+      font-size: 11px;
+      line-height: 1.2;
+    }
+
+    .tip i {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex: none;
+    }
+
+    /* ================= 方案网格 ================= */
+    .grid {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 0 26px 64px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 22px;
+    }
+
+    @media (max-width: 980px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .page-head {
+        padding: 26px 14px 16px;
+      }
+
+      .grid {
+        padding: 0 14px 44px;
+        gap: 16px;
+      }
+    }
+
+    .option {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      padding: 16px;
+      border: 1px solid rgba(255, 255, 255, .85);
+      border-radius: 20px;
+      background: rgba(255, 255, 255, .5);
+      box-shadow:
+        0 1px 2px rgba(17, 37, 66, .04),
+        0 18px 40px -30px rgba(17, 37, 66, .28),
+        inset 0 1px 0 rgba(255, 255, 255, .9);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    .op-head {
+      padding: 2px 2px 12px;
+    }
+
+    .op-title {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 7px;
+    }
+
+    .op-num {
+      display: inline-grid;
+      place-items: center;
+      height: 20px;
+      min-width: 28px;
+      padding: 0 6px;
+      border-radius: 7px;
+      background: rgba(37, 99, 235, .1);
+      color: var(--accent);
+      font-size: 10px;
+      font-weight: 750;
+      letter-spacing: .04em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .op-title h2 {
+      margin: 0;
+      font-size: 14.5px;
+      font-weight: 680;
+      letter-spacing: -.01em;
+    }
+
+    .op-tag {
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: rgba(24, 44, 74, .055);
+      color: var(--ink-2);
+      font-size: 9.5px;
+      font-weight: 600;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .op-tag.blue {
+      background: rgba(37, 99, 235, .09);
+      color: var(--accent);
+    }
+
+    .op-desc {
+      margin: 0;
+      color: var(--ink-2);
+      font-size: 11.5px;
+      line-height: 1.75;
+    }
+
+    .op-foot {
+      display: grid;
+      gap: 6px;
+      margin-top: 12px;
+      padding: 0 2px;
+    }
+
+    .kv {
+      display: grid;
+      grid-template-columns: 48px minmax(0, 1fr);
+      gap: 8px;
+      font-size: 10.5px;
+      line-height: 1.65;
+      color: var(--ink-2);
+    }
+
+    .kv b {
+      color: var(--ink-3);
+      font-weight: 600;
+      font-size: 10px;
+      padding-top: 1px;
+    }
+
+    /* ================= 预览窗口 ================= */
+    .mock {
+      position: relative;
+      display: flex;
+      width: 100%;
+      height: 390px;
+      overflow: hidden;
+      border-radius: 15px;
+      border: 1px solid rgba(24, 44, 74, .08);
+      background:
+        radial-gradient(360px 220px at 88% -10%, rgba(191, 219, 254, .85), transparent 68%),
+        radial-gradient(300px 220px at 0% 110%, rgba(221, 214, 254, .5), transparent 66%),
+        linear-gradient(160deg, #e9f1fc 0%, #f7faff 48%, #e8f0fb 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8);
+      font-size: 10px;
+      isolation: isolate;
+    }
+
+    /* ---------- 迷你侧栏 ---------- */
+    .m-nav {
+      position: relative;
+      z-index: 2;
+      flex: none;
+      width: 94px;
+      display: flex;
+      flex-direction: column;
+      padding: 11px 7px 9px;
+      border-right: 1px solid rgba(24, 44, 74, .08);
+      background: rgba(255, 255, 255, .7);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .m-brand {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 2px 9px;
+      border-bottom: 1px solid rgba(24, 44, 74, .07);
+      margin-bottom: 7px;
+    }
+
+    .m-logo {
+      width: 18px;
+      height: 18px;
+      flex: none;
+      border-radius: 5px;
+      background: linear-gradient(145deg, #60a5fa, #2563eb);
+      box-shadow: 0 2px 5px -2px rgba(37, 99, 235, .5);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-size: 9px;
+      font-weight: 750;
+    }
+
+    .m-brand b {
+      font-size: 8.5px;
+      font-weight: 650;
+      letter-spacing: -.01em;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .m-cat {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4.5px 6px;
+      border-radius: 6px;
+      color: var(--ink-2);
+      font-size: 8.5px;
+      white-space: nowrap;
+    }
+
+    .m-cat::before {
+      content: "";
+      width: 5px;
+      height: 5px;
+      border-radius: 2px;
+      background: rgba(24, 44, 74, .16);
+      flex: none;
+    }
+
+    .m-cat.on {
+      background: rgba(37, 99, 235, .11);
+      color: var(--accent);
+      font-weight: 650;
+    }
+
+    .m-cat.on::before {
+      background: var(--accent);
+    }
+
+    .m-nav .m-spacer {
+      flex: 1;
+    }
+
+    .m-addcat {
+      margin-top: 4px;
+      padding: 4px;
+      border: 1px dashed rgba(24, 44, 74, .14);
+      border-radius: 6px;
+      text-align: center;
+      color: var(--ink-3);
+      font-size: 8px;
+    }
+
+    /* ---------- 迷你主区 ---------- */
+    .m-main {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 18px 16px;
+    }
+
+    .m-clock {
+      font-size: 48px;
+      font-weight: 300;
+      letter-spacing: -.035em;
+      line-height: 1;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .m-datebtn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      padding: 3px 7px;
+      background: transparent;
+      color: var(--ink-2);
+      font-size: 10px;
+      font-weight: 520;
+      line-height: 1.25;
+      letter-spacing: .01em;
+      cursor: pointer;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      transition: background .16s, border-color .16s, color .16s, box-shadow .16s;
+    }
+
+    .m-datebtn svg {
+      flex: none;
+      color: var(--ink-3);
+      transition: color .16s;
+    }
+
+    .m-datebtn:hover,
+    .m-datebtn[aria-expanded="true"] {
+      background: rgba(255, 255, 255, .85);
+      border-color: var(--line);
+      color: var(--ink);
+      box-shadow: 0 5px 14px -9px rgba(24, 44, 74, .38);
+    }
+
+    .m-datebtn:hover svg,
+    .m-datebtn[aria-expanded="true"] svg {
+      color: var(--accent);
+    }
+
+    .m-searchrow {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: min(430px, 100%);
+      margin-top: 20px;
+    }
+
+    .m-search {
+      flex: 1;
+      min-width: 0;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 0 4px 0 10px;
+      border: 1px solid rgba(24, 44, 74, .1);
+      border-radius: 9px;
+      background: #fff;
+      box-shadow: 0 1px 2px rgba(20, 42, 72, .05), 0 8px 20px -18px rgba(20, 42, 72, .45);
+    }
+
+    .m-search>.sico {
+      flex: none;
+      color: var(--ink-3);
+    }
+
+    .m-ph {
+      flex: 1;
+      min-width: 0;
+      color: var(--ink-3);
+      font-size: 10px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .m-sbtn {
+      flex: none;
+      height: 24px;
+      display: inline-grid;
+      place-items: center;
+      padding: 0 9px;
+      border: 0;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 9px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .m-trigger-wrap {
+      position: relative;
+      flex: none;
+      display: inline-flex;
+    }
+
+    /* 迷你收藏分组 */
+    .m-links {
+      width: min(430px, 100%);
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 22px;
+    }
+
+    .m-grp {
+      min-width: 0;
+    }
+
+    .m-grp h4 {
+      margin: 0 0 5px 2px;
+      color: var(--ink-3);
+      font-size: 8px;
+      font-weight: 650;
+      letter-spacing: .06em;
+    }
+
+    .m-link {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      height: 24px;
+      margin-bottom: 4px;
+      padding: 0 6px;
+      border: 1px solid rgba(255, 255, 255, .85);
+      border-radius: 7px;
+      background: rgba(255, 255, 255, .68);
+      color: var(--ink-2);
+      font-size: 8.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      box-shadow: 0 2px 8px -6px rgba(17, 37, 66, .22);
+    }
+
+    .m-link i {
+      flex: none;
+      width: 12px;
+      height: 12px;
+      display: grid;
+      place-items: center;
+      border-radius: 4px;
+      color: #fff;
+      font-size: 6.5px;
+      font-weight: 700;
+      font-style: normal;
+    }
+
+    .i-blue {
+      background: #3b82f6;
+    }
+
+    .i-green {
+      background: #34a853;
+    }
+
+    .i-purple {
+      background: #8b5cf6;
+    }
+
+    .i-orange {
+      background: #f59e0b;
+    }
+
+    .i-red {
+      background: #ef4444;
+    }
+
+    .i-cyan {
+      background: #06b6d4;
+    }
+
+    .i-slate {
+      background: #64748b;
+    }
+
+    /* ---------- 日历弹层（每个预览各一份） ---------- */
+    .m-cal {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      width: 218px;
+      padding: 10px 10px 8px;
+      border-radius: 13px;
+      background: rgba(255, 255, 255, .97);
+      border: 1px solid rgba(255, 255, 255, .9);
+      box-shadow:
+        0 18px 38px -16px rgba(15, 32, 60, .42),
+        0 6px 14px -10px rgba(15, 32, 60, .22),
+        inset 0 1px 0 #fff;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      text-align: left;
+      animation: calIn .18s cubic-bezier(.2, .8, .2, 1);
+    }
+
+    @keyframes calIn {
+      from {
+        opacity: 0;
+        transform: translateX(-50%) translateY(-5px) scale(.97);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0) scale(1);
+      }
+    }
+
+    .m-cal.align-right {
+      left: auto;
+      right: 0;
+      transform: none;
+      animation-name: calInR;
+    }
+
+    @keyframes calInR {
+      from {
+        opacity: 0;
+        transform: translateY(-5px) scale(.97);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .m-cal.align-left {
+      left: 0;
+      transform: none;
+      animation-name: calInL;
+    }
+
+    @keyframes calInL {
+      from {
+        opacity: 0;
+        transform: translateY(-5px) scale(.97);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .m-cal-up {
+      top: auto;
+      bottom: calc(100% + 6px);
+      left: auto;
+      right: 0;
+      transform: none;
+      animation-name: calInL;
+    }
+
+    .cal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      margin-bottom: 5px;
+      padding: 0 1px;
+    }
+
+    .cal-nav {
+      width: 20px;
+      height: 20px;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--ink-2);
+      cursor: pointer;
+    }
+
+    .cal-nav:hover {
+      background: var(--soft);
+      color: var(--accent);
+    }
+
+    .cal-title {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cal-title span {
+      color: var(--ink-3);
+      font-size: 8px;
+      font-weight: 520;
+    }
+
+    .cal-title b {
+      color: var(--ink);
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .cal-week,
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 2px;
+    }
+
+    .cal-week span {
+      height: 16px;
+      display: grid;
+      place-items: center;
+      color: var(--ink-3);
+      font-size: 7.5px;
+      font-weight: 600;
+    }
+
+    .cal-grid {
+      margin-top: 1px;
+    }
+
+    .cal-day {
+      height: 21px;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--ink);
+      font-size: 8.5px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+    }
+
+    .cal-day:hover {
+      background: var(--soft);
+      color: var(--accent);
+    }
+
+    .cal-day.other {
+      color: var(--ink-3);
+      opacity: .55;
+    }
+
+    .cal-day.weekend:not(.today) {
+      color: #74859c;
+    }
+
+    .cal-day.today {
+      background: linear-gradient(145deg, #3b82f6, #2563eb);
+      color: #fff;
+      font-weight: 700;
+      box-shadow: 0 5px 12px -6px rgba(37, 99, 235, .75);
+    }
+
+    .cal-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 7px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(24, 44, 74, .09);
+      color: var(--ink-2);
+      font-size: 7.5px;
+      white-space: nowrap;
+    }
+
+    .cal-today-btn {
+      flex: none;
+      border: 0;
+      border-radius: 5px;
+      padding: 3px 6px;
+      background: var(--soft);
+      color: var(--accent);
+      font-size: 7.5px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    /* ================= 各方案专属布局 ================= */
+
+    /* 01 搜索框内嵌日期 */
+    .m-inline-date {
+      height: 23px;
+      padding: 0 6px;
+      border-radius: 6px;
+      background: rgba(37, 99, 235, .065);
+      color: #3f5f8f;
+      font-size: 8.5px;
+      font-weight: 600;
+    }
+
+    .m-inline-date:hover,
+    .m-inline-date[aria-expanded="true"] {
+      background: rgba(37, 99, 235, .12);
+      border-color: rgba(37, 99, 235, .22);
+      box-shadow: none;
+    }
+
+    .m-inline-date svg {
+      width: 10px;
+      height: 10px;
+    }
+
+    .opt1 .m-searchrow {
+      margin-top: 22px;
+    }
+
+    .opt1 .m-trigger-wrap .m-cal {
+      top: calc(100% + 9px);
+    }
+
+    /* 02 搜索框左侧独立日历胶囊 */
+    .opt2 .m-searchrow {
+      gap: 7px;
+      margin-top: 22px;
+    }
+
+    .m-side-date {
+      height: 32px;
+      padding: 0 9px 0 8px;
+      border: 1px solid rgba(24, 44, 74, .1);
+      border-radius: 9px;
+      background: #fff;
+      color: var(--ink-2);
+      font-size: 9px;
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(20, 42, 72, .05), 0 8px 20px -18px rgba(20, 42, 72, .45);
+    }
+
+    .m-side-date svg {
+      color: var(--accent);
+    }
+
+    .opt2 .m-side-date {
+      border-radius: 9px;
+    }
+
+    .opt2 .m-trigger-wrap .m-cal {
+      top: calc(100% + 9px);
+    }
+
+    /* 03 时钟右侧竖排日期块 */
+    .m-clockrow {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .m-dateblock {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 8px 4px 11px;
+      border: 0;
+      border-left: 1px solid rgba(24, 44, 74, .14);
+      background: transparent;
+      color: var(--ink);
+      cursor: pointer;
+      text-align: left;
+      line-height: 1.15;
+      border-radius: 0 9px 9px 0;
+      transition: background .16s;
+    }
+
+    .m-dateblock:hover,
+    .m-dateblock[aria-expanded="true"] {
+      background: rgba(255, 255, 255, .6);
+    }
+
+    .m-dateblock .db {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .m-dateblock .db i {
+      font-style: normal;
+      color: var(--ink-3);
+      font-size: 8.5px;
+      letter-spacing: .04em;
+    }
+
+    .m-dateblock .db b {
+      font-size: 11.5px;
+      font-weight: 680;
+      letter-spacing: -.01em;
+      white-space: nowrap;
+    }
+
+    .m-dateblock svg {
+      color: var(--ink-3);
+    }
+
+    .m-dateblock:hover svg,
+    .m-dateblock[aria-expanded="true"] svg {
+      color: var(--accent);
+    }
+
+    .opt3 .m-searchrow {
+      margin-top: 22px;
+    }
+
+    .opt3 .m-trigger-wrap .m-cal {
+      top: calc(100% + 10px);
+    }
+
+    /* 04 时钟右上角日期角标 */
+    .m-clockbadge {
+      position: relative;
+      display: inline-flex;
+    }
+
+    .m-corner {
+      position: absolute;
+      left: calc(100% + 5px);
+      top: 0;
+      height: 23px;
+      padding: 0 7px;
+      border: 1px solid rgba(24, 44, 74, .1);
+      border-radius: 7px;
+      background: rgba(255, 255, 255, .9);
+      color: var(--ink-2);
+      font-size: 8.5px;
+      font-weight: 650;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      cursor: pointer;
+      box-shadow: 0 5px 12px -9px rgba(24, 44, 74, .35);
+    }
+
+    .m-corner:hover,
+    .m-corner[aria-expanded="true"] {
+      color: var(--accent);
+      border-color: rgba(37, 99, 235, .3);
+    }
+
+    .m-corner svg {
+      color: var(--accent);
+    }
+
+    .opt4 .m-cal {
+      top: calc(100% + 7px);
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    .opt4 .m-trigger-wrap .m-cal {
+      left: calc(-218px / 2 - 2px);
+    }
+
+    .opt4 .m-searchrow {
+      margin-top: 24px;
+    }
+
+    /* 05 时钟下微标签 */
+    .m-micro {
+      margin-top: 4px;
+      padding: 2px 6px;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--ink-2);
+      font-size: 9px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      line-height: 1.2;
+      transition: background .16s, border-color .16s;
+    }
+
+    .m-micro svg {
+      color: var(--ink-3);
+    }
+
+    .m-micro:hover,
+    .m-micro[aria-expanded="true"] {
+      background: rgba(255, 255, 255, .82);
+      border-color: var(--line);
+    }
+
+    .m-micro:hover svg,
+    .m-micro[aria-expanded="true"] svg {
+      color: var(--accent);
+    }
+
+    .opt5 .m-searchrow {
+      margin-top: 12px;
+    }
+
+    /* 06 主区右上角日期徽章 */
+    .opt6 .m-main>.m-trigger-wrap {
+      position: absolute;
+      top: 12px;
+      right: 14px;
+      z-index: 5;
+    }
+
+    .m-corner-badge {
+      position: static;
+      height: 26px;
+      padding: 0 9px;
+      border: 1px solid rgba(24, 44, 74, .09);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .86);
+      color: var(--ink-2);
+      font-size: 9px;
+      font-weight: 580;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      box-shadow: 0 6px 16px -12px rgba(24, 44, 74, .4);
+      backdrop-filter: blur(10px);
+      white-space: nowrap;
+    }
+
+    .m-corner-badge:hover,
+    .m-corner-badge[aria-expanded="true"] {
+      background: #fff;
+      border-color: rgba(37, 99, 235, .3);
+      color: var(--ink);
+    }
+
+    .m-corner-badge svg {
+      color: var(--accent);
+    }
+
+    .opt6 .m-main {
+      padding-top: 30px;
+    }
+
+    .opt6 .m-trigger-wrap .m-cal {
+      top: calc(100% + 8px);
+    }
+
+    /* 07 侧栏底部日历入口 */
+    .m-sidecal-wrap {
+      position: relative;
+      margin-top: 6px;
+    }
+
+    .m-sidecal {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 6px;
+      border: 1px solid rgba(24, 44, 74, .09);
+      border-radius: 7px;
+      background: rgba(255, 255, 255, .8);
+      color: var(--ink-2);
+      font-size: 8.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .m-sidecal svg {
+      flex: none;
+      color: var(--accent);
+    }
+
+    .m-sidecal:hover,
+    .m-sidecal[aria-expanded="true"] {
+      background: #fff;
+      border-color: rgba(37, 99, 235, .28);
+      color: var(--ink);
+    }
+
+    .opt7 .m-sidecal-wrap .m-cal {
+      top: auto;
+      bottom: -4px;
+      left: calc(100% + 8px);
+      transform: none;
+      animation-name: calInL;
+      width: 208px;
+    }
+
+    .opt7 .m-nav {
+      z-index: 6;
+    }
+
+    /* 08 右下角悬浮日历 */
+    .m-fabs {
+      position: absolute;
+      right: 13px;
+      bottom: 12px;
+      z-index: 6;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .m-fab {
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: 1px solid rgba(22, 42, 68, .1);
+      border-radius: 9px;
+      background: rgba(255, 255, 255, .92);
+      color: #4d6076;
+      cursor: pointer;
+      box-shadow: 0 5px 14px -10px rgba(17, 37, 66, .45);
+      transition: background .16s, color .16s;
+    }
+
+    .m-fab:hover {
+      background: #fff;
+      color: var(--accent);
+    }
+
+    .m-fab-date {
+      width: auto;
+      padding: 0 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 8.5px;
+      font-weight: 650;
+      color: var(--ink-2);
+    }
+
+    .m-fab-date svg {
+      color: var(--accent);
+    }
+
+    .m-fab-date:hover,
+    .m-fab-date[aria-expanded="true"] {
+      border-color: rgba(37, 99, 235, .3);
+      color: var(--ink);
+    }
+
+    .opt8 .m-fabs .m-trigger-wrap .m-cal {
+      top: auto;
+      bottom: calc(100% + 8px);
+      left: auto;
+      right: 0;
+      transform: none;
+      animation-name: calInL;
+    }
+
+    /* 09 一体化工作台卡片 */
+    .m-hub {
+      width: min(430px, 100%);
+      padding: 13px 14px 12px;
+      border: 1px solid rgba(255, 255, 255, .95);
+      border-radius: 17px;
+      background: rgba(255, 255, 255, .8);
+      box-shadow:
+        0 22px 42px -30px rgba(17, 37, 66, .38),
+        0 2px 6px rgba(17, 37, 66, .04),
+        inset 0 1px 0 #fff;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+
+    .m-hub-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .m-hub .m-clock {
+      font-size: 46px;
+    }
+
+    .m-hub-date {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      background: transparent;
+      cursor: pointer;
+      color: var(--ink-2);
+      text-align: left;
+      line-height: 1.15;
+    }
+
+    .m-hub-date:hover,
+    .m-hub-date[aria-expanded="true"] {
+      background: rgba(37, 99, 235, .06);
+      border-color: rgba(37, 99, 235, .16);
+    }
+
+    .m-hub-date .db {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      align-items: flex-end;
+    }
+
+    .m-hub-date .db i {
+      font-style: normal;
+      font-size: 8px;
+      color: var(--ink-3);
+      letter-spacing: .03em;
+    }
+
+    .m-hub-date .db b {
+      font-size: 10.5px;
+      font-weight: 680;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .m-hub-date svg {
+      color: var(--accent);
+    }
+
+    .m-hub .m-search {
+      width: 100%;
+      margin-top: 10px;
+      height: 30px;
+      background: rgba(255, 255, 255, .92);
+      border-color: rgba(24, 44, 74, .08);
+      box-shadow: none;
+    }
+
+    .opt9 .m-trigger-wrap .m-cal {
+      top: calc(100% + 10px);
+    }
+
+    /* 10 搜索框顶部标签式日期 */
+    .m-tabwrap {
+      position: relative;
+      width: min(430px, 100%);
+      margin-top: 25px;
+    }
+
+    .m-tabwrap .m-searchrow {
+      width: 100%;
+      margin-top: 0;
+    }
+
+    .m-tab {
+      position: absolute;
+      top: -11px;
+      left: 14px;
+      z-index: 4;
+      height: 19px;
+      padding: 0 7px;
+      border: 1px solid rgba(24, 44, 74, .11);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--ink-2);
+      font-size: 8px;
+      font-weight: 650;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      box-shadow: 0 3px 8px -5px rgba(24, 44, 74, .35);
+      white-space: nowrap;
+    }
+
+    .m-tab svg {
+      color: var(--accent);
+      width: 10px;
+      height: 10px;
+    }
+
+    .m-tab:hover,
+    .m-tab[aria-expanded="true"] {
+      border-color: rgba(37, 99, 235, .35);
+      color: var(--ink);
+    }
+
+    .opt10 .m-tabwrap .m-searchrow {
+      margin-top: 0;
+    }
+
+    .opt10 .m-links {
+      margin-top: 24px;
+    }
+
+    .opt10 .m-trigger-wrap .m-cal {
+      top: calc(100% + 7px);
+    }
+
+    @media (max-width: 430px) {
+      .m-nav {
+        width: 78px;
+      }
+
+      .m-cat {
+        padding-left: 4px;
+        padding-right: 4px;
+      }
+
+      .m-main {
+        padding-left: 10px;
+        padding-right: 10px;
+      }
+
+      .m-clock {
+        font-size: 42px;
+      }
+
+      .m-links {
+        gap: 5px;
+      }
+
+      .m-link {
+        padding: 0 4px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header class="page-head">
+    <div class="kicker">My Tab · UI Exploration</div>
+    <h1>保留日历，让搜索栏归位 — 主页顶部布局 10 方案</h1>
+    <p>
+      现状里「日期 + 日历入口」独占时钟下方的一行，把搜索栏整体往下推了约
+      <b>56px</b>。下面 10 个方案都完整保留日历弹层，只重新安排日期入口的位置与顶部信息层级。
+      每个预览都可以直接点击其中的日期 / 日历入口展开日历。
+    </p>
+    <div class="tips">
+      <span class="tip"><i></i>点击预览里的日期 / 日历可展开弹层</span>
+      <span class="tip"><i></i>选定方案后直接告诉我编号（01–10）</span>
+      <span class="tip"><i></i>预览配色、字体、弹层均取自当前版本</span>
+    </div>
+  </header>
+
+  <main class="grid">
+    <!-- 01 -->
+    <article class="option opt1" data-opt="01">
+      <div class="op-head">
+        <div class="op-title">
+          <span class="op-num">01</span>
+          <h2>搜索框内嵌日期胶囊</h2>
+          <span class="op-tag blue">搜索栏恢复原位</span>
+        </div>
+        <p class="op-desc">日期收进搜索框右侧，作为搜索框内的紧凑胶囊；时钟下方不再单独占行，搜索栏回到时钟正下方。</p>
+      </div>
+      <div class="mock">
+        <aside class="m-nav">
+          <div class="m-brand"><span class="m-logo">M</span><b>My Tab</b></div>
+          <div class="m-cat on">工作台</div>
+          <div class="m-cat">文档</div>
+          <div class="m-cat">设计</div>
+          <div class="m-cat">阅读</div>
+          <div class="m-spacer"></div>
+          <div class="m-addcat">＋ 新建分类</div>
+        </aside>
+        <div class="m-main">
+          <div class="m-clock">14:32</div>
+          <div class="m-searchrow">
+            <div class="m-search">
+              <svg class="sico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2.2" stroke-linecap="round">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-3.6-3.6" />
+              </svg>
+              <span class="m-ph">搜索或输入网址…</span>
+              <div class="m-trigger-wrap" style="position:relative">
+                <button class="m-datebtn m-inline-date cal-trigger" type="button" aria-haspopup="dialog"
+                  aria-expanded="false">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+                    <path d="M3.5 9.5h17M8 3.5v3M16 3.5v3" />
+                  </svg>
+                  12月26日 周六
+                </button>
+                <div class="m-cal align-right" role="dialog" aria-label="日历" hidden></div>
+              </div>
+              <button class="m-sbtn" type="button">搜索</button>
+            </div>
+          </div>
+          <div class="m-links">
+            <div class="m-grp">
+              <h4>常用</h4>
+              <div class="m-link"><i class="i-blue">G</i>GitHub</div>
+              <div class="m-link"><i class="i-green">飞</i>飞书文档</div>
+              <div class="m-link"><i class="i-orange">语</i>语雀</div>
+              <div class="m-link"><i class="i-slate">N</i>Notion</div>
+              <div class="m-link"><i class="i-cyan">邮</i>邮箱</div>
+            </div>
+            <div class="m-grp">
+              <h4>设计</h4>
+              <div class="m-link"><i class="i-purple">F</i>Figma</div>
+              <div class="m-link"><i class="i-red">D</i>Dribbble</div>
+              <div class="m-link"><i class="i-cyan">A</i>Awwwards</div>
+              <div class="m-link"><i class="i-blue">Be</i>Behance</div>
+              <div class="m-link"><i class="i-orange">站</i>站酷</div>
+            </div>
+            <div class="m-grp">
+              <h4>阅读</h4>
+              <div class="m-link"><i class="i-slate">H</i>Hacker News</div>
+              <div class="m-link"><i class="i-blue">掘</i>掘金</div>
+              <div class="m-link"><i class="i-green">少</i>少数派</div>
+              <div class="m-link"><i class="i-purple">R</i>Readwise</div>
+              <div class="m-link"><i class="i-red">即</i>即刻</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="op-foot">
+        <div class="kv"><b>搜索栏</b><span>完全恢复到时序「时钟 → 搜索」的原位置，不再被日期下推</span></div>
+        <div class="kv"><b>取舍</b><span>日期展示空间较小（约 90px 胶囊），点击热区比独立按钮略小；视觉上搜索框内容稍丰富</span></div>
+      </div>
+    </article>
+
+    <!-- 02 -->
+    <article class="option opt2" data-opt="02">
+      <div class="op-head">
+        <div class="op-title">
+          <span class="op-num">02</span>
+          <h2>搜索框左侧独立日历胶囊</h2>
+          <span class="op-tag blue">搜索栏恢复原位</span>
+        </div>
+        <p class="op-desc">日期做成独立白色胶囊，与搜索框同排靠左对齐，形成「日期 + 搜索」一行工具条；时钟下方直接是工具条。</p>
+      </div>
+      <div class="mock">
+        <aside class="m-nav">
+          <div class="m-brand"><span class="m-logo">M</span><b>My Tab</b></div>
+          <div class="m-cat on">工作台</div>
+          <div class="m-cat">文档</div>
+          <div class="m-cat">设计</div>
+          <div class="m-cat">阅读</div>
+          <div class="m-spacer"></div>
+          <div class="m-addcat">＋ 新建分类</div>
+        </aside>
+        <div class="m-main">
+          <div class="m-clock">14:32</div>
+          <div class="m-searchrow">
+            <div class="m-trigger-wrap" style="position:relative">
+              <button class="m-datebtn m-side-date cal-trigger" type="button" aria-haspopup="dialog"
+                aria-expanded="false">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+                  <path d="M3.5 9.5h17M8 3.5v3M16 3.5v3" />
+                </svg>
+                12月26日 周六
+              </button>
+              <div class="m-cal align-left" role="dialog" aria-label="日历" hidden></div>
+            </div>
+            <div class="m-search">
+              <svg class="sico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2.2" stroke-linecap="round">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-3.6-3.6" />
+              </svg>
+              <span class="m-ph">搜索或输入网址…</span>
+              <button class="m-sbtn" type="button">搜索</button>
+            </div>
+          </div>
+          <div class="m-links">
+            <div class="m-grp">
+              <h4>常用</h4>
+              <div class="m-link"><i class="i-blue">G</i>GitHub</div>
+              <div class="m-link"><i class="i-green">飞</i>飞书文档</div>
+              <div class="m-link"><i class="i-orange">语</i>语雀</div>
+              <div class="m-link"><i class="i-slate">N</i>Notion</div>
+              <div class="m-link"><i class="i-cyan">邮</i>邮箱</div>
+            </div>
+            <div class="m-grp">
+              <h4>设计</h4>
+              <div class="m-link"><i class="i-purple">F</i>Figma</div>
+              <div class="m-link"><i class="i-red">D</i>Dribbble</div>
+              <div class="m-link"><i class="i-cyan">A</i>Awwwards</div>
+              <div class="m-link"><i class="i-blue">Be</i>Behance</div>
+              <div class="m-link"><i class="i-orange">站</i>站酷</div>
+            </div>
+            <div class="m-grp">
+              <h4>阅读</h4>
+              <div class="m-link"><i class="i-slate">H</i>Hacker News</div>
+              <div class="m-link"><i class="i-blue">掘</i>掘金</div>
+              <div class="m-link"><i class="i-green">少</i>少数派</div>
+              <div class="m-link"><i class="i-purple">R</i>Readwise</div>
+              <div class="m-link"><i class="i-red">即</i>即刻</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="op-foot">
+        <div class="kv"><b>搜索栏</b><span>恢复原位；日期与搜索同一水平线，日期热区独立、点击更明确</span></div>
+        <div class="kv"><b>取舍</b><span>搜索框宽度减少约 100px（680 → 580），窄屏下可能需要把日期胶囊收成纯图标</span></div>
+      </div>
+    </article>
+
+    <!-- 03 -->
+    <article class="option opt3" data-opt="03">
+      <div class="op-head">
+        <div class="op-title">
+          <span class="op-num">03</span>
+          <h2>时钟右侧竖排日期块</h2>
+          <span class="op-tag blue">搜索栏恢复原位</span>
+        </div>
+        <p class="op-desc">日期移到时钟右侧，用一条细分隔线组成「时间 + 日期」信息块；顶部只占时钟这一行的既有高度。</p>
+      </div>
+      <div class="mock">
+        <aside class="m-nav">
+          <div class="m-brand"><span class="m-logo">M</span><b>My Tab</b></div>
+          <div class="m-cat on">工作台</div>
+          <div class="m-cat">文档</div>
+          <div class="m-cat">设计</div>
+          <div class="m-cat">阅读</div>
+          <div class="m-spacer"></div>
+          <div class="m-addcat">＋ 新建分类</div>
+        </aside>
+        <div class="m-main">
+          <div class="m-clockrow">
+            <div class="m-clock">14:32</div>
+            <div class="m-trigger-wrap" style="position:relative">
+              <button class="m-dateblock cal-trigger" type="button" aria-haspopup="dialog" aria-expanded="false">
+                <span class="db"><i>周六</i><b>12月26日</b></span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+                  <path d="M3.5 9.5h17M8 3.5v3M16 3.5v3" />
+                </svg>
+              </button>
+              <div class="m-cal" role="dialog" aria-label="日历" hidden></div>
+            </div>
+          </div>
+          <div class="m-searchrow">
+            <div class="m-search">
+              <svg class="sico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2.2" stroke-linecap="round">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-3.6-3.6" />
+              </svg>
+              <span class="m-ph">搜索或输入网址…</span>
+              <button class="m-sbtn" type="button">搜索</button>
+            </div>
+          </div>
+          <div class="m-links">
+            <div class="m-grp">
+              <h4>常用</h4>
+              <div class="m-link"><i class="i-blue">G</i>GitHub</div>
+              <div class="m-link"><i class="i-green">飞</i>飞书文档</div>
+              <div class="m-link"><i class="i-orange">语</i>语雀</div>
+              <div class="m-link"><i class="i-slate">N</i>Notion</div>
+              <div class="m-link"><i class="i-cyan">邮</i>邮箱</div>
+            </div>
+            <div class="m-grp">
+              <h4>设计</h4>
+              <div class="m-link"><i class="i-purple">F</i>Figma</div>
+              <div class="m-link"><i class="i-red">D</i>Dribbble</div>
+              <div class="m-link"><i class="i-cyan">A</i>Awwwards</div>
+              <div class="m-link"><i class="i-blue">Be</i>Behance</div>
+              <div class="m-link"><i class="i-orange">站</i>站酷</div>
+            </div>
+            <div class="m-grp">
+              <h4>阅读</h4>
+              <div class="m-link"><i class="i-slate">H</i>Hacker News</div>
+              <div class="m-link"><i class="i-blue">掘</i>掘金</div>
+              <div class="m-link"><i class="i-green">少</i>少数派</div>
+              <div class="m-link"><i class="i-purple">R</i>Readwise</div>
+              <div class="m-link"><i class="i-red">即</i>即刻</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="op-foot">
+        <div class="kv"><b>搜索栏</b><span>恢复原位；日期借时钟行的右侧空间，不新增纵向高度</span></div>
+        <div class="kv"><b>取舍</b><span>整体重心从「严格居中」变为「时钟+日期组合居中」，日期文字层级比现在更醒目</span></div>
+      </div>
+    </article>
+
+    <!-- 04 -->
+    <article class="option opt4" data-opt="04">
+      <div class="op-head">
+        <div class="op-title">
+          <span class="op-num">04</span>
+          <h2>时钟右上角日期角标</h2>
+          <span class="op-tag blue">搜索栏恢复原位</span>
+        </div>
+        <p class="op-desc">日期压缩成一个小巧角标，叠放在时钟右上角，像时钟自带的标签；不占额外行高，搜索栏紧跟时钟下方。</p>
+      </div>
+      <div class="mock">
+        <aside class="m-nav">
+          <div class="m-brand"><span class="m-logo">M</span><b>My Tab</b></div>
+          <div class="m-cat on">工作台</div>
+          <div class="m-cat">文档</div>
+          <div class="m-cat">设计</div>
+          <div class="m-cat">阅读</div>
+          <div class="m-spacer"></div>
+          <div class="m-addcat">＋ 新建分类</div>
+        </aside>
+        <div class="m-main">
+          <div class="m-clockbadge">
+            <div class="m-clock">14:32</div>
+            <div class="m-trigger-wrap" style="position:relative">
+              <button class="m-corner cal-trigger" type="button" aria-haspopup="dialog" aria-expanded="false">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+                  <path d="M3.5 9.5h17M8 3.5v3M16 3.5v3" />
+                </svg>
+                12/26 周六
+              </button>
+              <div class="m-cal" role="dialog" aria-label="日历" hidden></div>
+            </div>
+          </div>
+          <div class="m-searchrow">
+            <div class="m-search">
+              <svg class="sico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2.2" stroke-linecap="round">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-3.6-3.6" />
+              </svg>
+              <span class="m-ph">搜索或输入网址…</span>
+              <button class="m-sbtn" type="button">搜索</button>
+            </div>
+          </div>
+          <div class="m-links">
+            <div class="m-grp">
+              <h4>常用</h4>
+              <div class="m-link"><i class="i-blue">G</i>GitHub</div>
+              <div class="m-link"><i class="i-green">飞</i>飞书文档</div>
+              <div class="m-link"><i class="i-orange">语</i>语雀</div>
+              <div class="m-link"><i class="i-slate">N</i>Notion</div>
+              <div class="m-link"><i class="i-cyan">邮</i>邮箱</div>
+            </div>
+            <div class="m-grp">
+              <h4>设计</h4>
+              <div class="m-link"><i class="i-purple">F</i>Figma</div>
+              <div class="m-link"><i class="i-red">D</i>Dribbble</div>
+              <div class="m-link"><i class="i-cyan">A</i>Awwwards</div>
+              <div class="m-link"><i class="i-blue">Be</i>Behance</div>
+              <div class="m-link"><i class="i-orange">站</i>站酷</div>
+            </div>
+            <div class="m-grp">
+              <h4>阅读</h4>
+              <div class="m-link"><i class="i-slate">H</i>Hacker News</div>
+              <div class="m-link"><i class="i-blue">掘</i>掘金</div>
+              <div class="m-link"><i class="i-green">少</i>少数派</div>
+              <div class="m-link"><i class="i-purple">R</i>Readwise</div>
+              <div class="m-link"><i class="i-red">即</i>即刻</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="op-foot">
+        <div class="kv"><b>搜索栏</b><span>恢复原位；日期只用角标展示短日期，完整信息在日历弹层里</span></div>
+        <div class="kv"><b>取舍</b><span>日期文字最小（12/26），可读性和点击热区偏弱；视觉上更像时钟的装饰角标</span></div>
+      </div>
+    </article>
+
+    <!-- 05 -->
+    <article class="option opt5" data-opt="05">
+      <div class="op-head">
+        <div class="op-title">
+          <span class="op-num">05</span>
+          <h2>时钟下方微标签</h2>
+          <span class="op-tag">最小改动</span>
+        </div>
+        <p class="op-desc">保持现有「时钟 → 日期 → 搜索」的阅读顺序，只把日期压缩成一行小字标签，并收紧间距，让搜索栏尽量上移。</p>
+      </div>
+      <div class="mock">
+        <aside class="m-nav">
+          <div class="m-brand"><span class="m-logo">M</span><b>My Tab</b></div>
+          <div class="m-cat on">工作台</div>
+          <div class="m-cat">文档</div>
+          <div class="m-cat">设计</div>
+          <div class="m-cat">阅读</div>
+          <div class="m-spacer"></div>
+          <div class="m-addcat">＋ 新建分类</div>
+        </aside>
+        <div class="m-main">
+          <div class="m-clock">14:32</div>
+          <div class="m-trigger-wrap" style="position:relative">
+            <button class="m-datebtn m-micro cal-trigger" type="button" aria-haspopup="dialog" aria-expanded="false">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+                <path d="M3.5 9.5h17M8 3.5v3M16 3.5v3" />
+              </svg>
+              12月26日 · 周六
+            </button>
+            <div class="m-cal" role="dialog" aria-label="日历" hidden></div>
+          </div>
+          <div class="m-searchrow">
+            <div class="m-search">
+              <svg class="sico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2.2" stroke-linecap="round">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-3.6-3.6" />
+              </svg>
+              <span class="m-ph">搜索或输入网址…</span>
+              <button class="m-sbtn" type="button">搜索</button>
+            </div>
+          </div>
+          <div class="m-links">
+            <div class="m-grp">
+              <h4>常用</h4>
+              <div class="m-link"><i class="i-blue">G</i>GitHub</div>
+              <div class="m-link"><i class="i-green">飞</i>飞书文档</div>
+              <div class="m-link"><i class="i-orange">语</i>语雀</div>
+              <div class="m-link"><i class="i-slate">N</i>Notion</div>
+              <div class="m-link"><i class="i-cyan">邮</i>邮箱</div>
+            </div>
+            <div class="m-grp">
+              <h4>设计</h4>
+              <div class="m-link"><i class="i-purple">F</i>Figma</div>
+              <div class="m-link"><i class="i-red">D</i>Dribbble</div>
+              <div class="m-link"><i class="i-cyan">A</i>Awwwards</div>
+              <div class="m-link"><i class="i-blue">Be</i>Behance</div>
+              <div class="m-link"><i class="i-orange">站</i>站酷</div>
+            </div>
+            <div class="m-grp">
+              <h4>阅读</h4>
+              <div class="m-link"><i class="i-slate">H</i>Hacker News</div>
+              <div class="m-link"><i class="i-blue">掘</i>掘金</div>
+              <div class="m-link"><i class="i-green">少</i>少数派</div>
+              <div class="m-link"><i class="i-purple">R</i>Readwise</div>
+              <div class="m-link"><i class="i-red">即</i>即刻</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="op-foot">
+        <div class="kv"><b>搜索栏</b><span>仍位于日期下方，但比现状上移约 30px（日期行更矮、间距更紧）</span></div>
+        <div class="kv"><b>取舍</b><span>最贴近现有结构、改造成本最低；但搜索栏没有完全回到「时钟 → 搜索」的两段式位置</span></div>
+      </div>
+    </article>
+
+    <!-- 06 -->
+    <article class="option opt6" data-opt="06">
+      <div class="op-head">
+        <div class="op-title">
+          <span class="op-num">06</span>
+          <h2>主区右上角日期徽章</h2>
+          <span class="op-tag blue">搜索栏恢复原位</span>
+        </div>
+        <p class="op-desc">日期移到主内容区右上角，作为固定徽章常驻；中央区域只保留时钟与搜索栏，恢复干净的居中轴线。</p>
+      </div>
+      <div class="mock">
+        <aside class="m-nav">
+          <div class="m-brand"><span class="m-logo">M</span><b>My Tab</b></div>
+          <div class="m-cat on">工作台</div>
+          <div class="m-cat">文档</div>
+          <div class="m-cat">设计</div>
+          <div class="m-cat">阅读</div>
+          <div class="m-spacer"></div>
+          <div class="m-addcat">＋ 新建分类</div>
+        </aside>
+        <div class="m-main">
+          <div class="m-trigger-wrap">
+            <button class="m-corner-badge cal-trigger" type="button" aria-haspopup="dialog" aria-expanded="false">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+                <path d="M3.5 9.5h17M8 3.5v3M16 3.5v3" />
+              </svg>
+              12月26日 周六
+            </button>
+            <div class="m-cal align-right" role="dialog" aria-label="日历" hidden></div>
+          </div>
+          <div class="m-clock">14:32</div>
+          <div class="m-searchrow">
+            <div class="m-search">
+              <svg class="sico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2.2" stroke-linecap="round">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-3.6-3.6" />
+              </svg>
+              <span class="m-ph">搜索或输入网址…</span>
+              <button class="m-sbtn" type="button">搜索</button>
+            </div>
+          </div>
+          <div class="m-links">
+            <div class="m-grp">
+              <h4>常用</h4>
+              <div class="m-link"><i class="i-blue">G</i>GitHub</div>
+              <div class="m-link"><i class="i-green">飞</i>飞书文档</div>
+              <div class="m-link"><i class="i-orange">语</i>语雀</div>
+              <div class="m-link"><i class="i-slate">N</i>Notion</div>
+              <div class="m-link"><i class="i-cyan">邮</i>邮箱</div>
+            </div>
+            <div class="m-grp">
+              <h4>设计</h4>
+              <div class="m-link"><i class="i-purple">F</i>Figma</div>
+              <div class="m-link"><i class="i-red">D</i>Dribbble</div>
+              <div class="m-link"><i class="i-cyan">A</i>Awwwards</div>
+              <div class="m-link"><i class="i-blue">Be</i>Behance</div>
+              <div class="m-link"><i class="i-orange">站</i>站酷</div>
+            </div>
+            <div class="m-grp">
+              <h4>阅读</h4>
+              <div class="m-link"><i class="i-slate">H</i>Hacker News</div>
+              <div class="m-link"><i class="i-blue">掘</i>掘金</div>
+              <div class="m-link"><i class="i-green">少</i>少数派</div>
+              <div class="m-link"><i class="i-purple">R</i>Readwise</div>
+              <div class="m-link"><i class="i-red">即</i>即刻</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="op-foot">
+        <div class="kv"><b>搜索栏</b><span>恢复原位；中央区域完全回到「时钟 + 搜索」的原始层次</span></div>
+        <div class="kv"><b>取舍</b><span>日期移到右上角后视线需要偏移，和时钟的关联变弱；角落徽章在宽屏下离中心较远</span></div>
+      </div>
+    </article>
+
+    <!-- 07 -->
+    <article class="option opt7" data-opt="07">
+      <div class="op-head">
+        <div class="op-title">
+          <span class="op-num">07</span>
+          <h2>侧栏底部日历入口</h2>
+          <span class="op-tag blue">主区最干净</span>
+        </div>
+        <p class="op-desc">日期与日历入口收纳进左侧栏底部，成为常驻导航项；主内容区只保留时钟与搜索栏，顶部完全不再出现日期。</p>
+      </div>
+      <div class="mock">
+        <aside class="m-nav">
+          <div class="m-brand"><span class="m-logo">M</span><b>My Tab</b></div>
+          <div class="m-cat on">工作台</div>
+          <div class="m-cat">文档</div>
+          <div class="m-cat">设计</div>
+          <div class="m-cat">阅读</div>
+          <div class="m-spacer"></div>
+          <div class="m-addcat">＋ 新建分类</div>
+          <div class="m-sidecal-wrap">
+            <button class="m-sidecal cal-trigger" type="button" aria-haspopup="dialog" aria-expanded="false">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+                <path d="M3.5 9.5h17M8 3.5v3M16 3.5v3" />
+              </svg>
+              12月26日
+            </button>
+            <div class="m-cal" role="dialog" aria-label="日历" hidden></div>
+          </div>
+        </aside>
+        <div class="m-main">
+          <div class="m-clock">14:32</div>
+          <div class="m-searchrow">
+            <div class="m-search">
+              <svg class="sico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2.2" stroke-linecap="round">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-3.6-3.6" />
+              </svg>
+              <span class="m-ph">搜索或输入网址…</span>
+              <button class="m-sbtn" type="button">搜索</button>
+            </div>
+          </div>
+          <div class="m-links">
+            <div class="m-grp">
+              <h4>常用</h4>
+              <div class="m-link"><i class="i-blue">G</i>GitHub</div>
+              <div class="m-link"><i class="i-green">飞</i>飞书文档</div>
+              <div class="m-link"><i class="i-orange">语</i>语雀</div>
+              <div class="m-link"><i class="i-slate">N</i>Notion</div>
+              <div class="m-link"><i class="i-cyan">邮</i>邮箱</div>
+            </div>
+            <div class="m-grp">
+              <h4>设计</h4>
+              <div class="m-link"><i class="i-purple">F</i>Figma</div>
+              <div class="m-link"><i class="i-red">D</i>Dribbble</div>
+              <div class="m-link"><i class="i-cyan">A</i>Awwwards</div>
+              <div class="m-link"><i class="i-blue">Be</i>Behance</div>
+              <div class="m-link"><i class="i-orange">站</i>站酷</div>
+            </div>
+            <div class="m-grp">
+              <h4>阅读</h4>
+              <div class="m-link"><i class="i-slate">H</i>Hacker News</div>
+              <div class="m-link"><i class="i-blue">掘</i>掘金</div>
+              <div class="m-link"><i class="i-green">少</i>少数派</div>
+              <div class="m-link"><i class="i-purple">R</i>Readwise</div>
+              <div class="m-link"><i class="i-red">即</i>即刻</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="op-foot">
+        <div class="kv"><b>搜索栏</b><span>完全恢复原始位置；主内容区与未加日历前一致</span></div>
+        <div class="kv"><b>取舍</b><span>侧栏收起时日期入口会一并隐藏，需要另给收起态保留一个入口；日期不再靠近时钟</span></div>
+      </div>
+    </article>
+
+    <!-- 08 -->
+    <article class="option opt8" data-opt="08">
+      <div class="op-head">
+        <div class="op-title">
+          <span class="op-num">08</span>
+          <h2>右下角悬浮日历按钮</h2>
+          <span class="op-tag blue">搜索栏恢复原位</span>
+        </div>
+        <p class="op-desc">把日历并入右下角悬浮按钮组（与收集箱同区域），做成日期胶囊 FAB，点击向上展开日历；主区保持原样。</p>
+      </div>
+      <div class="mock">
+        <aside class="m-nav">
+          <div class="m-brand"><span class="m-logo">M</span><b>My Tab</b></div>
+          <div class="m-cat on">工作台</div>
+          <div class="m-cat">文档</div>
+          <div class="m-cat">设计</div>
+          <div class="m-cat">阅读</div>
+          <div class="m-spacer"></div>
+          <div class="m-addcat">＋ 新建分类</div>
+        </aside>
+        <div class="m-main">
+          <div class="m-clock">14:32</div>
+          <div class="m-searchrow">
+            <div class="m-search">
+              <svg class="sico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2.2" stroke-linecap="round">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-3.6-3.6" />
+              </svg>
+              <span class="m-ph">搜索或输入网址…</span>
+              <button class="m-sbtn" type="button">搜索</button>
+            </div>
+          </div>
+          <div class="m-links">
+            <div class="m-grp">
+              <h4>常用</h4>
+              <div class="m-link"><i class="i-blue">G</i>GitHub</div>
+              <div class="m-link"><i class="i-green">飞</i>飞书文档</div>
+              <div class="m-link"><i class="i-orange">语</i>语雀</div>
+              <div class="m-link"><i class="i-slate">N</i>Notion</div>
+              <div class="m-link"><i class="i-cyan">邮</i>邮箱</div>
+            </div>
+            <div class="m-grp">
+              <h4>设计</h4>
+              <div class="m-link"><i class="i-purple">F</i>Figma</div>
+              <div class="m-link"><i class="i-red">D</i>Dribbble</div>
+              <div class="m-link"><i class="i-cyan">A</i>Awwwards</div>
+              <div class="m-link"><i class="i-blue">Be</i>Behance</div>
+              <div class="m-link"><i class="i-orange">站</i>站酷</div>
+            </div>
+            <div class="m-grp">
+              <h4>阅读</h4>
+              <div class="m-link"><i class="i-slate">H</i>Hacker News</div>
+              <div class="m-link"><i class="i-blue">掘</i>掘金</div>
+              <div class="m-link"><i class="i-green">少</i>少数派</div>
+              <div class="m-link"><i class="i-purple">R</i>Readwise</div>
+              <div class="m-link"><i class="i-red">即</i>即刻</div>
+            </div>
+          </div>
+          <div class="m-fabs">
+            <button class="m-fab" type="button" title="收集箱" aria-label="收集箱">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3.5 12.5 5.2 5.6A1.6 1.6 0 0 1 6.8 4.3h10.4a1.6 1.6 0 0 1 1.6 1.3l1.7 6.9" />
+                <path
+                  d="M3.5 12.5h4.2l1 2.1h6.6l1-2.1h4.2v5.3a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7z" />
+              </svg>
+            </button>
+            <div class="m-trigger-wrap" style="position:relative">
+              <button class="m-fab m-fab-date cal-trigger" type="button" aria-haspopup="dialog" aria-expanded="false">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+                  <path d="M3.5 9.5h17M8 3.5v3M16 3.5v3" />
+                </svg>
+                12/26 周六
+              </button>
+              <div class="m-cal" role="dialog" aria-label="日历" hidden></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="op-foot">
+        <div class="kv"><b>搜索栏</b><span>完全恢复原始位置；主区不增加任何顶部元素</span></div>
+        <div class="kv"><b>取舍</b><span>日期入口位于视觉右下角，和时钟分离最远；需要用户建立「右下角看日期」的习惯</span></div>
+      </div>
+    </article>
+
+    <!-- 09 -->
+    <article class="option opt9" data-opt="09">
+      <div class="op-head">
+        <div class="op-title">
+          <span class="op-num">09</span>
+          <h2>时钟 + 日期 + 搜索一体化卡片</h2>
+          <span class="op-tag">整体感更强</span>
+        </div>
+        <p class="op-desc">把时钟、日期和搜索收进同一张半透明「命令卡」：上排左时钟右日期，下排内嵌搜索框，三者成为一个整体模块。</p>
+      </div>
+      <div class="mock">
+        <aside class="m-nav">
+          <div class="m-brand"><span class="m-logo">M</span><b>My Tab</b></div>
+          <div class="m-cat on">工作台</div>
+          <div class="m-cat">文档</div>
+          <div class="m-cat">设计</div>
+          <div class="m-cat">阅读</div>
+          <div class="m-spacer"></div>
+          <div class="m-addcat">＋ 新建分类</div>
+        </aside>
+        <div class="m-main">
+          <div class="m-hub">
+            <div class="m-hub-top">
+              <div class="m-clock">14:32</div>
+              <div class="m-trigger-wrap" style="position:relative">
+                <button class="m-hub-date cal-trigger" type="button" aria-haspopup="dialog" aria-expanded="false">
+                  <span class="db"><i>周六</i><b>12月26日</b></span>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+                    <path d="M3.5 9.5h17M8 3.5v3M16 3.5v3" />
+                  </svg>
+                </button>
+                <div class="m-cal align-right" role="dialog" aria-label="日历" hidden></div>
+              </div>
+            </div>
+            <div class="m-search">
+              <svg class="sico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2.2" stroke-linecap="round">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-3.6-3.6" />
+              </svg>
+              <span class="m-ph">搜索或输入网址…</span>
+              <button class="m-sbtn" type="button">搜索</button>
+            </div>
+          </div>
+          <div class="m-links">
+            <div class="m-grp">
+              <h4>常用</h4>
+              <div class="m-link"><i class="i-blue">G</i>GitHub</div>
+              <div class="m-link"><i class="i-green">飞</i>飞书文档</div>
+              <div class="m-link"><i class="i-orange">语</i>语雀</div>
+              <div class="m-link"><i class="i-slate">N</i>Notion</div>
+              <div class="m-link"><i class="i-cyan">邮</i>邮箱</div>
+            </div>
+            <div class="m-grp">
+              <h4>设计</h4>
+              <div class="m-link"><i class="i-purple">F</i>Figma</div>
+              <div class="m-link"><i class="i-red">D</i>Dribbble</div>
+              <div class="m-link"><i class="i-cyan">A</i>Awwwards</div>
+              <div class="m-link"><i class="i-blue">Be</i>Behance</div>
+              <div class="m-link"><i class="i-orange">站</i>站酷</div>
+            </div>
+            <div class="m-grp">
+              <h4>阅读</h4>
+              <div class="m-link"><i class="i-slate">H</i>Hacker News</div>
+              <div class="m-link"><i class="i-blue">掘</i>掘金</div>
+              <div class="m-link"><i class="i-green">少</i>少数派</div>
+              <div class="m-link"><i class="i-purple">R</i>Readwise</div>
+              <div class="m-link"><i class="i-red">即</i>即刻</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="op-foot">
+        <div class="kv"><b>搜索栏</b><span>搜索框被卡片收拢，整体视觉重心上移，不再有悬空下垂感</span></div>
+        <div class="kv"><b>取舍</b><span>改动最大，顶部多了一层卡片容器；需要同步调整搜索历史下拉、壁纸对比和移动端卡片宽度</span></div>
+      </div>
+    </article>
+
+    <!-- 10 -->
+    <article class="option opt10" data-opt="10">
+      <div class="op-head">
+        <div class="op-title">
+          <span class="op-num">10</span>
+          <h2>搜索框顶部标签式日期</h2>
+          <span class="op-tag blue">零纵向占位</span>
+        </div>
+        <p class="op-desc">日期做成一个小标签，像文件夹页签一样贴在搜索框上沿，悬浮于缝隙中；搜索栏位置与未加日历时完全一致。</p>
+      </div>
+      <div class="mock">
+        <aside class="m-nav">
+          <div class="m-brand"><span class="m-logo">M</span><b>My Tab</b></div>
+          <div class="m-cat on">工作台</div>
+          <div class="m-cat">文档</div>
+          <div class="m-cat">设计</div>
+          <div class="m-cat">阅读</div>
+          <div class="m-spacer"></div>
+          <div class="m-addcat">＋ 新建分类</div>
+        </aside>
+        <div class="m-main">
+          <div class="m-clock">14:32</div>
+          <div class="m-tabwrap">
+            <div class="m-trigger-wrap" style="position:absolute; top:-11px; left:14px; z-index:4">
+              <button class="m-tab cal-trigger" type="button" aria-haspopup="dialog" aria-expanded="false"
+                style="position:static">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+                  <path d="M3.5 9.5h17M8 3.5v3M16 3.5v3" />
+                </svg>
+                12月26日 周六
+              </button>
+              <div class="m-cal align-left" role="dialog" aria-label="日历" hidden></div>
+            </div>
+            <div class="m-searchrow">
+              <div class="m-search">
+                <svg class="sico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2.2" stroke-linecap="round">
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="M20 20l-3.6-3.6" />
+                </svg>
+                <span class="m-ph">搜索或输入网址…</span>
+                <button class="m-sbtn" type="button">搜索</button>
+              </div>
+            </div>
+          </div>
+          <div class="m-links">
+            <div class="m-grp">
+              <h4>常用</h4>
+              <div class="m-link"><i class="i-blue">G</i>GitHub</div>
+              <div class="m-link"><i class="i-green">飞</i>飞书文档</div>
+              <div class="m-link"><i class="i-orange">语</i>语雀</div>
+              <div class="m-link"><i class="i-slate">N</i>Notion</div>
+              <div class="m-link"><i class="i-cyan">邮</i>邮箱</div>
+            </div>
+            <div class="m-grp">
+              <h4>设计</h4>
+              <div class="m-link"><i class="i-purple">F</i>Figma</div>
+              <div class="m-link"><i class="i-red">D</i>Dribbble</div>
+              <div class="m-link"><i class="i-cyan">A</i>Awwwards</div>
+              <div class="m-link"><i class="i-blue">Be</i>Behance</div>
+              <div class="m-link"><i class="i-orange">站</i>站酷</div>
+            </div>
+            <div class="m-grp">
+              <h4>阅读</h4>
+              <div class="m-link"><i class="i-slate">H</i>Hacker News</div>
+              <div class="m-link"><i class="i-blue">掘</i>掘金</div>
+              <div class="m-link"><i class="i-green">少</i>少数派</div>
+              <div class="m-link"><i class="i-purple">R</i>Readwise</div>
+              <div class="m-link"><i class="i-red">即</i>即刻</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="op-foot">
+        <div class="kv"><b>搜索栏</b><span>位置与未加日历前完全一致（0 额外高度），时钟 → 搜索间距保持原始节奏</span></div>
+        <div class="kv"><b>取舍</b><span>小标签需要与搜索框上沿保持足够间距，避免与时钟视觉拥挤；点击热区略小于常规胶囊</span></div>
+      </div>
+    </article>
+  </main>
+
+  <script>
+    (function () {
+      // 2026 年 12 月日历（周一开始），今天 26 日
+      const YEAR = 2026;
+      const MONTH = 12; // 1-based
+      const TODAY = 26;
+
+      function buildCalendarGrid() {
+        const firstDay = new Date(YEAR, MONTH - 1, 1);
+        // JS: 0=周日 ... 6=周六 -> 转为周一起始
+        const offset = (firstDay.getDay() + 6) % 7;
+        const daysInMonth = new Date(YEAR, MONTH, 0).getDate();
+        const prevMonthDays = new Date(YEAR, MONTH - 1, 0).getDate();
+        const cells = [];
+        for (let i = offset - 1; i >= 0; i--) {
+          cells.push({ day: prevMonthDays - i, other: true });
+        }
+        for (let d = 1; d <= daysInMonth; d++) {
+          cells.push({ day: d, other: false });
+        }
+        while (cells.length % 7 !== 0) {
+          cells.push({ day: cells.length - offset - daysInMonth + 1, other: true });
+        }
+        return cells;
+      }
+
+      function calendarHTML() {
+        const cells = buildCalendarGrid();
+        const weekNames = ['一', '二', '三', '四', '五', '六', '日'];
+        const dayHTML = cells.map((c) => {
+          const col = (cells.indexOf(c)) % 7;
+          const weekend = col >= 5 ? ' weekend' : '';
+          const today = !c.other && c.day === TODAY ? ' today' : '';
+          return `<button class="cal-day${c.other ? ' other' : ''}${weekend}${today}" type="button">${c.day}</button>`;
+        }).join('');
+
+        return `
+          <div class="cal-head">
+            <button class="cal-nav" type="button" aria-label="上个月">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5 8 12l6.5 6.5" /></svg>
+            </button>
+            <div class="cal-title"><span>2026年</span><b>12月</b></div>
+            <button class="cal-nav" type="button" aria-label="下个月">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5 16 12l-6.5 6.5" /></svg>
+            </button>
+          </div>
+          <div class="cal-week">${weekNames.map((w) => `<span>${w}</span>`).join('')}</div>
+          <div class="cal-grid">${dayHTML}</div>
+          <div class="cal-foot">
+            <span>12月26日 · 周六</span>
+            <button class="cal-today-btn" type="button">回到今天</button>
+          </div>
+        `;
+      }
+
+      function closeAll(except) {
+        document.querySelectorAll('.m-cal').forEach((cal) => {
+          if (cal === except) return;
+          cal.hidden = true;
+          const wrap = cal.parentElement;
+          const btn = wrap && wrap.querySelector('.cal-trigger');
+          if (btn) btn.setAttribute('aria-expanded', 'false');
+        });
+      }
+
+      // 渲染每个预览的日历内容
+      document.querySelectorAll('.m-cal').forEach((cal) => {
+        cal.innerHTML = calendarHTML();
+      });
+
+      // 展开 / 收起
+      document.querySelectorAll('.cal-trigger').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const wrap = btn.closest('.m-trigger-wrap, .m-sidecal-wrap');
+          const cal = wrap && wrap.querySelector('.m-cal');
+          if (!cal) return;
+          const willOpen = cal.hidden;
+          closeAll(willOpen ? cal : null);
+          cal.hidden = !willOpen;
+          btn.setAttribute('aria-expanded', String(willOpen));
+        });
+      });
+
+      // 弹层内部点击不关闭
+      document.querySelectorAll('.m-cal').forEach((cal) => {
+        cal.addEventListener('click', (e) => e.stopPropagation());
+      });
+
+      // 点击空白 / Esc 关闭
+      document.addEventListener('click', () => closeAll(null));
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeAll(null);
+      });
+    })();
+  </script>
+</body>
+
+</html>
