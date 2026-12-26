@@ -53,7 +53,8 @@ const DEFAULTS = {
   updateLatestVersion: "",
   updateLatestTag: "",
   updateLatestUrl: "",
-  updateLatestDate: ""
+  updateLatestDate: "",
+  updateLastManualCheck: 0
 };
 
 let prefs = { ...DEFAULTS };
@@ -248,6 +249,8 @@ const updateNotesLink = document.getElementById("updateNotesLink");
 const UPDATE_RELEASES_URL = "https://github.com/anthonyzhao-4926/my_tab/releases";
 const UPDATE_CHECK_INTERVAL = 24 * 60 * 60 * 1000;
 const UPDATE_AUTO_DELAY = 1600;
+const UPDATE_MANUAL_COOLDOWN = 30 * 1000;
+const UPDATE_LOCK_NAME = "mytab.update-check.v1";
 
 let updateChecking = false;
 let updateUpgrading = false;
@@ -322,36 +325,75 @@ function saveUpdateInfo(rel) {
   savePrefs();
 }
 
+async function runWithUpdateLock(task) {
+  if (typeof navigator !== "undefined" && navigator.locks &&
+    typeof navigator.locks.request === "function") {
+    let ran = false;
+    try {
+      await navigator.locks.request(UPDATE_LOCK_NAME, { ifAvailable: true }, async lock => {
+        if (!lock) return;
+        ran = true;
+        await task();
+      });
+      return ran;
+    } catch (e) {
+      if (ran) return true;
+    }
+  }
+  await task();
+  return true;
+}
+
 async function checkForUpdate({ manual = false } = {}) {
   if (updateChecking || updateUpgrading) return;
   if (typeof Updater === "undefined") {
     if (manual) setUpdateStatus("更新模块未加载", "err");
     return;
   }
+  if (manual) {
+    const lastManual = Number(prefs.updateLastManualCheck) || 0;
+    const remain = UPDATE_MANUAL_COOLDOWN - (Date.now() - lastManual);
+    if (remain > 0) {
+      setUpdateStatus(`检查太频繁，请 ${Math.ceil(remain / 1000)} 秒后再试`, "busy");
+      return;
+    }
+  }
   updateChecking = true;
   if (btnCheckUpdate) {
     btnCheckUpdate.disabled = true;
     btnCheckUpdate.textContent = "检查中…";
   }
-  if (manual) setUpdateStatus("正在检查最新版本…", "busy");
-  try {
-    const rel = await Updater.checkLatest();
-    saveUpdateInfo(rel);
-    renderUpdateIndicator();
-    if (hasNewerVersion()) {
-      setUpdateStatus(`发现新版本 v${rel.version}，可一键升级`, "new");
-    } else if (manual) {
-      setUpdateStatus(`已是最新版本 v${appVersion()}`, "ok");
-    } else if (updateStatusEl && updateStatusEl.classList.contains("new")) {
-      setUpdateStatus("检查是否有新版本", "");
-    }
-  } catch (err) {
-    /* 自动检查失败保持静默；记录本次尝试时间，避免每次打开新标签页都请求 */
-    prefs.updateLastCheck = Date.now();
-    savePrefs();
+  const task = async () => {
     if (manual) {
-      const msg = (err && err.message) ? err.message : "网络异常";
-      setUpdateStatus("检查更新失败：" + msg, "err");
+      prefs.updateLastManualCheck = Date.now();
+      savePrefs();
+      setUpdateStatus("正在检查最新版本…", "busy");
+    }
+    try {
+      const rel = await Updater.checkLatest();
+      saveUpdateInfo(rel);
+      renderUpdateIndicator();
+      if (hasNewerVersion()) {
+        setUpdateStatus(`发现新版本 v${rel.version}，可一键升级`, "new");
+      } else if (manual) {
+        setUpdateStatus(`已是最新版本 v${appVersion()}`, "ok");
+      } else if (updateStatusEl && updateStatusEl.classList.contains("new")) {
+        setUpdateStatus("检查是否有新版本", "");
+      }
+    } catch (err) {
+      /* 自动检查失败保持静默；记录本次尝试时间，避免每次打开新标签页都请求 */
+      prefs.updateLastCheck = Date.now();
+      savePrefs();
+      if (manual) {
+        const msg = (err && err.message) ? err.message : "网络异常";
+        setUpdateStatus("检查更新失败：" + msg, "err");
+      }
+    }
+  };
+  try {
+    const ran = await runWithUpdateLock(task);
+    if (!ran && manual) {
+      setUpdateStatus("其他标签页正在检查更新，请稍候", "busy");
     }
   } finally {
     updateChecking = false;
