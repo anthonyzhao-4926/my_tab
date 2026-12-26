@@ -1,0 +1,1494 @@
+<!doctype html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>新标签页 · 工作台 · 方案 03 全屏预览</title>
+  <style>
+    :root {
+      --ink: #182433;
+      --ink-2: #566475;
+      --ink-3: #94a2b3;
+      --line: rgba(24, 44, 74, .11);
+      --soft: rgba(37, 99, 235, .05);
+      --accent: #2563eb;
+      --rail: 152px;
+      --colw: 220px;
+      --gap: 16px;
+      --stagew: 1164px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+        "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background: #fff;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button,
+    input {
+      font-family: inherit;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    /* ================= 背景壁纸 ================= */
+    #bg {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      background:
+        radial-gradient(1100px 680px at 82% 6%, rgba(255, 255, 255, .72) 0%, rgba(255, 255, 255, 0) 62%),
+        radial-gradient(900px 620px at 8% 96%, rgba(190, 210, 240, .55) 0%, rgba(190, 210, 240, 0) 65%),
+        radial-gradient(700px 500px at 55% 45%, rgba(255, 255, 255, .45) 0%, rgba(255, 255, 255, 0) 70%),
+        linear-gradient(158deg, #f0f5fc 0%, #e4edf9 42%, #dbe7f6 100%);
+      overflow: hidden;
+    }
+
+    #bg::before,
+    #bg::after {
+      content: "";
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(6px);
+      pointer-events: none;
+    }
+
+    #bg::before {
+      width: 44vw;
+      height: 44vw;
+      right: -14vw;
+      bottom: -20vw;
+      background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, .55), rgba(196, 214, 243, .18) 55%, transparent 72%);
+    }
+
+    #bg::after {
+      width: 34vw;
+      height: 34vw;
+      left: -10vw;
+      top: -14vw;
+      background: radial-gradient(circle at 60% 60%, rgba(255, 255, 255, .6), rgba(204, 220, 247, .16) 55%, transparent 72%);
+    }
+
+    /* ================= 布局骨架 ================= */
+    .layout {
+      display: grid;
+      grid-template-columns: var(--rail) minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    .layout>* {
+      min-width: 0;
+    }
+
+    /* ================= 左侧栏 ================= */
+    .nav {
+      position: sticky;
+      top: 0;
+      align-self: start;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 18px 10px 16px;
+      border-right: 1px solid var(--line);
+      background: rgba(255, 255, 255, .64);
+      backdrop-filter: blur(22px) saturate(165%);
+      -webkit-backdrop-filter: blur(22px) saturate(165%);
+      overflow: hidden;
+    }
+
+    .navhead {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 2px 12px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 10px;
+    }
+
+    .navhead .m {
+      width: 26px;
+      height: 26px;
+      flex: none;
+      border-radius: 7px;
+      overflow: hidden;
+      box-shadow: 0 2px 6px -2px rgba(37, 99, 235, .45);
+    }
+
+    .navhead .m img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+    }
+
+    .navhead .ttl {
+      min-width: 0;
+      line-height: 1.2;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .navhead .ttl b {
+      display: block;
+      font-size: 12px;
+      font-weight: 650;
+      letter-spacing: -.01em;
+      white-space: nowrap;
+    }
+
+    .navhead .ttl span {
+      display: block;
+      font-size: 8px;
+      color: var(--ink-3);
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      margin-top: 2px;
+      white-space: nowrap;
+    }
+
+    .collapse {
+      flex: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      cursor: pointer;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, .7);
+      color: var(--ink-2);
+      display: grid;
+      place-items: center;
+      font-size: 10px;
+      line-height: 1;
+      padding: 0;
+      transition: .16s;
+    }
+
+    .collapse:hover {
+      background: #fff;
+      color: var(--ink);
+    }
+
+    .nav ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .nav li button.cat {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 0;
+      background: none;
+      cursor: pointer;
+      padding: 7px 8px;
+      border-radius: 8px;
+      color: var(--ink-2);
+      font-size: 12px;
+      transition: .16s;
+      user-select: none;
+    }
+
+    .nav li button.cat .ic {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      flex: none;
+      display: grid;
+      place-items: center;
+      background: var(--soft);
+      font-size: 10px;
+      font-weight: 650;
+      color: var(--ink-2);
+      transition: .16s;
+    }
+
+    .nav li button.cat .nm {
+      flex: 1;
+      min-width: 0;
+      text-align: left;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .nav li button.cat:hover {
+      background: var(--soft);
+      color: var(--ink);
+    }
+
+    .nav li button.cat.on {
+      background: rgba(37, 99, 235, .1);
+      color: var(--accent);
+    }
+
+    .nav li button.cat.on .ic {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .nav .addcat {
+      margin-top: 6px;
+      width: 100%;
+      border: 1px dashed var(--line);
+      background: none;
+      border-radius: 8px;
+      padding: 6px;
+      font-size: 11px;
+      color: var(--ink-3);
+      cursor: pointer;
+      transition: .16s;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .nav .addcat:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(37, 99, 235, .05);
+    }
+
+    /* ================= 主区 ================= */
+    .main {
+      grid-column: 2;
+      display: flex;
+      flex-direction: column;
+      padding: 22px clamp(16px, 3vw, 40px) 60px;
+    }
+
+    .topbar {
+      flex: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      position: relative;
+      z-index: 20;
+    }
+
+    /* ---- 方案 03：时钟 + 右侧竖排日期块 ---- */
+    .clockrow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+    }
+
+    .now .t {
+      font-size: 82px;
+      font-weight: 300;
+      letter-spacing: -.035em;
+      line-height: 1;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .datewrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .dateblock {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 12px 6px 16px;
+      border: 0;
+      border-left: 1px solid rgba(24, 44, 74, .14);
+      border-radius: 0 12px 12px 0;
+      background: transparent;
+      color: var(--ink);
+      text-align: left;
+      line-height: 1.15;
+      cursor: pointer;
+      transition: background .18s, box-shadow .18s;
+    }
+
+    .dateblock .db {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .dateblock .db i {
+      font-style: normal;
+      color: var(--ink-3);
+      font-size: 11.5px;
+      font-weight: 520;
+      letter-spacing: .08em;
+    }
+
+    .dateblock .db b {
+      font-size: 17px;
+      font-weight: 650;
+      letter-spacing: -.01em;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .dateblock svg {
+      color: var(--ink-3);
+      flex: none;
+      transition: color .18s;
+    }
+
+    .dateblock:hover,
+    .dateblock[aria-expanded="true"] {
+      background: rgba(255, 255, 255, .72);
+      box-shadow: 0 8px 22px -16px rgba(24, 44, 74, .38);
+    }
+
+    .dateblock:hover svg,
+    .dateblock[aria-expanded="true"] svg {
+      color: var(--accent);
+    }
+
+    .dateblock:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, .16);
+      background: rgba(255, 255, 255, .72);
+    }
+
+    /* 日历弹层 */
+    .calpop {
+      position: absolute;
+      top: calc(100% + 18px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 140;
+      width: 380px;
+      max-width: calc(100vw - 28px);
+      padding: 18px 18px 14px;
+      border-radius: 21px;
+      background: rgba(255, 255, 255, .95);
+      border: 1px solid rgba(255, 255, 255, .85);
+      box-shadow:
+        0 28px 64px -24px rgba(15, 32, 60, .42),
+        0 10px 24px -14px rgba(15, 32, 60, .2),
+        inset 0 1px 0 rgba(255, 255, 255, .95);
+      backdrop-filter: blur(26px) saturate(180%);
+      -webkit-backdrop-filter: blur(26px) saturate(180%);
+      text-align: left;
+    }
+
+    .calpop:not([hidden]) {
+      animation: calPop .22s cubic-bezier(.2, .8, .2, 1);
+    }
+
+    @keyframes calPop {
+      from {
+        opacity: 0;
+        transform: translateX(-50%) translateY(-8px) scale(.96);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0) scale(1);
+      }
+    }
+
+    .calhead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding: 0 2px;
+    }
+
+    .caltitle {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 5px;
+      color: var(--ink);
+      letter-spacing: -.01em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .caltitle span {
+      color: var(--ink-3);
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+
+    .caltitle b {
+      color: var(--ink);
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .calnav {
+      width: 32px;
+      height: 32px;
+      flex: none;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--ink-2);
+      cursor: pointer;
+      transition: background .16s, color .16s, transform .12s;
+    }
+
+    .calnav:hover {
+      background: var(--soft);
+      color: var(--accent);
+    }
+
+    .calnav:active {
+      transform: scale(.92);
+    }
+
+    .calnav:focus-visible {
+      outline: none;
+      border-color: rgba(37, 99, 235, .4);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
+    }
+
+    .calweek {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 4px;
+      margin-bottom: 4px;
+    }
+
+    .calweek span {
+      height: 28px;
+      display: grid;
+      place-items: center;
+      color: var(--ink-3);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .02em;
+    }
+
+    .calgrid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 4px;
+    }
+
+    .calday {
+      position: relative;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: 0;
+      border-radius: 12px;
+      background: transparent;
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      transition: background .15s, color .15s, box-shadow .15s, transform .12s;
+    }
+
+    .calday:hover {
+      background: var(--soft);
+      color: var(--accent);
+    }
+
+    .calday:active {
+      transform: scale(.93);
+    }
+
+    .calday:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, .16);
+    }
+
+    .calday.other {
+      color: var(--ink-3);
+      opacity: .58;
+    }
+
+    .calday.other:hover {
+      opacity: 1;
+    }
+
+    .calday.weekend:not(.today):not(.selected) {
+      color: #74859c;
+    }
+
+    .calday.other.weekend {
+      color: var(--ink-3);
+    }
+
+    .calday.selected:not(.today) {
+      background: rgba(37, 99, 235, .1);
+      color: var(--accent);
+      font-weight: 650;
+      box-shadow: inset 0 0 0 1px rgba(37, 99, 235, .26);
+    }
+
+    .calday.today {
+      background: linear-gradient(145deg, #3b82f6, #2563eb);
+      color: #fff;
+      font-weight: 700;
+      box-shadow: 0 8px 18px -8px rgba(37, 99, 235, .75);
+    }
+
+    .calday.today:hover {
+      background: linear-gradient(145deg, #4b8df8, #2f6ff0);
+      color: #fff;
+    }
+
+    .calfoot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 13px;
+      padding-top: 11px;
+      border-top: 1px solid var(--line);
+    }
+
+    .calinfo {
+      min-width: 0;
+      color: var(--ink-2);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .caltodaybtn {
+      flex: none;
+      border: 0;
+      border-radius: 8px;
+      padding: 6px 11px;
+      background: var(--soft);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .16s, transform .12s;
+    }
+
+    .caltodaybtn:hover {
+      background: rgba(37, 99, 235, .12);
+    }
+
+    .caltodaybtn:active {
+      transform: scale(.96);
+    }
+
+    /* ================= 搜索栏 ================= */
+    .searchwrap {
+      position: relative;
+      width: min(680px, 100%);
+    }
+
+    .searchbar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 0 6px 0 14px;
+      height: 42px;
+      box-shadow: 0 1px 2px rgba(20, 42, 72, .05), 0 10px 26px -22px rgba(20, 42, 72, .45);
+      transition: .2s;
+    }
+
+    .searchbar:focus-within {
+      border-color: rgba(37, 99, 235, .4);
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, .09);
+    }
+
+    .searchbar svg {
+      color: var(--ink-3);
+      flex: none;
+    }
+
+    .searchbar input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      outline: 0;
+      background: none;
+      font-size: 13.5px;
+      color: var(--ink);
+      padding: 10px 0;
+    }
+
+    .searchbar input::placeholder {
+      color: var(--ink-3);
+    }
+
+    .searchbar button {
+      flex: none;
+      border: 0;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--accent);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 8px;
+      transition: .2s;
+    }
+
+    .searchbar button:hover {
+      filter: brightness(1.1);
+    }
+
+    /* ================= 内容区 ================= */
+    .stage {
+      width: 100%;
+      max-width: var(--stagew);
+      margin: 26px auto 0;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+
+    .flow {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--gap);
+      width: 100%;
+    }
+
+    .col {
+      flex: 1 1 0;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: var(--gap);
+    }
+
+    .blk {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      overflow: hidden;
+      box-shadow: 0 1px 2px rgba(20, 42, 72, .05), 0 12px 26px -22px rgba(20, 42, 72, .38);
+      transition: box-shadow .22s, border-color .22s;
+    }
+
+    .blk:hover {
+      border-color: rgba(20, 42, 72, .18);
+      box-shadow: 0 1px 2px rgba(17, 37, 66, .04), 0 20px 40px -26px rgba(17, 37, 66, .55);
+    }
+
+    .blk .bh {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 10px 4px;
+      background: rgba(20, 32, 48, .04);
+      border-bottom: 1px solid rgba(20, 32, 48, .07);
+      border-radius: 12px 12px 0 0;
+    }
+
+    .blk .bh i {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--tone, #3b82f6);
+      opacity: .85;
+      flex: none;
+    }
+
+    .blk .bh b {
+      flex: 1;
+      min-width: 0;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .015em;
+      color: #3c4d63;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .blk .bh .chev {
+      flex: none;
+      width: 18px;
+      height: 18px;
+      padding: 0;
+      border: 0;
+      border-radius: 5px;
+      background: none;
+      color: var(--ink-3);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: .15s;
+    }
+
+    .blk .bh .chev:hover {
+      background: rgba(20, 42, 72, .07);
+      color: var(--ink-2);
+    }
+
+    .blk.collapsed .bh {
+      border-bottom-color: transparent;
+      border-radius: 12px;
+    }
+
+    .blk.collapsed .chev {
+      transform: rotate(-90deg);
+    }
+
+    .blk.collapsed .items {
+      display: none;
+    }
+
+    .items {
+      padding: 4px 4px 5px;
+    }
+
+    .li {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+      padding: 6px 7px;
+      border-radius: 7px;
+      text-decoration: none;
+      color: inherit;
+      transition: background .14s;
+    }
+
+    .li:hover {
+      background: var(--soft);
+    }
+
+    .li .sq {
+      flex: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 5px;
+      display: grid;
+      place-items: center;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0;
+    }
+
+    .li .lb {
+      flex: 1;
+      min-width: 0;
+      font-size: 12.4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .t-blue {
+      background: rgba(59, 130, 246, .13);
+      color: #2563eb;
+    }
+
+    .t-green {
+      background: rgba(52, 168, 83, .13);
+      color: #1e8e3e;
+    }
+
+    .t-orange {
+      background: rgba(245, 158, 11, .14);
+      color: #c2740c;
+    }
+
+    .t-purple {
+      background: rgba(139, 92, 246, .14);
+      color: #7c3aed;
+    }
+
+    .t-red {
+      background: rgba(239, 68, 68, .12);
+      color: #dc2626;
+    }
+
+    .t-cyan {
+      background: rgba(6, 182, 212, .13);
+      color: #0891b2;
+    }
+
+    .t-slate {
+      background: rgba(100, 116, 139, .13);
+      color: #475569;
+    }
+
+    .t-pink {
+      background: rgba(236, 72, 153, .12);
+      color: #db2777;
+    }
+
+    .t-teal {
+      background: rgba(20, 184, 166, .13);
+      color: #0d9488;
+    }
+
+    /* ================= 右下角按钮组 ================= */
+    .fabs {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
+
+    .fab {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      border: 1px solid rgba(22, 42, 68, .1);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, .9);
+      color: #4d6076;
+      backdrop-filter: blur(18px) saturate(180%);
+      -webkit-backdrop-filter: blur(18px) saturate(180%);
+      cursor: pointer;
+      box-shadow: 0 6px 20px -10px rgba(17, 37, 66, .45);
+      transition: .2s;
+    }
+
+    .fab:hover {
+      background: #fff;
+      color: var(--ink);
+      transform: translateY(-1px);
+      box-shadow: 0 10px 26px -12px rgba(17, 37, 66, .5);
+    }
+
+    .fab svg {
+      width: 17px;
+      height: 17px;
+      stroke-width: 1.6;
+    }
+
+    /* ================= 响应式 ================= */
+    @media (max-width: 1180px) {
+      .flow {
+        flex-wrap: wrap;
+      }
+
+      .col {
+        flex: 1 1 260px;
+        max-width: calc(50% - 8px);
+      }
+    }
+
+    @media (max-width: 760px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .nav {
+        position: static;
+        height: auto;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+        padding: 12px 14px;
+      }
+
+      .navhead {
+        padding-bottom: 8px;
+        margin-bottom: 8px;
+      }
+
+      .nav ul {
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+
+      .nav li {
+        flex: 0 0 auto;
+      }
+
+      .nav li button.cat {
+        padding: 5px 8px;
+      }
+
+      .nav .addcat {
+        display: none;
+      }
+
+      .main {
+        grid-column: 1;
+        padding-top: 18px;
+      }
+
+      .clockrow {
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .now .t {
+        font-size: 56px;
+      }
+
+      .dateblock {
+        border-left: 0;
+        border-radius: 999px;
+        padding: 5px 12px;
+        background: rgba(255, 255, 255, .55);
+      }
+
+      .dateblock .db {
+        flex-direction: row;
+        align-items: baseline;
+        gap: 6px;
+      }
+
+      .dateblock .db i {
+        font-size: 11px;
+      }
+
+      .dateblock .db b {
+        font-size: 13px;
+      }
+
+      .dateblock svg {
+        width: 12px;
+        height: 12px;
+      }
+
+      .calpop {
+        width: 340px;
+        padding: 14px 13px 12px;
+      }
+
+      .calday {
+        height: 38px;
+        font-size: 13.5px;
+      }
+
+      .calweek span {
+        height: 26px;
+      }
+
+      .col {
+        flex: 1 1 100%;
+        max-width: 100%;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="bg"></div>
+
+  <div class="layout">
+    <aside class="nav">
+      <div class="navhead">
+        <div class="m"><img src="../icons/icon128.png" alt="" aria-hidden="true" /></div>
+        <div class="ttl"><b>My Tab</b><span>Workspace</span></div>
+        <button class="collapse" type="button" title="收起侧栏">‹</button>
+      </div>
+      <ul>
+        <li><button class="cat on" type="button"><span class="ic">我</span><span class="nm">我的主页</span></button></li>
+        <li><button class="cat" type="button"><span class="ic">工</span><span class="nm">工作</span></button></li>
+        <li><button class="cat" type="button"><span class="ic">资</span><span class="nm">资料库</span></button></li>
+        <li><button class="cat" type="button"><span class="ic">生</span><span class="nm">生活</span></button></li>
+      </ul>
+      <button class="addcat" type="button">＋ 新建分类</button>
+    </aside>
+
+    <main class="main">
+      <div class="topbar">
+        <div class="clockrow">
+          <div class="now">
+            <div class="t" id="hm">--:--</div>
+          </div>
+
+          <div class="datewrap">
+            <button class="dateblock" id="dateBtn" type="button" aria-haspopup="dialog" aria-expanded="false"
+              aria-controls="calendarPop" title="查看日历">
+              <span class="db">
+                <i id="dateWeek">--</i>
+                <b id="dateMain">--月--日</b>
+              </span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+                <path d="M3.5 9.5h17M8 3.5v3M16 3.5v3" />
+              </svg>
+            </button>
+
+            <div class="calpop" id="calendarPop" role="dialog" aria-label="日历" hidden>
+              <div class="calhead">
+                <button class="calnav" id="calPrev" type="button" aria-label="上个月">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M14.5 5.5 8 12l6.5 6.5" />
+                  </svg>
+                </button>
+                <div class="caltitle" id="calTitle">
+                  <span id="calYear">----年</span><b id="calMonth">--月</b>
+                </div>
+                <button class="calnav" id="calNext" type="button" aria-label="下个月">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M9.5 5.5 16 12l-6.5 6.5" />
+                  </svg>
+                </button>
+              </div>
+              <div class="calweek" aria-hidden="true">
+                <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+              </div>
+              <div class="calgrid" id="calGrid"></div>
+              <div class="calfoot">
+                <span class="calinfo" id="calInfo"></span>
+                <button class="caltodaybtn" id="calToday" type="button">回到今天</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="searchwrap">
+          <form class="searchbar" id="searchForm">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round">
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-3.6-3.6" />
+            </svg>
+            <input id="q" placeholder="搜索或输入网址…" autocomplete="off" spellcheck="false" />
+            <button type="submit">搜索</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="flow">
+          <!-- 第 1 列 -->
+          <div class="col">
+            <section class="blk" style="--tone:#3b82f6">
+              <div class="bh">
+                <i></i><b>常用</b>
+                <button class="chev" type="button" aria-label="折叠">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M6 9.5 12 15.5 18 9.5" />
+                  </svg>
+                </button>
+              </div>
+              <div class="items">
+                <a class="li" href="#"><span class="sq t-blue">飞</span><span class="lb">飞书</span></a>
+                <a class="li" href="#"><span class="sq t-red">G</span><span class="lb">Gmail</span></a>
+                <a class="li" href="#"><span class="sq t-slate">N</span><span class="lb">Notion</span></a>
+                <a class="li" href="#"><span class="sq t-green">格</span><span class="lb">JSON 格式化</span></a>
+                <a class="li" href="#"><span class="sq t-blue">1</span><span class="lb">1Password</span></a>
+                <a class="li" href="#"><span class="sq t-cyan">日</span><span class="lb">Google 日历</span></a>
+                <a class="li" href="#"><span class="sq t-purple">正</span><span class="lb">正则测试</span></a>
+                <a class="li" href="#"><span class="sq t-orange">G</span><span class="lb">Google Drive</span></a>
+              </div>
+            </section>
+
+            <section class="blk" style="--tone:#14b8a6">
+              <div class="bh">
+                <i></i><b>阅读</b>
+                <button class="chev" type="button" aria-label="折叠">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M6 9.5 12 15.5 18 9.5" />
+                  </svg>
+                </button>
+              </div>
+              <div class="items">
+                <a class="li" href="#"><span class="sq t-green">少</span><span class="lb">少数派</span></a>
+                <a class="li" href="#"><span class="sq t-teal">H</span><span class="lb">Hacker News</span></a>
+                <a class="li" href="#"><span class="sq t-purple">V</span><span class="lb">V2EX</span></a>
+              </div>
+            </section>
+          </div>
+
+          <!-- 第 2 列 -->
+          <div class="col">
+            <section class="blk" style="--tone:#6366f1">
+              <div class="bh">
+                <i></i><b>协作</b>
+                <button class="chev" type="button" aria-label="折叠">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M6 9.5 12 15.5 18 9.5" />
+                  </svg>
+                </button>
+              </div>
+              <div class="items">
+                <a class="li" href="#"><span class="sq t-blue">飞</span><span class="lb">飞书文档</span></a>
+                <a class="li" href="#"><span class="sq t-cyan">腾</span><span class="lb">腾讯文档</span></a>
+                <a class="li" href="#"><span class="sq t-green">语</span><span class="lb">语雀</span></a>
+                <a class="li" href="#"><span class="sq t-orange">M</span><span class="lb">Miro</span></a>
+              </div>
+            </section>
+
+            <section class="blk" style="--tone:#8b5cf6">
+              <div class="bh">
+                <i></i><b>代码</b>
+                <button class="chev" type="button" aria-label="折叠">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M6 9.5 12 15.5 18 9.5" />
+                  </svg>
+                </button>
+              </div>
+              <div class="items">
+                <a class="li" href="#"><span class="sq t-slate">G</span><span class="lb">GitHub</span></a>
+                <a class="li" href="#"><span class="sq t-orange">G</span><span class="lb">GitLab</span></a>
+                <a class="li" href="#"><span class="sq t-slate">V</span><span class="lb">Vercel</span></a>
+                <a class="li" href="#"><span class="sq t-orange">C</span><span class="lb">Cloudflare</span></a>
+                <a class="li" href="#"><span class="sq t-pink">S</span><span class="lb">Sentry</span></a>
+              </div>
+            </section>
+          </div>
+
+          <!-- 第 3 列 -->
+          <div class="col">
+            <section class="blk collapsed" style="--tone:#ef4444">
+              <div class="bh">
+                <i></i><b>设计</b>
+                <button class="chev" type="button" aria-label="展开">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M6 9.5 12 15.5 18 9.5" />
+                  </svg>
+                </button>
+              </div>
+              <div class="items">
+                <a class="li" href="#"><span class="sq t-purple">F</span><span class="lb">Figma</span></a>
+                <a class="li" href="#"><span class="sq t-pink">D</span><span class="lb">Dribbble</span></a>
+                <a class="li" href="#"><span class="sq t-red">A</span><span class="lb">Awwwards</span></a>
+              </div>
+            </section>
+
+            <section class="blk" style="--tone:#0ea5e9">
+              <div class="bh">
+                <i></i><b>知识</b>
+                <button class="chev" type="button" aria-label="折叠">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M6 9.5 12 15.5 18 9.5" />
+                  </svg>
+                </button>
+              </div>
+              <div class="items">
+                <a class="li" href="#"><span class="sq t-blue">维</span><span class="lb">维基百科</span></a>
+                <a class="li" href="#"><span class="sq t-cyan">知</span><span class="lb">知乎</span></a>
+                <a class="li" href="#"><span class="sq t-blue">掘</span><span class="lb">掘金</span></a>
+                <a class="li" href="#"><span class="sq t-green">I</span><span class="lb">InfoQ</span></a>
+              </div>
+            </section>
+          </div>
+
+          <!-- 第 4 列 -->
+          <div class="col">
+            <section class="blk" style="--tone:#10b981">
+              <div class="bh">
+                <i></i><b>学习</b>
+                <button class="chev" type="button" aria-label="折叠">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M6 9.5 12 15.5 18 9.5" />
+                  </svg>
+                </button>
+              </div>
+              <div class="items">
+                <a class="li" href="#"><span class="sq t-blue">C</span><span class="lb">Coursera</span></a>
+                <a class="li" href="#"><span class="sq t-teal">极</span><span class="lb">极客时间</span></a>
+                <a class="li" href="#"><span class="sq t-green">M</span><span class="lb">MDN</span></a>
+              </div>
+            </section>
+          </div>
+
+          <!-- 第 5 列 -->
+          <div class="col">
+            <section class="blk" style="--tone:#8b5cf6">
+              <div class="bh">
+                <i></i><b>生活</b>
+                <button class="chev" type="button" aria-label="折叠">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M6 9.5 12 15.5 18 9.5" />
+                  </svg>
+                </button>
+              </div>
+              <div class="items">
+                <a class="li" href="#"><span class="sq t-green">高</span><span class="lb">高德地图</span></a>
+                <a class="li" href="#"><span class="sq t-orange">大</span><span class="lb">大众点评</span></a>
+                <a class="li" href="#"><span class="sq t-green">豆</span><span class="lb">豆瓣</span></a>
+                <a class="li" href="#"><span class="sq t-orange">下</span><span class="lb">下厨房</span></a>
+              </div>
+            </section>
+
+            <section class="blk" style="--tone:#f97316">
+              <div class="bh">
+                <i></i><b>影音</b>
+                <button class="chev" type="button" aria-label="折叠">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M6 9.5 12 15.5 18 9.5" />
+                  </svg>
+                </button>
+              </div>
+              <div class="items">
+                <a class="li" href="#"><span class="sq t-pink">B</span><span class="lb">Bilibili</span></a>
+                <a class="li" href="#"><span class="sq t-red">网</span><span class="lb">网易云音乐</span></a>
+                <a class="li" href="#"><span class="sq t-green">S</span><span class="lb">Spotify</span></a>
+                <a class="li" href="#"><span class="sq t-red">Y</span><span class="lb">YouTube</span></a>
+                <a class="li" href="#"><span class="sq t-pink">A</span><span class="lb">Apple Music</span></a>
+              </div>
+            </section>
+
+            <section class="blk collapsed" style="--tone:#3b82f6">
+              <div class="bh">
+                <i></i><b>英语</b>
+                <button class="chev" type="button" aria-label="展开">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M6 9.5 12 15.5 18 9.5" />
+                  </svg>
+                </button>
+              </div>
+              <div class="items">
+                <a class="li" href="#"><span class="sq t-blue">E</span><span class="lb">English</span></a>
+              </div>
+            </section>
+
+            <section class="blk collapsed" style="--tone:#f59e0b">
+              <div class="bh">
+                <i></i><b>灵感</b>
+                <button class="chev" type="button" aria-label="展开">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M6 9.5 12 15.5 18 9.5" />
+                  </svg>
+                </button>
+              </div>
+              <div class="items">
+                <a class="li" href="#"><span class="sq t-orange">灵</span><span class="lb">灵感</span></a>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div class="fabs">
+    <button class="fab" type="button" title="收集箱" aria-label="收集箱">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3.5 12.5 5.2 5.6A1.6 1.6 0 0 1 6.8 4.3h10.4a1.6 1.6 0 0 1 1.6 1.3l1.7 6.9" />
+        <path d="M3.5 12.5h4.2l1 2.1h6.6l1-2.1h4.2v5.3a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7z" />
+      </svg>
+    </button>
+
+    <button class="fab" type="button" title="设置" aria-label="设置">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+        stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3.2" />
+        <path
+          d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.56V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06A2 2 0 1 1 3.18 16.9l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1H2a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.56-1.1 1.7 1.7 0 0 0-.34-1.87l-.06-.06A2 2 0 1 1 6.1 3.18l.06.06a1.7 1.7 0 0 0 1.87.34H8a1.7 1.7 0 0 0 1-1.56V2a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V8a1.7 1.7 0 0 0 1.56 1H22a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+      </svg>
+    </button>
+  </div>
+
+  <script>
+    (function () {
+      const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+      const today = new Date();
+      const todayY = today.getFullYear();
+      const todayM = today.getMonth() + 1;
+      const todayD = today.getDate();
+
+      /* ---------- 时钟 ---------- */
+      const hmEl = document.getElementById('hm');
+      function tick() {
+        const now = new Date();
+        hmEl.textContent = String(now.getHours()).padStart(2, '0') + ':' +
+          String(now.getMinutes()).padStart(2, '0');
+      }
+      tick();
+      setInterval(tick, 1000);
+
+      /* ---------- 顶部日期块 ---------- */
+      document.getElementById('dateWeek').textContent = WEEK[today.getDay()];
+      document.getElementById('dateMain').textContent = todayM + '月' + todayD + '日';
+
+      /* ---------- 日历 ---------- */
+      const pop = document.getElementById('calendarPop');
+      const dateBtn = document.getElementById('dateBtn');
+      const calGrid = document.getElementById('calGrid');
+      const calYear = document.getElementById('calYear');
+      const calMonth = document.getElementById('calMonth');
+      const calInfo = document.getElementById('calInfo');
+
+      let viewY = todayY;
+      let viewM = todayM;
+      let selected = { y: todayY, m: todayM, d: todayD };
+
+      function buildCells(y, m) {
+        const first = new Date(y, m - 1, 1);
+        const offset = (first.getDay() + 6) % 7; // 周一起始
+        const daysInMonth = new Date(y, m, 0).getDate();
+        const prevDays = new Date(y, m - 1, 0).getDate();
+        const cells = [];
+        for (let i = offset - 1; i >= 0; i--) {
+          const d = prevDays - i;
+          const pm = m === 1 ? 12 : m - 1;
+          const py = m === 1 ? y - 1 : y;
+          cells.push({ y: py, m: pm, d, other: true });
+        }
+        for (let d = 1; d <= daysInMonth; d++) {
+          cells.push({ y, m, d, other: false });
+        }
+        let nd = 1;
+        const nm = m === 12 ? 1 : m + 1;
+        const ny = m === 12 ? y + 1 : y;
+        while (cells.length % 7 !== 0) {
+          cells.push({ y: ny, m: nm, d: nd++, other: true });
+        }
+        return cells;
+      }
+
+      function updateInfo() {
+        calInfo.textContent = `${selected.y}年${selected.m}月${selected.d}日 · ${WEEK[new Date(selected.y, selected.m - 1, selected.d).getDay()]}`;
+      }
+
+      function renderCalendar() {
+        calYear.textContent = viewY + '年';
+        calMonth.textContent = viewM + '月';
+        const cells = buildCells(viewY, viewM);
+        calGrid.innerHTML = cells.map((c, idx) => {
+          const col = idx % 7;
+          const classes = ['calday'];
+          if (c.other) classes.push('other');
+          if (col >= 5) classes.push('weekend');
+          const isToday = c.y === todayY && c.m === todayM && c.d === todayD;
+          const isSelected = c.y === selected.y && c.m === selected.m && c.d === selected.d;
+          if (isToday) classes.push('today');
+          else if (isSelected) classes.push('selected');
+          return `<button class="${classes.join(' ')}" type="button" data-y="${c.y}" data-m="${c.m}" data-d="${c.d}">${c.d}</button>`;
+        }).join('');
+        updateInfo();
+      }
+
+      calGrid.addEventListener('click', (e) => {
+        const btn = e.target.closest('.calday');
+        if (!btn) return;
+        const y = Number(btn.dataset.y);
+        const m = Number(btn.dataset.m);
+        const d = Number(btn.dataset.d);
+        selected = { y, m, d };
+        viewY = y;
+        viewM = m;
+        renderCalendar();
+      });
+
+      document.getElementById('calPrev').addEventListener('click', () => {
+        viewM--;
+        if (viewM < 1) { viewM = 12; viewY--; }
+        renderCalendar();
+      });
+
+      document.getElementById('calNext').addEventListener('click', () => {
+        viewM++;
+        if (viewM > 12) { viewM = 1; viewY++; }
+        renderCalendar();
+      });
+
+      document.getElementById('calToday').addEventListener('click', () => {
+        viewY = todayY;
+        viewM = todayM;
+        selected = { y: todayY, m: todayM, d: todayD };
+        renderCalendar();
+      });
+
+      function openCal() {
+        viewY = selected.y;
+        viewM = selected.m;
+        renderCalendar();
+        pop.hidden = false;
+        dateBtn.setAttribute('aria-expanded', 'true');
+      }
+
+      function closeCal() {
+        pop.hidden = true;
+        dateBtn.setAttribute('aria-expanded', 'false');
+      }
+
+      dateBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (pop.hidden) openCal();
+        else closeCal();
+      });
+
+      pop.addEventListener('click', (e) => e.stopPropagation());
+      document.addEventListener('click', closeCal);
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeCal();
+      });
+
+      /* ---------- 搜索框（预览不跳转） ---------- */
+      document.getElementById('searchForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+      });
+
+      /* ---------- 分组折叠 ---------- */
+      document.querySelectorAll('.blk .chev').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const blk = btn.closest('.blk');
+          blk.classList.toggle('collapsed');
+          btn.setAttribute('aria-label', blk.classList.contains('collapsed') ? '展开' : '折叠');
+        });
+      });
+
+      /* ---------- 侧栏分类切换（仅视觉） ---------- */
+      document.querySelectorAll('.nav button.cat').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.nav button.cat').forEach((b) => b.classList.remove('on'));
+          btn.classList.add('on');
+        });
+      });
+
+      /* ---------- 卡片链接不跳转 ---------- */
+      document.querySelectorAll('.li').forEach((a) => {
+        a.addEventListener('click', (e) => e.preventDefault());
+      });
+    })();
+  </script>
+</body>
+
+</html>
