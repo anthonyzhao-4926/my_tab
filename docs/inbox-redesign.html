@@ -727,26 +727,7 @@
       display: flex;
       align-items: center;
       gap: 8px;
-    }
-
-    .ehint {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      font-size: 10.5px;
-      color: var(--ink-3);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .ehint svg {
-      width: 11px;
-      height: 11px;
-      flex: none;
-      opacity: .55;
+      justify-content: flex-end;
     }
 
     .efacts {
@@ -1617,7 +1598,6 @@
         <div class="editbox">
           <textarea class="ef-text" rows="4" placeholder="文字或链接，可一次多条…">${esc(raw)}</textarea>
           <div class="efoot">
-            <span class="ehint">${I.link}<span>与第一次输入一致，保存后重新识别文字与链接</span></span>
             <div class="efacts">
               <button class="btn-ghost" data-act="edit-cancel">取消</button>
               <button class="btn-primary" data-act="edit-save">保存</button>
