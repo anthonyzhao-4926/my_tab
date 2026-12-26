@@ -568,10 +568,14 @@
     text-overflow: ellipsis;
   }
 
-  /* 时钟：仅显示时间，细体居中 */
+  /* 时钟与右侧日期：同一行垂直居中组合 */
   .now {
+    display: flex;
+    align-items: center;
+    gap: 18px;
     font-variant-numeric: tabular-nums;
     flex: none;
+    position: relative;
   }
 
   .now .t {
@@ -592,27 +596,48 @@
   .datewrap {
     position: relative;
     display: flex;
+    align-items: center;
     justify-content: center;
-    margin-top: 10px;
   }
 
   .datebtn {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    border: 1px solid transparent;
-    border-radius: 999px;
-    padding: 6px 12px;
+    gap: 10px;
+    border: 0;
+    border-left: 1px solid rgba(24, 44, 74, .14);
+    border-radius: 0 12px 12px 0;
+    padding: 6px 10px 6px 18px;
     background: transparent;
-    color: var(--ink-2);
+    color: var(--ink);
     font-family: inherit;
-    font-size: 15px;
-    font-weight: 500;
-    letter-spacing: .01em;
-    line-height: 1.25;
     font-variant-numeric: tabular-nums;
     cursor: pointer;
-    transition: background .18s, border-color .18s, color .18s, box-shadow .18s;
+    text-align: left;
+    transition: background .18s, color .18s, box-shadow .18s;
+  }
+
+  .dateinfo {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    line-height: 1.15;
+  }
+
+  .dateweek {
+    color: var(--ink-3);
+    font-size: 11.5px;
+    font-weight: 520;
+    letter-spacing: .08em;
+  }
+
+  .datemain {
+    color: var(--ink);
+    font-size: 17px;
+    font-weight: 650;
+    letter-spacing: -.01em;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
 
   .datebtn .dateico {
@@ -623,10 +648,7 @@
 
   .datebtn:hover,
   .datebtn[aria-expanded="true"] {
-    background: rgba(255, 255, 255, .78);
-    border-color: var(--line);
-    color: var(--ink);
-    box-shadow: 0 6px 18px -10px rgba(24, 44, 74, .35);
+    background: rgba(255, 255, 255, .66);
   }
 
   .datebtn:hover .dateico,
@@ -637,7 +659,7 @@
   .datebtn:focus-visible {
     outline: none;
     box-shadow: 0 0 0 4px rgba(37, 99, 235, .16);
-    border-color: rgba(37, 99, 235, .4);
+    background: rgba(255, 255, 255, .66);
     color: var(--ink);
   }
 
@@ -948,10 +970,32 @@
 
   @media (max-width:700px) {
     .datebtn {
-      font-size: 14px;
+      gap: 7px;
+      padding: 4px 8px 4px 12px;
+    }
+
+    .dateinfo {
+      gap: 3px;
+    }
+
+    .dateweek {
+      font-size: 10px;
+    }
+
+    .datemain {
+      font-size: 13px;
+    }
+
+    .now {
+      gap: 12px;
+    }
+
+    .datewrap {
+      position: static;
     }
 
     .calpop {
+      top: calc(100% + 15px);
       width: 340px;
       padding: 14px 13px 12px;
     }

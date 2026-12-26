@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>新标签页 · 工作台</title>
-  <link rel="stylesheet" href="newtab.css?v=2026122801" />
+  <link rel="stylesheet" href="newtab.css?v=2026122802" />
 </head>
 
 <body class="booting">
@@ -37,8 +37,11 @@
           <div class="datewrap">
             <button class="datebtn" id="dateBtn" type="button" aria-haspopup="dialog"
               aria-expanded="false" aria-controls="calendarPop" title="查看日历">
-              <span id="dateText">--月--日 星期-</span>
-              <svg class="dateico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              <span class="dateinfo">
+                <span class="dateweek" id="dateWeek">周-</span>
+                <span class="datemain" id="dateText">--月--日</span>
+              </span>
+              <svg class="dateico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
                 <path d="M3.5 9.5h17M8 3.5v3M16 3.5v3" />

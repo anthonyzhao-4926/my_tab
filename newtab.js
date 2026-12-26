@@ -3861,8 +3861,10 @@ Store.subscribe(scheduleAutoSync);
 
 /* ===================== 时钟 / 搜索 ===================== */
 const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
+const WEEKDAYS_SHORT = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 const dateBtnEl = document.getElementById("dateBtn");
 const dateTextEl = document.getElementById("dateText");
+const dateWeekEl = document.getElementById("dateWeek");
 const calendarPopEl = document.getElementById("calendarPop");
 const calYearEl = document.getElementById("calYear");
 const calMonthEl = document.getElementById("calMonth");
@@ -3888,7 +3890,7 @@ function startOfDay(d) {
 }
 
 function formatDateText(d) {
-  return (d.getMonth() + 1) + "月" + d.getDate() + "日 " + WEEKDAYS[d.getDay()];
+  return (d.getMonth() + 1) + "月" + d.getDate() + "日";
 }
 
 function formatDateFull(d) {
@@ -4051,6 +4053,7 @@ function tick() {
   if (key !== lastDateKey) {
     lastDateKey = key;
     dateTextEl.textContent = formatDateText(d);
+    if (dateWeekEl) dateWeekEl.textContent = WEEKDAYS_SHORT[d.getDay()];
     if (calOpen) renderCalendar();
   }
 }
