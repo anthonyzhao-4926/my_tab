@@ -239,6 +239,7 @@ function initSections() {
 const aboutVersionEl = document.getElementById("aboutVersion");
 const fabSettingsEl = document.getElementById("fab");
 const aboutUpdateEl = document.getElementById("aboutUpdate");
+const btnCoffeeEl = document.getElementById("btnCoffee");
 const updateStatusEl = document.getElementById("updateStatus");
 const updateActionsEl = document.getElementById("updateActions");
 const btnCheckUpdate = document.getElementById("btnCheckUpdate");
@@ -408,6 +409,7 @@ async function startUpgrade() {
 function initUpdateUI() {
   applyAboutVersion();
   renderUpdateIndicator();
+  if (btnCoffeeEl) btnCoffeeEl.onclick = openCoffeeDialog;
   if (btnCheckUpdate) btnCheckUpdate.onclick = () => checkForUpdate({ manual: true });
   if (btnUpgrade) btnUpgrade.onclick = startUpgrade;
   if (hasNewerVersion()) {
@@ -1369,6 +1371,25 @@ function closeDialog() {
   dlg.innerHTML = "";
 }
 mask?.addEventListener("mousedown", e => { if (e.target === mask) closeDialog(); });
+
+function openCoffeeDialog() {
+  dlg.className = "dlg coffeeDlg";
+  dlg.innerHTML = `
+      <div class="coffeeHead">
+        <div>
+          <h3>请作者喝咖啡</h3>
+          <span>感谢使用 My Tab</span>
+        </div>
+        <button type="button" class="coffeeClose" id="coffeeClose" aria-label="关闭">✕</button>
+      </div>
+      <div class="coffeeBody">
+        <img src="docs/赞赏码.png" alt="请作者喝咖啡赞赏码" />
+        <p>如果这个小工具帮到了你，欢迎请作者喝杯咖啡。</p>
+      </div>`;
+  mask.classList.add("open");
+  const closeBtn = dlg.querySelector("#coffeeClose");
+  if (closeBtn) closeBtn.onclick = closeDialog;
+}
 
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
