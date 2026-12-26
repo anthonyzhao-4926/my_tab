@@ -2841,14 +2841,11 @@
     line-height: 1.4;
     white-space: nowrap;
     cursor: pointer;
-    opacity: .82;
-    transition: color .16s, background .16s, opacity .16s;
+    transition: color .16s;
   }
 
   .aboutCoffee:hover {
     color: #b8860b;
-    background: rgba(217, 119, 6, .07);
-    opacity: 1;
   }
 
   .aboutCoffee:focus-visible {
