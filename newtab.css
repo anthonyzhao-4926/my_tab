@@ -2801,12 +2801,11 @@
     outline-offset: 2px;
   }
 
-  /* 作者与赞赏入口：低存在感，悬停时才稍微显现 */
+  /* 作者与赞赏入口：暖色小卡片，柔和但让人愿意点一下 */
   .aboutFoot {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
+    flex-direction: column;
+    gap: 7px;
     margin-top: 10px;
     padding: 0 2px;
   }
@@ -2827,38 +2826,105 @@
   }
 
   .aboutCoffee {
-    flex: none;
-    display: inline-flex;
+    width: 100%;
+    display: flex;
     align-items: center;
-    gap: 4px;
-    padding: 2px 0;
-    border: 0;
-    background: none;
-    color: var(--ink-3);
+    gap: 9px;
+    padding: 8px 10px;
+    border: 1px solid rgba(180, 121, 40, .18);
+    border-radius: 11px;
+    background: linear-gradient(135deg, rgba(255, 251, 243, .96) 0%, rgba(255, 246, 232, .92) 100%);
+    box-shadow:
+      0 1px 2px rgba(120, 80, 20, .04),
+      inset 0 1px 0 rgba(255, 255, 255, .86);
+    color: var(--ink);
     font-family: inherit;
-    font-size: 10.5px;
-    line-height: 1.4;
-    white-space: nowrap;
+    text-align: left;
     cursor: pointer;
-    opacity: .78;
-    transition: color .16s, opacity .16s;
+    transition: border-color .18s, background .18s, box-shadow .18s, transform .18s;
   }
 
-  .aboutCoffee svg {
+  .aboutCoffee:hover {
+    border-color: rgba(180, 121, 40, .34);
+    background: linear-gradient(135deg, #fffdf9 0%, #fff5e2 100%);
+    box-shadow:
+      0 8px 18px -12px rgba(150, 95, 20, .38),
+      inset 0 1px 0 #fff;
+    transform: translateY(-1px);
+  }
+
+  .aboutCoffee:active {
+    transform: translateY(0);
+  }
+
+  .aboutCoffee:focus-visible {
+    outline: 2px solid rgba(196, 132, 42, .45);
+    outline-offset: 2px;
+  }
+
+  .coffeeIcon {
     flex: none;
+    width: 28px;
+    height: 28px;
+    display: grid;
+    place-items: center;
+    border-radius: 9px;
+    background: rgba(217, 119, 6, .1);
+    color: #b45309;
+    transition: background .18s, color .18s;
+  }
+
+  .coffeeIcon svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .aboutCoffee:hover .coffeeIcon {
+    background: rgba(217, 119, 6, .16);
+    color: #9a4407;
+  }
+
+  .coffeeCopy {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    line-height: 1.25;
+  }
+
+  .coffeeCopy b {
+    font-size: 11.5px;
+    font-weight: 650;
+    letter-spacing: .01em;
+    color: #6b4a20;
+  }
+
+  .coffeeCopy i {
+    font-style: normal;
+    font-size: 9.5px;
+    color: #a58a63;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .coffeeArrow {
+    flex: none;
+    display: grid;
+    place-items: center;
+    color: #c0a680;
+    transition: transform .18s, color .18s;
+  }
+
+  .coffeeArrow svg {
     width: 12px;
     height: 12px;
   }
 
-  .aboutCoffee:hover {
-    color: var(--ink-2);
-    opacity: 1;
-  }
-
-  .aboutCoffee:focus-visible {
-    outline: 2px solid rgba(37, 99, 235, .35);
-    outline-offset: 2px;
-    border-radius: 4px;
+  .aboutCoffee:hover .coffeeArrow {
+    color: #b45309;
+    transform: translateX(2px);
   }
 
   /* 赞赏码弹窗 */

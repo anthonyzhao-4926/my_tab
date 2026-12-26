@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>新标签页 · 工作台</title>
-  <link rel="stylesheet" href="newtab.css?v=2026122803" />
+  <link rel="stylesheet" href="newtab.css?v=2026122804" />
 </head>
 
 <body class="booting">
@@ -357,15 +357,26 @@
           </a>
         </div>
         <div class="aboutFoot">
-          <span class="aboutAuthor">作者：<b>Anthonyzhao</b></span>
+          <div class="aboutAuthor">作者：<b>Anthonyzhao</b></div>
           <button type="button" class="aboutCoffee" id="btnCoffee" title="请作者喝咖啡">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z" />
-              <path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16" />
-              <path d="M8 5.5c0-.8.6-1.2.6-2M11.5 5.5c0-.8.6-1.2.6-2" />
-            </svg>
-            请作者喝咖啡
+            <span class="coffeeIcon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z" />
+                <path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16" />
+                <path d="M8 5.5c0-.8.6-1.2.6-2M11.5 5.5c0-.8.6-1.2.6-2" />
+              </svg>
+            </span>
+            <span class="coffeeCopy">
+              <b>请作者喝咖啡</b>
+              <i>如果它帮到了你，欢迎请作者喝一杯</i>
+            </span>
+            <span class="coffeeArrow" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="m9 6 6 6-6 6" />
+              </svg>
+            </span>
           </button>
         </div>
         <div class="aboutUpdate" id="aboutUpdate">
@@ -396,7 +407,7 @@
   <script src="linkMeta.js?v=2026121010"></script>
   <script src="updater.js?v=2026122801"></script>
   <script src="holidays.js?v=2026122621"></script>
-  <script src="newtab.js?v=2026122803"></script>
+  <script src="newtab.js?v=2026122804"></script>
 </body>
 
 </html>

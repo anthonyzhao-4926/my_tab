@@ -182,7 +182,7 @@ const SEC_DEFAULT_OPEN = {
   layout: true, search: false,
   bg: false, bookmarks: false,
   feishu: false, data: false,
-  about: false
+  about: true
 };
 
 function initSections() {
