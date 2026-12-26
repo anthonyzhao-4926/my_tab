@@ -2846,7 +2846,7 @@
   }
 
   .aboutCoffee:hover {
-    color: #9a5b12;
+    color: #b8860b;
     background: rgba(217, 119, 6, .07);
     opacity: 1;
   }
@@ -2872,7 +2872,7 @@
   }
 
   .aboutCoffee:hover .coffeeIcon {
-    color: #b45309;
+    color: #b8860b;
   }
 
   /* 赞赏码弹窗 */
