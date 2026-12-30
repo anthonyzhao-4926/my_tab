@@ -257,9 +257,16 @@
     transition: .15s;
   }
   .ops button:hover {
-    background: #fff;
-    box-shadow: inset 0 0 0 1px rgba(20, 42, 72, .2);
-    color: var(--ink);
+    background: rgba(37, 99, 235, .1);
+    box-shadow: inset 0 0 0 1px rgba(37, 99, 235, .32);
+    color: var(--accent);
+  }
+  .ops button:focus-visible {
+    outline: 2px solid rgba(37, 99, 235, .35);
+    outline-offset: 1px;
+    background: rgba(37, 99, 235, .1);
+    box-shadow: inset 0 0 0 1px rgba(37, 99, 235, .32);
+    color: var(--accent);
   }
   .ops button svg { width: 12px; height: 12px; pointer-events: none; }
 
@@ -366,7 +373,7 @@
   <h1>「一键打开分组链接」图标方案</h1>
   <p class="sub">
     都是 <b>12px</b> 实际尺寸（上方 26px 放大示意），放在真实的 20×20 分组按钮里预览。<br />
-    把鼠标移到模拟标题栏上可看到操作按钮；点击标题栏可切换折叠 / 展开，点击图标或 ⋮ 也有反馈。
+    把鼠标移到模拟标题栏上可看到操作按钮，移入单个按钮会有<b>蓝色悬浮高亮</b>；点击标题栏可切换折叠 / 展开，点击图标或 ⋮ 也有反馈。
   </p>
 
   <div class="toolbar">
