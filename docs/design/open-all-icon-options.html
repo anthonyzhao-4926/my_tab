@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>My Tab · 一键打开分组图标方案预览</title>
+<style>
+  :root {
+    --ink: #1b2a3d;
+    --ink-2: #4a5b70;
+    --ink-3: #8493a6;
+    --line: rgba(20, 42, 72, .12);
+    --soft: rgba(20, 42, 72, .06);
+    --accent: #2563eb;
+    --bg: #e8f0f9;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    padding: 48px 28px 64px;
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(1100px 600px at 78% -10%, rgba(255, 255, 255, .75), transparent 60%),
+      linear-gradient(160deg, #e9f1fb 0%, #dfe8f3 55%, #e7eef7 100%);
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 22px; font-weight: 650; letter-spacing: .01em; }
+  .sub { margin: 0 0 20px; font-size: 12.5px; color: var(--ink-2); line-height: 1.7; }
+  .sub b { color: var(--ink); font-weight: 600; }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 18px;
+  }
+  .toolbar button {
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--ink-2);
+    font-family: inherit;
+    font-size: 11px;
+    padding: 7px 11px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: .15s;
+  }
+  .toolbar button:hover {
+    border-color: rgba(37, 99, 235, .4);
+    color: var(--accent);
+    background: rgba(37, 99, 235, .05);
+  }
+  .toolbar .hintTxt {
+    font-size: 10.5px;
+    color: var(--ink-3);
+    margin-left: 4px;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+  }
+  @media (max-width: 900px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 620px) { .grid { grid-template-columns: 1fr; } }
+
+  .card {
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(20, 42, 72, .05), 0 16px 34px -26px rgba(20, 42, 72, .45);
+    overflow: hidden;
+  }
+  .card.recommended { border-color: rgba(37, 99, 235, .42); box-shadow: 0 0 0 3px rgba(37, 99, 235, .08), 0 16px 34px -26px rgba(20, 42, 72, .45); }
+
+  .top {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 16px 14px;
+    border-bottom: 1px solid rgba(20, 42, 72, .07);
+  }
+  .iconBox {
+    flex: none;
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    background: var(--soft);
+    color: var(--ink-2);
+  }
+  .iconBox svg { width: 26px; height: 26px; }
+  .meta { min-width: 0; flex: 1; }
+  .name { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 650; }
+  .tag {
+    flex: none;
+    font-size: 9.5px;
+    font-weight: 600;
+    line-height: 1;
+    padding: 4px 6px;
+    border-radius: 999px;
+    background: rgba(37, 99, 235, .1);
+    color: var(--accent);
+  }
+  .desc { margin-top: 5px; font-size: 11px; line-height: 1.65; color: var(--ink-2); }
+  .pros { margin: 6px 0 0; padding: 0; list-style: none; font-size: 10.5px; color: var(--ink-3); line-height: 1.7; }
+  .pros li::before { content: "· "; }
+
+  .preview {
+    padding: 14px 16px 16px;
+    background: linear-gradient(180deg, #f4f8fd, #edf3fa);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .plabel {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 9.5px;
+    letter-spacing: .04em;
+    color: var(--ink-3);
+  }
+
+  /* 模拟分组卡片 */
+  .blk {
+    position: relative;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    overflow: hidden;
+    box-shadow: 0 1px 2px rgba(20, 42, 72, .05), 0 10px 22px -20px rgba(20, 42, 72, .4);
+    transition: box-shadow .2s, border-color .2s;
+  }
+  .blk.collapsed {
+    box-shadow:
+      0 1px 2px rgba(20, 42, 72, .05),
+      0 4px 0 -2px #fff,
+      0 5px 0 -2px rgba(20, 42, 72, .12),
+      0 10px 22px -20px rgba(20, 42, 72, .35);
+  }
+  .bh {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 10px 4px;
+    background: rgba(20, 32, 48, .04);
+    border-bottom: 1px solid rgba(20, 32, 48, .07);
+    min-height: 30px;
+    transition: background .18s;
+  }
+  .bh:hover { background: rgba(20, 32, 48, .065); }
+  .bhmain {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .bhmain:focus-visible {
+    outline: 2px solid rgba(37, 99, 235, .35);
+    outline-offset: 2px;
+    border-radius: 5px;
+  }
+  .bh i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--tone, #3b82f6);
+    opacity: .85;
+    flex: none;
+    transition: background .18s, box-shadow .18s;
+  }
+  .bh b {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .015em;
+    color: #3c4d63;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+  .gcount {
+    display: none;
+    flex: none;
+    align-items: center;
+    height: 16px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: rgba(20, 32, 48, .07);
+    color: var(--ink-2);
+    font-size: 9.5px;
+    font-weight: 600;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .blk.collapsed .bh {
+    background: #fff;
+    border-bottom-color: transparent;
+    border-radius: 12px;
+  }
+  .blk.collapsed .bh:hover { background: rgba(20, 32, 48, .03); }
+  /* 折叠态：空心圆点 + 数量角标 + 叠层卡片 */
+  .blk.collapsed .bh i {
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--tone, #3b82f6);
+    opacity: .95;
+  }
+  .blk.collapsed .bh b { color: #52647c; }
+  .blk.collapsed .gcount { display: inline-flex; }
+  .blk.collapsed .items { display: none; }
+
+  .ops {
+    display: flex;
+    gap: 2px;
+    margin-left: auto;
+    flex: none;
+    opacity: 0;
+    transition: opacity .15s;
+  }
+  .bh:hover .ops,
+  .bh:focus-within .ops,
+  .blk.menu-open .ops {
+    opacity: 1;
+  }
+  .ops button {
+    width: 20px;
+    height: 20px;
+    border: 0;
+    border-radius: 6px;
+    padding: 0;
+    background: rgba(255, 255, 255, .9);
+    box-shadow: inset 0 0 0 1px rgba(20, 42, 72, .12);
+    color: var(--ink-2);
+    font-family: inherit;
+    font-size: 11px;
+    line-height: 1;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: .15s;
+  }
+  .ops button:hover {
+    background: rgba(37, 99, 235, .1);
+    box-shadow: inset 0 0 0 1px rgba(37, 99, 235, .32);
+    color: var(--accent);
+  }
+  .ops button:focus-visible {
+    outline: 2px solid rgba(37, 99, 235, .35);
+    outline-offset: 1px;
+    background: rgba(37, 99, 235, .1);
+    box-shadow: inset 0 0 0 1px rgba(37, 99, 235, .32);
+    color: var(--accent);
+  }
+  .ops button svg { width: 12px; height: 12px; pointer-events: none; }
+
+  .items { padding: 5px; display: flex; flex-direction: column; gap: 1px; }
+  .li {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 5px 7px;
+    border-radius: 7px;
+    font-size: 12.4px;
+    color: var(--ink);
+    cursor: pointer;
+    transition: background .14s;
+  }
+  .li:hover { background: var(--soft); }
+  .li .sq {
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    font-size: 9px;
+    font-weight: 700;
+  }
+
+  .dotdemo {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    padding: 2px 2px 0;
+    font-size: 9.5px;
+    color: var(--ink-3);
+  }
+  .dotdemo span { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .dot.solid { background: #3b82f6; opacity: .85; }
+  .dot.hollow { background: transparent; box-shadow: inset 0 0 0 1.7px #3b82f6; }
+
+  .preview-menu {
+    position: fixed;
+    z-index: 400;
+    min-width: 118px;
+    padding: 5px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 16px 34px -16px rgba(17, 37, 66, .38), 0 2px 6px rgba(17, 37, 66, .06);
+  }
+  .preview-menu button {
+    width: 100%;
+    border: 0;
+    background: none;
+    font-family: inherit;
+    font-size: 11px;
+    color: var(--ink-2);
+    text-align: left;
+    padding: 7px 8px;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  .preview-menu button:hover { background: var(--soft); color: var(--ink); }
+  .preview-menu button.danger:hover { background: rgba(208, 86, 78, .1); color: #d0564e; }
+
+  .preview-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 26px;
+    z-index: 500;
+    transform: translate(-50%, 8px);
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: rgba(27, 42, 61, .92);
+    color: #fff;
+    font-size: 11.5px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s, transform .2s;
+  }
+  .preview-toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  .compare {
+    margin-top: 26px;
+    padding: 16px 18px;
+    background: rgba(255, 255, 255, .72);
+    border: 1px dashed var(--line);
+    border-radius: 12px;
+    font-size: 11.5px;
+    color: var(--ink-2);
+    line-height: 1.8;
+  }
+  .compare b { color: var(--ink); }
+  .note {
+    margin-top: 14px;
+    text-align: center;
+    font-size: 10.5px;
+    color: var(--ink-3);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>「一键打开分组链接」图标方案</h1>
+  <p class="sub">
+    都是 <b>12px</b> 实际尺寸（上方 26px 放大示意），放在真实的 20×20 分组按钮里预览。<br />
+    把鼠标移到模拟标题栏上可看到操作按钮，移入单个按钮会有<b>蓝色悬浮高亮</b>；点击标题栏可切换折叠 / 展开，点击图标或 ⋮ 也有反馈。
+  </p>
+
+  <div class="toolbar">
+    <button type="button" id="expandAll">全部展开</button>
+    <button type="button" id="collapseAll">全部折叠</button>
+    <span class="hintTxt">折叠后：实心圆点变空心 + 显示数量角标 + 卡片叠层</span>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="compare">
+    <b>当前使用的 ↗：</b>像“打开单条外部链接”，容易被理解为只打开一个地址；和分组内“批量打开所有链接”的语义不够贴合。<br />
+    <b>推荐方向：</b>「叠放标签页」直接对应“多个标签页 / 多链接”，在 12px 下轮廓也最稳；加小箭头后动作更明确，不加则更简洁。<br />
+    <b>如果希望最不容易误解：</b>「文件夹 + 箭头」或悬停展开「打开全部」文字，但会略占标题栏空间。
+  </div>
+  <div class="note">My Tab · 可以把喜欢的方案告诉我，我直接替换到分组标题栏。</div>
+</div>
+
+<script>
+  const ICONS = {
+    stackArrow: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="8.5" width="10.5" height="10.5" rx="2.4"/>
+      <path d="M7.6 8.5V5.8a2 2 0 0 1 2-2h6.6a2 2 0 0 1 2 2V13a2 2 0 0 1-2 2h-2.7"/>
+      <path d="M12.6 16h4.4M15 13.6l2.4 2.4L15 18.4"/>
+    </svg>`,
+    stack: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3.5" y="8" width="11" height="11" rx="2.5"/>
+      <path d="M8 8V5.5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2V14a2 2 0 0 1-2 2h-3.5"/>
+    </svg>`,
+    doubleChevron: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5.5 6l6 6-6 6"/><path d="M12.5 6l6 6-6 6"/>
+    </svg>`,
+    folderArrow: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3.5 7.5a2 2 0 0 1 2-2h3.1l1.8 2h8.1a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>
+      <path d="M10.5 14l5-5M11.8 9h3.7v3.7"/>
+    </svg>`,
+    stackPlay: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="8" width="11" height="11" rx="2.5"/>
+      <path d="M8 8V5.5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2V14a2 2 0 0 1-2 2h-4"/>
+      <path d="M7.6 11.2l3.8 2.3-3.8 2.3z" fill="currentColor" stroke="none"/>
+    </svg>`,
+    current: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M14 5h5v5"/><path d="M19 5l-8 8"/>
+      <path d="M11 5H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>
+    </svg>`
+  };
+
+  const OPTIONS = [
+    {
+      key: "stackArrow", name: "叠放标签页 + 小箭头", tag: "推荐", recommended: true,
+      desc: "两层错开的标签页，右下方加小箭头，表达“把整组链接一次打开成多个标签页”。",
+      pros: ["语义最准确：多个标签页 + 打开动作", "12px 下轮廓稳定，不会像单条外链", "和现有标题栏线框风格一致"]
+    },
+    {
+      key: "stack", name: "叠放标签页（无箭头）", tag: "简洁",
+      desc: "只保留两层叠放的标签页，更轻、更安静，但“可点击批量打开”的暗示稍弱。",
+      pros: ["视觉最干净，不抢标题注意力", "配合 tooltip「一键打开全部 N 个链接」足够清楚"]
+    },
+    {
+      key: "doubleChevron", name: "双右箭头 »", tag: "最醒目",
+      desc: "类似快进符号，表示“全部执行 / 批量打开”。",
+      pros: ["12px 下辨识度最高", "笔画少，不会糊", "但语义略抽象，需要 tooltip 辅助"]
+    },
+    {
+      key: "folderArrow", name: "文件夹 + 外跳箭头", tag: "语义直白",
+      desc: "在分组（文件夹）上加外跳箭头，表示“把这一组打开”。",
+      pros: ["一眼能懂“打开整组”", "细节比叠放标签页略多，小尺寸稍挤"]
+    },
+    {
+      key: "stackPlay", name: "叠放标签页 + 播放三角", tag: "偏“启动”",
+      desc: "叠放标签页中间放播放三角，强调“一键启动整组内容”。",
+      pros: ["有“批量启动”的感觉", "三角面积小，12px 下略偏暗"]
+    },
+    {
+      key: "current", name: "当前方案 ↗", tag: "对照",
+      desc: "现有实现：带箭头的方框。",
+      pros: ["容易理解成打开单个外部链接", "和批量打开分组关系不大"]
+    }
+  ];
+
+  const grid = document.getElementById("grid");
+  grid.innerHTML = OPTIONS.map(o => {
+    const icon = ICONS[o.key];
+    const li = (name, color) => `
+      <div class="li">
+        <span class="sq" style="background:${color}1f;color:${color}">${name.slice(0, 1)}</span>
+        <span>${name}</span>
+      </div>`;
+    const header = collapsed => `
+      <div class="bh">
+        <button type="button" class="bhmain" aria-expanded="${collapsed ? "false" : "true"}"
+                title="${collapsed ? "点击展开分组（3 个链接）" : "点击折叠分组"}">
+          <i style="--tone:#3b82f6"></i>
+          <b>常用入口</b>
+          <span class="gcount" title="3 个链接">3</span>
+        </button>
+        <span class="ops">
+          <button type="button" class="js-add" title="添加条目">＋</button>
+          <button type="button" class="js-openall" title="一键打开全部 3 个链接">${icon}</button>
+          <button type="button" class="js-menu" title="更多操作" aria-haspopup="menu" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
+          </button>
+        </span>
+      </div>`;
+    const items = `
+      <div class="items">
+        ${li("飞书", "#3b82f6")}
+        ${li("GitHub", "#6366f1")}
+        ${li("Google 日历", "#0ea5a5")}
+      </div>`;
+    return `
+    <section class="card${o.recommended ? " recommended" : ""}" data-option="${o.key}">
+      <div class="top">
+        <div class="iconBox">${icon}</div>
+        <div class="meta">
+          <div class="name">${o.name}${o.tag ? `<span class="tag">${o.tag}</span>` : ""}</div>
+          <div class="desc">${o.desc}</div>
+          <ul class="pros">${o.pros.map(p => `<li>${p}</li>`).join("")}</ul>
+        </div>
+      </div>
+      <div class="preview">
+        <div class="plabel"><span>展开状态 · 悬停标题栏显示按钮</span><span>点击标题折叠</span></div>
+        <div class="blk" data-name="${o.name}">${header(false)}${items}</div>
+        <div class="plabel"><span>折叠状态 · 空心圆点 + 数量角标</span><span>点击标题展开</span></div>
+        <div class="blk collapsed" data-name="${o.name}">${header(true)}${items}</div>
+        <div class="dotdemo">
+          <span><i class="dot solid"></i>展开：实心圆点</span>
+          <span><i class="dot hollow"></i>折叠：空心描边</span>
+        </div>
+      </div>
+    </section>`;
+  }).join("");
+
+  /* ---------- 交互 ---------- */
+  const toastEl = document.createElement("div");
+  toastEl.className = "preview-toast";
+  document.body.appendChild(toastEl);
+  let toastTimer;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 1600);
+  }
+
+  function setBlockCollapsed(blk, collapsed) {
+    if (!blk) return;
+    blk.classList.toggle("collapsed", collapsed);
+    const main = blk.querySelector(".bhmain");
+    if (!main) return;
+    main.setAttribute("aria-expanded", String(!collapsed));
+    main.title = collapsed ? "点击展开分组（3 个链接）" : "点击折叠分组";
+  }
+
+  let previewMenu = null;
+  let previewMenuAnchor = null;
+  function closePreviewMenu() {
+    if (previewMenu) { previewMenu.remove(); previewMenu = null; }
+    if (previewMenuAnchor) {
+      previewMenuAnchor.setAttribute("aria-expanded", "false");
+      previewMenuAnchor.closest(".blk")?.classList.remove("menu-open");
+      previewMenuAnchor = null;
+    }
+  }
+  function openPreviewMenu(anchor) {
+    if (previewMenu && previewMenuAnchor === anchor) {
+      closePreviewMenu();
+      return;
+    }
+    closePreviewMenu();
+    const menu = document.createElement("div");
+    menu.className = "preview-menu";
+    menu.innerHTML = `
+      <button type="button" data-mact="edit">编辑分组</button>
+      <button type="button" class="danger" data-mact="del">删除分组</button>`;
+    document.body.appendChild(menu);
+    const r = anchor.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(innerWidth - menu.offsetWidth - 8, r.right - menu.offsetWidth)) + "px";
+    menu.style.top = (r.bottom + 5) + "px";
+    previewMenu = menu;
+    previewMenuAnchor = anchor;
+    anchor.setAttribute("aria-expanded", "true");
+    anchor.closest(".blk")?.classList.add("menu-open");
+  }
+
+  grid.addEventListener("click", e => {
+    if (e.target.closest(".js-menu")) {
+      openPreviewMenu(e.target.closest(".js-menu"));
+      return;
+    }
+    if (e.target.closest(".js-openall")) {
+      const blk = e.target.closest(".blk");
+      showToast(`已打开「${blk.dataset.name}」示例分组全部 3 个链接`);
+      return;
+    }
+    if (e.target.closest(".js-add")) {
+      showToast("添加条目（示例）");
+      return;
+    }
+    const bh = e.target.closest(".bh");
+    if (bh && !e.target.closest(".ops")) {
+      const blk = bh.closest(".blk");
+      setBlockCollapsed(blk, !blk.classList.contains("collapsed"));
+      return;
+    }
+    const li = e.target.closest(".li");
+    if (li) showToast("打开链接：" + li.querySelector("span:last-child").textContent);
+  });
+
+  document.addEventListener("click", e => {
+    const item = e.target.closest(".preview-menu [data-mact]");
+    if (!item) return;
+    const blk = previewMenuAnchor?.closest(".blk");
+    const name = blk?.dataset.name || "";
+    const act = item.dataset.mact;
+    closePreviewMenu();
+    showToast(`${act === "edit" ? "编辑分组" : "删除分组"}（示例 · ${name}）`);
+  });
+  document.addEventListener("pointerdown", e => {
+    if (!previewMenu) return;
+    if (previewMenu.contains(e.target)) return;
+    if (previewMenuAnchor && previewMenuAnchor.contains(e.target)) return;
+    closePreviewMenu();
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && previewMenu) closePreviewMenu();
+  });
+  window.addEventListener("resize", () => closePreviewMenu());
+
+  document.getElementById("expandAll").addEventListener("click", () => {
+    document.querySelectorAll("#grid .blk").forEach(blk => setBlockCollapsed(blk, false));
+  });
+  document.getElementById("collapseAll").addEventListener("click", () => {
+    document.querySelectorAll("#grid .blk").forEach(blk => setBlockCollapsed(blk, true));
+  });
+</script>
+</body>
+</html>

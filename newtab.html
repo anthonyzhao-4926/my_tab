@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>新标签页 · 工作台</title>
-  <link rel="stylesheet" href="newtab.css?v=2026122810" />
+  <link rel="stylesheet" href="newtab.css?v=2026123014" />
 </head>
 
 <body class="booting">
@@ -92,11 +92,20 @@
             <button type="submit">搜索</button>
           </form>
           <div class="searchhist" id="searchHist" hidden>
-            <div class="shhead">
-              <span>搜索历史</span>
-              <button type="button" class="shclear" id="searchHistClear">清空</button>
+            <div class="shsec" id="searchMatchSec" hidden>
+              <div class="shhead">
+                <span>匹配条目</span>
+                <span class="shcount" id="searchMatchCount"></span>
+              </div>
+              <div class="shlist" id="searchMatchList"></div>
             </div>
-            <div class="shlist" id="searchHistList"></div>
+            <div class="shsec" id="searchHistSec">
+              <div class="shhead">
+                <span>搜索历史</span>
+                <button type="button" class="shclear" id="searchHistClear">清空</button>
+              </div>
+              <div class="shlist" id="searchHistList"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -236,18 +245,25 @@
         </div>
 
         <div class="row">
+          <div class="lab"><span>搜索时匹配条目</span><b id="vMatchEnabled">开启</b></div>
+          <button type="button" class="switch on" id="sMatchEnabled" role="switch" aria-checked="true">
+            <span>输入时列出模糊匹配的书签条目</span>
+            <span class="knob" aria-hidden="true"></span>
+          </button>
+          <div class="hint">开启后，在搜索框输入关键词时会列出全部书签与收集箱中模糊匹配的条目，点击即可在新标签页打开（收集箱文字条目会定位到收集箱）；关闭后仅显示搜索历史。</div>
+        </div>
+
+        <div class="row">
           <div class="lab"><span>搜索历史</span><b id="vHistoryEnabled">开启</b></div>
           <button type="button" class="switch on" id="sHistoryEnabled" role="switch" aria-checked="true">
             <span>记录并展示搜索历史</span>
             <span class="knob" aria-hidden="true"></span>
           </button>
-          <div class="hint">关闭后不再记录新的搜索，也不展示搜索历史下拉。</div>
-        </div>
-
-        <div class="row" id="historyLimitRow">
-          <div class="lab"><span>最多保留条数</span><b id="vHistoryLimit">10 条</b></div>
-          <input type="range" id="sHistoryLimit" min="1" max="50" step="1" value="10" />
-          <div class="hint">超出条数时自动移除最早的搜索记录。</div>
+          <div class="subrow" id="historyLimitRow">
+            <div class="lab"><span>最多保留条数</span><b id="vHistoryLimit">10 条</b></div>
+            <input type="range" id="sHistoryLimit" min="1" max="50" step="1" value="10" />
+          </div>
+          <div class="hint">关闭后不再记录新的搜索，也不展示搜索历史下拉；开启时超出保留条数会自动移除最早的搜索记录。</div>
         </div>
       </section>
 
@@ -339,7 +355,7 @@
 
       <!-- 关于 -->
       <section class="sec" data-sec="about">
-        <h4 class="secHead">关于<span class="secSum" id="aboutVersion">v1.17.1</span></h4>
+        <h4 class="secHead">关于<span class="secSum" id="aboutVersion">v1.18.1</span></h4>
         <div class="aboutHero">
           <img class="aboutIcon" src="icons/icon128.png" alt="" aria-hidden="true" />
           <span class="aboutInfo">
@@ -412,11 +428,11 @@
   <script src="imageStore.js?v=2026121010"></script>
   <script src="data.js?v=2026121010"></script>
   <script src="feishu.js?v=2026122110"></script>
-  <script src="store.js?v=2026122701"></script>
+  <script src="store.js?v=2026123012"></script>
   <script src="linkMeta.js?v=2026121010"></script>
   <script src="updater.js?v=2026122802"></script>
   <script src="holidays.js?v=2026122621"></script>
-  <script src="newtab.js?v=2026122810"></script>
+  <script src="newtab.js?v=2026123014"></script>
 </body>
 
 </html>
