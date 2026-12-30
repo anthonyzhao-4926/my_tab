@@ -1888,11 +1888,12 @@ const GRIP_SVG = `<svg viewBox="0 0 10 10" fill="currentColor">
     <circle cx="3.4" cy="7.7" r="1"/><circle cx="6.6" cy="7.7" r="1"/>
   </svg>`;
 
-/* 一键打开分组内全部链接 */
+/* 一键打开分组内全部链接：叠放标签页 + 小箭头 */
 const OPEN_ALL_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M14 5h5v5"/><path d="M19 5l-8 8"/>
-    <path d="M11 5H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>
+    <rect x="3" y="8.5" width="10.5" height="10.5" rx="2.4"/>
+    <path d="M7.6 8.5V5.8a2 2 0 0 1 2-2h6.6a2 2 0 0 1 2 2V13a2 2 0 0 1-2 2h-2.7"/>
+    <path d="M12.6 16h4.4M15 13.6l2.4 2.4L15 18.4"/>
   </svg>`;
 
 /* 竖向三个点：收起分组编辑 / 删除 */
