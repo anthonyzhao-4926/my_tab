@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>新标签页 · 工作台</title>
-  <link rel="stylesheet" href="newtab.css?v=2026122810" />
+  <link rel="stylesheet" href="newtab.css?v=2026123010" />
 </head>
 
 <body class="booting">
@@ -92,11 +92,20 @@
             <button type="submit">搜索</button>
           </form>
           <div class="searchhist" id="searchHist" hidden>
-            <div class="shhead">
-              <span>搜索历史</span>
-              <button type="button" class="shclear" id="searchHistClear">清空</button>
+            <div class="shsec" id="searchMatchSec" hidden>
+              <div class="shhead">
+                <span>匹配条目</span>
+                <span class="shcount" id="searchMatchCount"></span>
+              </div>
+              <div class="shlist" id="searchMatchList"></div>
             </div>
-            <div class="shlist" id="searchHistList"></div>
+            <div class="shsec" id="searchHistSec">
+              <div class="shhead">
+                <span>搜索历史</span>
+                <button type="button" class="shclear" id="searchHistClear">清空</button>
+              </div>
+              <div class="shlist" id="searchHistList"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -233,6 +242,15 @@
           <div class="lab"><span>默认搜索引擎</span><b id="vEngine">Google</b></div>
           <div class="engines" id="engineList"></div>
           <div class="hint">输入关键词时使用该引擎；直接输入网址仍会跳转。</div>
+        </div>
+
+        <div class="row">
+          <div class="lab"><span>搜索时匹配条目</span><b id="vMatchEnabled">开启</b></div>
+          <button type="button" class="switch on" id="sMatchEnabled" role="switch" aria-checked="true">
+            <span>输入时列出模糊匹配的书签条目</span>
+            <span class="knob" aria-hidden="true"></span>
+          </button>
+          <div class="hint">开启后，在搜索框输入关键词时会列出全部书签中模糊匹配的条目，点击即可在新标签页打开；关闭后仅显示搜索历史。</div>
         </div>
 
         <div class="row">
@@ -416,7 +434,7 @@
   <script src="linkMeta.js?v=2026121010"></script>
   <script src="updater.js?v=2026122802"></script>
   <script src="holidays.js?v=2026122621"></script>
-  <script src="newtab.js?v=2026122810"></script>
+  <script src="newtab.js?v=2026123010"></script>
 </body>
 
 </html>

@@ -492,6 +492,16 @@
     display: none;
   }
 
+  .searchhist [hidden] {
+    display: none;
+  }
+
+  .searchhist .shsec + .shsec {
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px solid rgba(20, 42, 72, .08);
+  }
+
   .searchhist .shhead {
     display: flex;
     align-items: center;
@@ -520,6 +530,13 @@
   .searchhist .shclear:hover {
     color: #d0564e;
     background: rgba(208, 86, 78, .08);
+  }
+
+  .searchhist .shhead .shcount {
+    flex: none;
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-3);
   }
 
   .searchhist .shlist {
@@ -566,6 +583,63 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  /* 搜索框模糊匹配到的条目 */
+  .searchhist .matchitem {
+    align-items: center;
+  }
+
+  .searchhist .matchitem .sq {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
+    display: grid;
+    place-items: center;
+    font-size: 9.5px;
+    font-weight: 700;
+  }
+
+  .searchhist .matchitem .shtext {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    white-space: normal;
+    overflow: visible;
+  }
+
+  .searchhist .matchitem .shname {
+    max-width: 100%;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .searchhist .matchitem .shmeta {
+    max-width: 100%;
+    font-size: 10px;
+    color: var(--ink-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .searchhist .matchitem .shopen {
+    flex: none;
+    font-size: 11px;
+    color: var(--ink-3);
+    opacity: 0;
+    transition: opacity .14s, color .14s;
+  }
+
+  .searchhist .matchitem:hover .shopen {
+    opacity: 1;
+    color: var(--accent);
   }
 
   /* 时钟与右侧日期：同一行垂直居中组合 */
@@ -1365,42 +1439,86 @@
     text-overflow: ellipsis;
   }
 
-  /* ---- 分组折叠 ---- */
-  .blk .bh .chev {
-    flex: none;
-    width: 18px;
-    height: 18px;
+  /* ---- 分组折叠 / 展开：去掉箭头，用卡片形态 + 数量角标表达 ---- */
+  .blk .bh .bhmain {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
     padding: 0;
     border: 0;
-    border-radius: 5px;
     background: none;
-    color: var(--ink-3);
-    cursor: pointer;
-    display: grid;
-    place-items: center;
-    transition: background .15s, color .15s;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: grab;
   }
 
-  .blk .bh .chev svg {
-    width: 9px;
-    height: 9px;
-    transition: transform .2s ease
+  .blk .bh .bhmain:active {
+    cursor: grabbing;
   }
 
-  .blk.collapsed .bh .chev svg {
-    transform: rotate(-90deg)
+  .blk .bh .bhmain:focus-visible {
+    outline: 2px solid rgba(37, 99, 235, .35);
+    outline-offset: 2px;
+    border-radius: 5px;
   }
 
-  .blk .bh .chev:hover {
-    background: rgba(20, 32, 48, .08);
-    color: var(--ink)
+  .blk .bh .gcount {
+    display: none;
+    flex: none;
+    align-items: center;
+    height: 16px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: rgba(20, 32, 48, .07);
+    color: var(--ink-2);
+    font-size: 9.5px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
 
-  /* 折叠后标题栏成为完整圆角头：底色改为白色（避免折叠后整块发灰），分隔线一并收起 */
+  .blk.collapsed .bh .gcount {
+    display: inline-flex;
+  }
+
+  /* 折叠后标题栏成为完整圆角头：底色改为白色（避免折叠后整块发灰），分隔线一并收起；
+     下方叠出一层浅边，配合数量角标和空心圆点表示「还有内容被收起」 */
   .blk.collapsed .bh {
     background: #fff;
     border-bottom-color: transparent;
     border-radius: 12px
+  }
+
+  .blk.collapsed {
+    box-shadow:
+      0 1px 2px rgba(20, 42, 72, .05),
+      0 4px 0 -2px #fff,
+      0 5px 0 -2px rgba(20, 42, 72, .12),
+      0 12px 22px -20px rgba(20, 42, 72, .35);
+  }
+
+  .blk.collapsed:hover {
+    border-color: rgba(20, 42, 72, .18);
+    box-shadow:
+      0 1px 2px rgba(17, 37, 66, .04),
+      0 4px 0 -2px #fff,
+      0 5px 0 -2px rgba(20, 42, 72, .16),
+      0 18px 34px -24px rgba(17, 37, 66, .5);
+  }
+
+  .blk.collapsed .bh .bhmain i {
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--tone);
+    opacity: .95;
+  }
+
+  .blk.collapsed .bh .bhmain b {
+    color: #52647c;
   }
 
   /* 折叠、白底上只保留极轻的悬停反馈 */
@@ -1443,16 +1561,92 @@
     transition: .15s;
   }
 
+  .blk .ops button svg {
+    width: 12px;
+    height: 12px;
+    pointer-events: none;
+  }
+
+  .blk .ops button:disabled {
+    opacity: .32;
+    cursor: default;
+  }
+
+  .blk .ops button:disabled:hover {
+    background: rgba(255, 255, 255, .9);
+    box-shadow: inset 0 0 0 1px rgba(20, 42, 72, .12);
+    color: var(--ink-2);
+  }
+
+  .blk .ops button[data-act=groupmenu][aria-expanded="true"] {
+    background: #fff;
+    box-shadow: inset 0 0 0 1px rgba(20, 42, 72, .22);
+    color: var(--ink);
+  }
+
   .blk .ops button:hover {
     background: #fff;
     box-shadow: inset 0 0 0 1px rgba(20, 42, 72, .2);
     color: var(--ink)
   }
 
-  .blk .ops button[data-act=delgroup]:hover {
+  /* 分组「更多」菜单（挂在 body 上，不会被卡片 overflow 裁剪） */
+  .gmenu {
+    position: fixed;
+    z-index: 320;
+    min-width: 128px;
+    padding: 5px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fff;
+    box-shadow:
+      0 16px 34px -16px rgba(17, 37, 66, .38),
+      0 2px 6px rgba(17, 37, 66, .06);
+    animation: fadein .14s ease both;
+  }
+
+  .gmenu button {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 8px;
+    border: 0;
+    border-radius: 7px;
+    background: none;
+    color: var(--ink-2);
+    font-family: inherit;
+    font-size: 11px;
+    line-height: 1.4;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background .14s, color .14s;
+  }
+
+  .gmenu button svg {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    color: var(--ink-3);
+  }
+
+  .gmenu button:hover,
+  .gmenu button:focus-visible {
+    outline: none;
+    background: var(--soft);
+    color: var(--ink);
+  }
+
+  .gmenu button.danger:hover,
+  .gmenu button.danger:focus-visible {
     background: rgba(208, 86, 78, .1);
-    box-shadow: inset 0 0 0 1px rgba(208, 86, 78, .35);
-    color: #d0564e
+    color: #d0564e;
+  }
+
+  .gmenu button.danger:hover svg,
+  .gmenu button.danger:focus-visible svg {
+    color: #d0564e;
   }
 
   .blk .items {

@@ -45,6 +45,7 @@ const DEFAULTS = {
   engine: "google",
   searchHistoryEnabled: true,
   searchHistoryLimit: 10,
+  searchMatchEnabled: true,
   defaultCategoryId: "",
   secOpen: {},
   fsLastSync: 0,
@@ -90,6 +91,7 @@ function loadPrefs() {
     ? Math.max(HISTORY_LIMIT_MIN, Math.min(HISTORY_LIMIT_MAX, historyLimit))
     : DEFAULTS.searchHistoryLimit;
   prefs.searchHistoryEnabled = prefs.searchHistoryEnabled !== false;
+  prefs.searchMatchEnabled = prefs.searchMatchEnabled !== false;
 }
 function savePrefs() {
   const json = JSON.stringify(prefs);
@@ -175,6 +177,16 @@ function syncHistorySettings() {
     range.value = String(prefs.searchHistoryLimit);
   }
   if (value) value.textContent = prefs.searchHistoryLimit + " 条";
+}
+
+function syncMatchSettings() {
+  const sw = document.getElementById("sMatchEnabled");
+  const label = document.getElementById("vMatchEnabled");
+  if (sw) {
+    sw.classList.toggle("on", !!prefs.searchMatchEnabled);
+    sw.setAttribute("aria-checked", String(!!prefs.searchMatchEnabled));
+  }
+  if (label) label.textContent = prefs.searchMatchEnabled ? "开启" : "关闭";
 }
 
 /* ===================== 设置分区折叠 ===================== */
@@ -587,6 +599,13 @@ document.getElementById("sHistoryEnabled")?.addEventListener("click", () => {
   syncHistorySettings();
   if (!prefs.searchHistoryEnabled) closeSearchHistory();
   else renderSearchHistory();
+});
+
+document.getElementById("sMatchEnabled")?.addEventListener("click", () => {
+  prefs.searchMatchEnabled = !prefs.searchMatchEnabled;
+  savePrefs();
+  syncMatchSettings();
+  renderSearchHistory();
 });
 
 document.getElementById("sHistoryLimit")?.addEventListener("input", e => {
@@ -1869,11 +1888,53 @@ const GRIP_SVG = `<svg viewBox="0 0 10 10" fill="currentColor">
     <circle cx="3.4" cy="7.7" r="1"/><circle cx="6.6" cy="7.7" r="1"/>
   </svg>`;
 
-/* 折叠箭头（展开时朝下，折叠后旋转 -90° 朝右） */
-const CHEV_SVG = `<svg viewBox="0 0 10 10" fill="none" stroke="currentColor"
-    stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M2.4 3.9 5 6.5l2.6-2.6"/>
+/* 一键打开分组内全部链接 */
+const OPEN_ALL_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M14 5h5v5"/><path d="M19 5l-8 8"/>
+    <path d="M11 5H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>
   </svg>`;
+
+/* 竖向三个点：收起分组编辑 / 删除 */
+const MORE_SVG = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/>
+    <circle cx="12" cy="19" r="1.8"/>
+  </svg>`;
+
+const EDIT_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/>
+    <path d="M13.5 6.5l3 3"/>
+  </svg>`;
+
+const TRASH_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 7h16"/><path d="M9 7V4.8h6V7"/>
+    <path d="M6 7l1 12.2h10L18 7"/>
+    <path d="M10 11v5M14 11v5"/>
+  </svg>`;
+
+function isOpenableUrl(url) {
+  const u = String(url || "").trim();
+  return !!u && u !== "#";
+}
+
+function openUrlInNewTab(url, active) {
+  const u = String(url || "").trim();
+  if (!isOpenableUrl(u)) return false;
+  try {
+    if (typeof chrome !== "undefined" && chrome.tabs && chrome.tabs.create) {
+      chrome.tabs.create({ url: u, active: active !== false });
+      return true;
+    }
+  } catch (e) { /* 回退到 window.open */ }
+  window.open(u, "_blank", "noopener,noreferrer");
+  return true;
+}
+
+function openableLinksOf(group) {
+  return ((group && group.links) || []).filter(l => !softDeleted(l) && isOpenableUrl(l.url));
+}
 
 function renderLink(l, g) {
   /* 空链接（或旧数据占位 "#"）不生成 href，点击不跳转 */
@@ -1897,20 +1958,30 @@ function renderLink(l, g) {
 
 function renderGroup(g, colId) {
   const collapsed = !!g.collapsed;
+  const links = g.links.filter(l => !softDeleted(l));
+  const openable = links.filter(l => isOpenableUrl(l.url));
+  const toggleTitle = collapsed
+    ? `点击展开分组（${links.length} 个链接）`
+    : "点击折叠分组";
   return `<section class="blk${collapsed ? " collapsed" : ""}" data-id="${g.id}" data-col="${colId}" style="--tone:${g.tone}">
       <div class="bh">
-        <i></i>
-        <b>${esc(g.title)}</b>
+        <button type="button" class="bhmain" data-act="togglegroup" data-id="${g.id}"
+                title="${toggleTitle}" aria-expanded="${collapsed ? "false" : "true"}"
+                aria-label="${esc(g.title)}，${collapsed ? "已折叠，点击展开" : "已展开，点击折叠"}">
+          <i></i>
+          <b>${esc(g.title)}</b>
+          <span class="gcount" title="${links.length} 个链接">${links.length}</span>
+        </button>
         <span class="ops">
           <button data-act="addlink" data-id="${g.id}" title="添加条目">＋</button>
-          <button data-act="editgroup" data-id="${g.id}" title="编辑分组">✎</button>
-          <button data-act="delgroup" data-id="${g.id}" title="删除分组">✕</button>
+          <button data-act="openallgroup" data-id="${g.id}"
+                  title="${openable.length ? `一键打开全部 ${openable.length} 个链接` : "该分组暂无可打开的链接"}"
+                  ${openable.length ? "" : "disabled"}>${OPEN_ALL_SVG}</button>
+          <button data-act="groupmenu" data-id="${g.id}" title="更多操作"
+                  aria-haspopup="menu" aria-expanded="false">${MORE_SVG}</button>
         </span>
-        <button class="chev" data-act="togglegroup" data-id="${g.id}"
-                title="${collapsed ? "展开分组" : "折叠分组"}"
-                aria-expanded="${collapsed ? "false" : "true"}">${CHEV_SVG}</button>
       </div>
-      <div class="items" data-group="${g.id}">${g.links.filter(l => !softDeleted(l)).map(l => renderLink(l, g)).join("")}</div>
+      <div class="items" data-group="${g.id}">${links.map(l => renderLink(l, g)).join("")}</div>
     </section>`;
 }
 
@@ -1923,14 +1994,127 @@ function toggleGroupCollapse(id) {
   const blk = flow.querySelector(`.blk[data-id="${id}"]`);
   if (!blk) return;
   blk.classList.toggle("collapsed", next);
-  const chev = blk.querySelector(".chev");
-  if (chev) {
-    chev.title = next ? "展开分组" : "折叠分组";
-    chev.setAttribute("aria-expanded", String(!next));
+  const main = blk.querySelector(".bhmain");
+  if (main) {
+    const n = hit.group.links.filter(l => !softDeleted(l)).length;
+    main.title = next ? `点击展开分组（${n} 个链接）` : "点击折叠分组";
+    main.setAttribute("aria-expanded", String(!next));
+    main.setAttribute("aria-label",
+      `${hit.group.title}，${next ? "已折叠，点击展开" : "已展开，点击折叠"}`);
   }
 }
 
+/* 分组「更多」菜单：编辑 / 删除收进竖向三点 */
+let groupMenuEl = null;
+let groupMenuAnchor = null;
+
+function closeGroupMenu(restoreFocus) {
+  if (!groupMenuEl) return;
+  const anchor = groupMenuAnchor;
+  groupMenuEl.remove();
+  groupMenuEl = null;
+  groupMenuAnchor = null;
+  if (anchor) {
+    anchor.setAttribute("aria-expanded", "false");
+    if (restoreFocus) anchor.focus();
+  }
+}
+
+function openGroupMenu(anchor, groupId) {
+  if (groupMenuEl && groupMenuAnchor === anchor) {
+    closeGroupMenu();
+    return;
+  }
+  closeGroupMenu();
+  const menu = document.createElement("div");
+  menu.className = "gmenu";
+  menu.setAttribute("role", "menu");
+  menu.dataset.groupId = groupId;
+  menu.innerHTML = `
+    <button type="button" role="menuitem" data-gact="editgroup" data-id="${groupId}">
+      ${EDIT_SVG}<span>编辑分组</span>
+    </button>
+    <button type="button" role="menuitem" data-gact="delgroup" data-id="${groupId}" class="danger">
+      ${TRASH_SVG}<span>删除分组</span>
+    </button>`;
+  document.body.appendChild(menu);
+  groupMenuEl = menu;
+  groupMenuAnchor = anchor;
+  anchor.setAttribute("aria-expanded", "true");
+
+  const r = anchor.getBoundingClientRect();
+  const mw = menu.offsetWidth;
+  const mh = menu.offsetHeight;
+  let left = r.right - mw;
+  left = Math.max(8, Math.min(window.innerWidth - mw - 8, left));
+  let top = r.bottom + 5;
+  if (top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - 5);
+  menu.style.left = left + "px";
+  menu.style.top = top + "px";
+
+  const first = menu.querySelector("button");
+  if (first) setTimeout(() => first.focus(), 0);
+}
+
+function editGroupById(id) {
+  const hit = Store.locateGroup(id);
+  if (!hit) return;
+  openDialog({
+    title: "编辑分组",
+    fields: [{ key: "title", label: "分组名称", value: hit.group.title }],
+    tones: true, tone: hit.group.tone,
+    onSave: v => {
+      Store.updateGroup(id, { title: v.title || hit.group.title, tone: v.tone });
+      renderFlow();
+    },
+    onDelete: () => {
+      Store.removeGroup(id);
+      Store.pruneEmptyColumns(current);
+      renderFlow(); toast("已删除分组");
+    }
+  });
+}
+
+function deleteGroupById(id) {
+  const hit = Store.locateGroup(id);
+  if (!hit) return;
+  confirmDialog("删除分组", `「${hit.group.title}」及其 ${hit.group.links.filter(l => !softDeleted(l)).length} 个条目会被删除。`, () => {
+    Store.removeGroup(id);
+    Store.pruneEmptyColumns(current);
+    renderFlow(); toast("已删除分组");
+  });
+}
+
+function openAllGroupLinks(id) {
+  const hit = Store.locateGroup(id);
+  if (!hit) return;
+  const urls = openableLinksOf(hit.group).map(l => String(l.url).trim());
+  if (!urls.length) {
+    toast("该分组没有可打开的链接");
+    return;
+  }
+  urls.forEach(url => openUrlInNewTab(url, false));
+  toast(`已打开 ${urls.length} 个链接`);
+}
+
+document.addEventListener("pointerdown", e => {
+  if (!groupMenuEl) return;
+  if (groupMenuEl.contains(e.target)) return;
+  if (groupMenuAnchor && groupMenuAnchor.contains(e.target)) return;
+  closeGroupMenu();
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && groupMenuEl) {
+    e.preventDefault();
+    closeGroupMenu(true);
+  }
+});
+window.addEventListener("resize", () => closeGroupMenu());
+window.addEventListener("blur", () => closeGroupMenu());
+document.addEventListener("scroll", () => closeGroupMenu(), true);
+
 function renderFlow() {
+  closeGroupMenu();
   const cat = Store.findCategory(current);
   const flow = document.getElementById("flow");
   if (!cat) {
@@ -1994,7 +2178,7 @@ flow?.addEventListener("click", e => {
   if (!op) {
     /* 点分组标题栏（非按钮区）切换折叠 */
     const bh = e.target.closest(".blk .bh");
-    if (bh && flow.contains(bh)) {
+    if (bh && flow.contains(bh) && !e.target.closest(".ops")) {
       toggleGroupCollapse(bh.closest(".blk").dataset.id);
       return;
     }
@@ -2044,29 +2228,25 @@ flow?.addEventListener("click", e => {
   }
 
   if (act === "editgroup") {
-    const hit = Store.locateGroup(id);
-    if (!hit) return;
-    openDialog({
-      title: "编辑分组",
-      fields: [{ key: "title", label: "分组名称", value: hit.group.title }],
-      tones: true, tone: hit.group.tone,
-      onSave: v => {
-        Store.updateGroup(id, { title: v.title || hit.group.title, tone: v.tone });
-        renderFlow();
-      },
-      onDelete: () => { Store.removeGroup(id); Store.pruneEmptyColumns(current); renderFlow(); toast("已删除分组"); }
-    });
+    closeGroupMenu();
+    editGroupById(id);
     return;
   }
 
   if (act === "delgroup") {
-    const hit = Store.locateGroup(id);
-    if (!hit) return;
-    confirmDialog("删除分组", `「${hit.group.title}」及其 ${hit.group.links.filter(l => !softDeleted(l)).length} 个条目会被删除。`, () => {
-      Store.removeGroup(id);
-      Store.pruneEmptyColumns(current);
-      renderFlow(); toast("已删除分组");
-    });
+    closeGroupMenu();
+    deleteGroupById(id);
+    return;
+  }
+
+  if (act === "groupmenu") {
+    openGroupMenu(op, id);
+    return;
+  }
+
+  if (act === "openallgroup") {
+    closeGroupMenu();
+    openAllGroupLinks(id);
     return;
   }
 
@@ -2117,6 +2297,18 @@ flow?.addEventListener("click", e => {
   }
 });
 
+document.addEventListener("click", e => {
+  const op = e.target.closest(".gmenu [data-gact]");
+  if (!op) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const act = op.dataset.gact;
+  const id = op.dataset.id;
+  closeGroupMenu();
+  if (act === "editgroup") editGroupById(id);
+  else if (act === "delgroup") deleteGroupById(id);
+});
+
 /* ===================== 拖拽 ===================== */
 /* 自定义 pointer 拖拽：按住条目手柄或分组标题移动；
    拖到左侧分类上悬停会自动切页，切页后拖拽继续，可放到新页面任意位置 */
@@ -2135,7 +2327,7 @@ let suppressClickUntil = 0;
 
 flow?.addEventListener("pointerdown", e => {
   if (e.button !== 0) return;
-  if (e.target.closest(".ops button, .lops button, .chev")) return;
+  if (e.target.closest(".ops button, .lops button")) return;
   const colGrip = e.target.closest(".colgrip");
   const colEl = colGrip && colGrip.closest(".col");
   const li = e.target.closest(".li");
@@ -4255,27 +4447,126 @@ function isDirectUrlInput(v) {
   return /^(https?:\/\/|\w[\w-]*\.\w{2,})/i.test(v) && !v.includes(" ");
 }
 
+/* 收集所有分类下可打开的条目，供搜索框模糊匹配 */
+function collectSearchableLinks() {
+  const out = [];
+  Store.categories().forEach(cat => {
+    (cat.columns || []).forEach(col => {
+      (col.groups || []).forEach(g => {
+        if (softDeleted(g)) return;
+        (g.links || []).forEach(l => {
+          if (softDeleted(l) || !isOpenableUrl(l.url)) return;
+          out.push({ link: l, group: g, cat });
+        });
+      });
+    });
+  });
+  return out;
+}
+
+/* 模糊匹配：优先整段子串 / 前缀，其次按顺序的子序列命中，返回分数（0 为不匹配） */
+function fuzzyMatchScore(text, rawQ, compactQ) {
+  if (!text || !rawQ) return 0;
+  const t = String(text).toLowerCase();
+  const boundary = ch => /[\s\-_/.:·（）()【】\[\]]/.test(ch || "");
+  let best = 0;
+  if (t === rawQ) best = 130;
+  else if (t.startsWith(rawQ)) {
+    best = 105 - Math.min(24, t.length - rawQ.length) * 0.25;
+  } else {
+    const idx = t.indexOf(rawQ);
+    if (idx >= 0) {
+      best = 76 + (boundary(t[idx - 1]) ? 12 : 0)
+        - Math.min(26, idx * 0.8) - Math.min(20, t.length - rawQ.length) * 0.18;
+    }
+  }
+  if (!compactQ) return Math.max(0, best);
+
+  let ti = 0, score = 0, streak = 0;
+  for (let qi = 0; qi < compactQ.length; qi++) {
+    const ch = compactQ[qi];
+    let found = -1;
+    while (ti < t.length) {
+      if (t[ti] === ch) { found = ti; ti++; break; }
+      ti++;
+    }
+    if (found < 0) return Math.max(0, best);
+    if (streak > 0) score += 11 + streak * 3;
+    else if (found === 0 || boundary(t[found - 1])) score += 8;
+    else score += 3.5;
+    streak++;
+  }
+  score -= Math.min(18, Math.max(0, t.length - compactQ.length)) * 0.14;
+  return Math.max(0, best, score);
+}
+
+function findMatchedLinks(query, limit) {
+  const rawQ = String(query || "").trim().toLowerCase();
+  if (!rawQ) return [];
+  const compactQ = rawQ.replace(/\s+/g, "");
+  const max = limit || 8;
+  const hits = [];
+  collectSearchableLinks().forEach(entry => {
+    const nameScore = fuzzyMatchScore(entry.link.name, rawQ, compactQ);
+    const urlScore = fuzzyMatchScore(entry.link.url, rawQ, compactQ) * 0.55;
+    const score = Math.max(nameScore, urlScore);
+    if (score <= 0) return;
+    hits.push({ ...entry, score });
+  });
+  hits.sort((a, b) => b.score - a.score
+    || String(a.link.name).localeCompare(String(b.link.name), "zh-CN"));
+  return hits.slice(0, max);
+}
+
+function renderMatchedLink(entry) {
+  const { link, group, cat } = entry;
+  const tone = (group && group.tone) || "#3b82f6";
+  return `<button type="button" class="shitem matchitem" data-id="${esc(link.id)}"
+      data-url="${esc(link.url)}" title="${esc(link.url)}">
+      <span class="sq" style="background:${tint(tone, .13)};color:${tone}">${esc(initial(link.name))}</span>
+      <span class="shtext">
+        <span class="shname">${esc(link.name)}</span>
+        <span class="shmeta">${esc(cat.name)} / ${esc(group.title)}</span>
+      </span>
+      <span class="shopen" aria-hidden="true">↗</span>
+    </button>`;
+}
+
 function renderSearchHistory() {
   const panel = document.getElementById("searchHist");
   const list = document.getElementById("searchHistList");
+  const histSec = document.getElementById("searchHistSec");
+  const matchSec = document.getElementById("searchMatchSec");
+  const matchList = document.getElementById("searchMatchList");
+  const matchCount = document.getElementById("searchMatchCount");
   const input = document.getElementById("q");
   if (!panel || !list) return;
 
-  const kw = String((input && input.value) || "").trim().toLowerCase();
-  const items = kw
-    ? searchHistory.filter(item => item.toLowerCase().includes(kw))
-    : searchHistory;
-  const show = searchHistOpen
-    && !!prefs.searchHistoryEnabled
-    && searchHistory.length > 0
-    && items.length > 0;
+  const kw = String((input && input.value) || "").trim();
+  const kwLower = kw.toLowerCase();
+  const items = prefs.searchHistoryEnabled
+    ? (kwLower
+      ? searchHistory.filter(item => item.toLowerCase().includes(kwLower))
+      : searchHistory)
+    : [];
+  const showHistory = !!prefs.searchHistoryEnabled && items.length > 0;
+  const matched = (prefs.searchMatchEnabled && kw) ? findMatchedLinks(kw, 8) : [];
+  const showMatch = !!prefs.searchMatchEnabled && !!kw && matched.length > 0;
+  const show = searchHistOpen && (showHistory || showMatch);
   panel.hidden = !show;
   if (!show) {
     list.innerHTML = "";
+    if (matchList) matchList.innerHTML = "";
+    if (matchSec) matchSec.hidden = true;
+    if (histSec) histSec.hidden = true;
     return;
   }
 
-  list.innerHTML = items.map(item => `
+  if (matchSec) matchSec.hidden = !showMatch;
+  if (histSec) histSec.hidden = !showHistory;
+  if (matchCount) matchCount.textContent = showMatch ? `${matched.length} 项` : "";
+  if (matchList) matchList.innerHTML = showMatch ? matched.map(renderMatchedLink).join("") : "";
+  list.innerHTML = showHistory ? items.map(item => `
       <button type="button" class="shitem" data-q="${esc(item)}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -4283,12 +4574,21 @@ function renderSearchHistory() {
           <path d="M12 7.5V12l3 1.8" />
         </svg>
         <span class="shtext">${esc(item)}</span>
-      </button>`).join("");
+      </button>`).join("") : "";
 }
 
 function closeSearchHistory() {
   searchHistOpen = false;
   renderSearchHistory();
+}
+
+/* 点击某条匹配条目：直接在新标签页打开链接 */
+function openSearchMatch(btn) {
+  if (!btn) return;
+  const url = btn.dataset.url || "";
+  if (!isOpenableUrl(url)) return;
+  closeSearchHistory();
+  openUrlInNewTab(url, true);
 }
 
 function go(e) {
@@ -4309,16 +4609,15 @@ function go(e) {
   const input = document.getElementById("q");
   const clearBtn = document.getElementById("searchHistClear");
   const list = document.getElementById("searchHistList");
+  const matchList = document.getElementById("searchMatchList");
   if (form) form.addEventListener("submit", go);
   if (!input) return;
 
   input.addEventListener("focus", () => {
-    if (!prefs.searchHistoryEnabled || !searchHistory.length) return;
     searchHistOpen = true;
     renderSearchHistory();
   });
   input.addEventListener("input", () => {
-    if (!prefs.searchHistoryEnabled) return;
     searchHistOpen = true;
     renderSearchHistory();
   });
@@ -4338,6 +4637,11 @@ function go(e) {
     addSearchHistory(text);
     closeSearchHistory();
     navigate(text, prefs.engine);
+  });
+  matchList?.addEventListener("click", e => {
+    const btn = e.target.closest(".matchitem");
+    if (!btn) return;
+    openSearchMatch(btn);
   });
   document.addEventListener("pointerdown", e => {
     if (!searchHistOpen || !wrap) return;
@@ -4378,6 +4682,7 @@ async function boot() {
     restoreCustomBg();   // 不 await：先用缩略图完成首屏渲染，高清图就绪后无缝替换
     renderEngines();
     syncHistorySettings();
+    syncMatchSettings();
     renderSearchHistory();
     renderNav();
     renderFlow();
