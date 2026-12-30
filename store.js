@@ -654,7 +654,7 @@
           g.links.push({
             id: uid("lnk"),
             name: (l && l.name) || "新条目",
-            url: (l && l.url) || "#",
+            url: normalizeUrl((l && l.url) || "#") || "#",
             deletedAt: 0
           });
           linkCount++;
@@ -801,6 +801,16 @@
     return String(url || "").replace(/[.,;:!?'"”’]+$/, "");
   }
 
+  /* 补全链接协议：用户可能只填 www.baidu.com / baidu.com/path / localhost:3000 */
+  function normalizeUrl(raw) {
+    const u = String(raw || "").trim();
+    if (!u || u === "#") return u;
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(u)) return u;
+    if (/^(mailto|tel|sms|data|javascript|about|chrome|edge|file|view-source):/i.test(u)) return u;
+    if (u.startsWith("//")) return "https:" + u;
+    return "https://" + u.replace(/^\/+/, "");
+  }
+
   /* 找出文本里的全部链接（带协议 / 裸域名），按出现位置排序 */
   function findUrls(input) {
     const s = String(input || "");
@@ -929,9 +939,8 @@
   /* 单条链接：标题为空时用域名 / 路径生成可读文字，保证永远不把链接本身当文字 */
   function normalizeInboxLink(raw) {
     if (!raw) return null;
-    let url = String(raw.url || "").trim();
+    const url = normalizeUrl(raw.url);
     if (!url) return null;
-    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) url = "https://" + url.replace(/^\/+/, "");
 
     const title = String(raw.title || "").trim();
     const fullTitle = String(raw.fullTitle || "").trim();
@@ -1075,7 +1084,7 @@
     const link = {
       id: uid("lnk"),
       name: item.title || (first && first.title) || item.text.slice(0, 24) || "未命名",
-      url: item.url || "#",
+      url: normalizeUrl(item.url) || "#",
       deletedAt: 0
     };
     markSoftDeleted(item);
@@ -1091,7 +1100,7 @@
     const l = {
       id: uid("lnk"),
       name: (link && link.name) || "新条目",
-      url: (link && link.url) || "#",
+      url: normalizeUrl((link && link.url) || "#") || "#",
       deletedAt: 0
     };
     hit.group.links.push(l);
@@ -1102,6 +1111,9 @@
   function updateLink(linkId, patch) {
     const hit = locateLink(linkId);
     if (!hit) return;
+    if (patch && patch.url !== undefined) {
+      patch = { ...patch, url: normalizeUrl(patch.url) };
+    }
     Object.assign(hit.link, patch);
     commit();
   }
@@ -1730,7 +1742,7 @@
     addColumn, addColumnWithGroup, createColumnWith, moveColumn, removeColumn, pruneEmptyColumns,
     addGroup, importGroups, updateGroup, removeGroup, moveGroup, moveGroupToCategory, moveLinkToCategory,
     addLink, updateLink, removeLink, moveLink,
-    detectUrl, titleFromUrl, parseInput, clipTitle, MAX_LINK_TITLE,
+    normalizeUrl, detectUrl, titleFromUrl, parseInput, clipTitle, MAX_LINK_TITLE,
     inbox, addInbox, removeInbox, updateInbox, clearInbox, inboxToLink,
     mergeRemote, detectConflicts, countAll, countSoftDeleted, purgeSoftDeleted, clearPurged,
     rebalance, exportJSON, importJSON, replaceAll, reset

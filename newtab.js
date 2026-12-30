@@ -1916,12 +1916,12 @@ const TRASH_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
   </svg>`;
 
 function isOpenableUrl(url) {
-  const u = String(url || "").trim();
+  const u = Store.normalizeUrl(url);
   return !!u && u !== "#";
 }
 
 function openUrlInNewTab(url, active) {
-  const u = String(url || "").trim();
+  const u = Store.normalizeUrl(url);
   if (!isOpenableUrl(u)) return false;
   try {
     if (typeof chrome !== "undefined" && chrome.tabs && chrome.tabs.create) {
@@ -1939,7 +1939,7 @@ function openableLinksOf(group) {
 
 function renderLink(l, g) {
   /* 空链接（或旧数据占位 "#"）不生成 href，点击不跳转 */
-  const url = (l.url || "").trim();
+  const url = Store.normalizeUrl(l.url || "");
   const has = url && url !== "#";
   return `<a class="li${has ? "" : " nolink"}"${has
     ? ` href="${esc(url)}" target="_blank" rel="noopener"`
@@ -2089,7 +2089,7 @@ function deleteGroupById(id) {
 function openAllGroupLinks(id) {
   const hit = Store.locateGroup(id);
   if (!hit) return;
-  const urls = openableLinksOf(hit.group).map(l => String(l.url).trim());
+  const urls = openableLinksOf(hit.group).map(l => Store.normalizeUrl(l.url));
   if (!urls.length) {
     toast("该分组没有可打开的链接");
     return;
@@ -2282,7 +2282,7 @@ flow?.addEventListener("click", e => {
       title: "编辑条目",
       fields: [
         { key: "name", label: "名称", value: hit.link.name },
-        { key: "url", label: "链接", value: hit.link.url }
+        { key: "url", label: "链接", value: Store.normalizeUrl(hit.link.url) }
       ],
       onSave: v => {
         Store.updateLink(id, { name: v.name || hit.link.name, url: (v.url || "").trim() });
