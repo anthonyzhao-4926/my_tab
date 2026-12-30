@@ -4448,8 +4448,8 @@ function isDirectUrlInput(v) {
   return /^(https?:\/\/|\w[\w-]*\.\w{2,})/i.test(v) && !v.includes(" ");
 }
 
-/* 收集所有分类下可打开的条目，供搜索框模糊匹配 */
-function collectSearchableLinks() {
+/* 收集所有分类下可打开的条目 + 收集箱中的链接 / 文字，供搜索框模糊匹配 */
+function collectSearchableEntries() {
   const out = [];
   Store.categories().forEach(cat => {
     (cat.columns || []).forEach(col => {
@@ -4457,10 +4457,49 @@ function collectSearchableLinks() {
         if (softDeleted(g)) return;
         (g.links || []).forEach(l => {
           if (softDeleted(l) || !isOpenableUrl(l.url)) return;
-          out.push({ link: l, group: g, cat });
+          out.push({
+            kind: "link",
+            id: l.id,
+            name: l.name || l.url,
+            url: Store.normalizeUrl(l.url),
+            tone: g.tone || "#3b82f6",
+            meta: `${cat.name} / ${g.title}`
+          });
         });
       });
     });
+  });
+  Store.inbox().forEach(it => {
+    if (softDeleted(it)) return;
+    (it.links || []).forEach(l => {
+      if (!isOpenableUrl(l.url)) return;
+      const url = Store.normalizeUrl(l.url);
+      const host = ibxHostOf(url);
+      const label = l.title || Store.titleFromUrl(url) || host;
+      out.push({
+        kind: "inbox-link",
+        id: l.url,
+        name: label,
+        url,
+        tone: "#f59e0b",
+        meta: `收集箱 · ${host}`,
+        inboxId: it.id
+      });
+    });
+    const text = String(it.text || "").trim();
+    if (text) {
+      const preview = text.replace(/\s+/g, " ").trim();
+      out.push({
+        kind: "inbox-text",
+        id: it.id,
+        name: preview.length > 80 ? preview.slice(0, 80) + "…" : preview,
+        url: "",
+        tone: "#f59e0b",
+        meta: "收集箱 · 文本",
+        inboxId: it.id,
+        searchText: text
+      });
+    }
   });
   return out;
 }
@@ -4501,35 +4540,38 @@ function fuzzyMatchScore(text, rawQ, compactQ) {
   return Math.max(0, best, score);
 }
 
-function findMatchedLinks(query, limit) {
+function findMatchedEntries(query, limit) {
   const rawQ = String(query || "").trim().toLowerCase();
   if (!rawQ) return [];
   const compactQ = rawQ.replace(/\s+/g, "");
   const max = limit || 8;
   const hits = [];
-  collectSearchableLinks().forEach(entry => {
-    const nameScore = fuzzyMatchScore(entry.link.name, rawQ, compactQ);
-    const urlScore = fuzzyMatchScore(entry.link.url, rawQ, compactQ) * 0.55;
+  collectSearchableEntries().forEach(entry => {
+    const nameScore = fuzzyMatchScore(entry.searchText || entry.name, rawQ, compactQ);
+    const urlScore = entry.url
+      ? fuzzyMatchScore(entry.url, rawQ, compactQ) * 0.55 : 0;
     const score = Math.max(nameScore, urlScore);
     if (score <= 0) return;
     hits.push({ ...entry, score });
   });
   hits.sort((a, b) => b.score - a.score
-    || String(a.link.name).localeCompare(String(b.link.name), "zh-CN"));
+    || String(a.name).localeCompare(String(b.name), "zh-CN"));
   return hits.slice(0, max);
 }
 
-function renderMatchedLink(entry) {
-  const { link, group, cat } = entry;
-  const tone = (group && group.tone) || "#3b82f6";
-  return `<button type="button" class="shitem matchitem" data-id="${esc(link.id)}"
-      data-url="${esc(link.url)}" title="${esc(link.url)}">
-      <span class="sq" style="background:${tint(tone, .13)};color:${tone}">${esc(initial(link.name))}</span>
+function renderMatchedEntry(entry) {
+  const isText = entry.kind === "inbox-text";
+  const tone = entry.tone || "#3b82f6";
+  return `<button type="button" class="shitem matchitem" data-id="${esc(entry.id)}"
+      data-kind="${entry.kind}" data-url="${esc(entry.url || "")}"
+      data-inbox-id="${esc(entry.inboxId || "")}"
+      title="${esc(isText ? "在收集箱中查看" : entry.url)}">
+      <span class="sq" style="background:${tint(tone, .13)};color:${tone}">${esc(initial(entry.name))}</span>
       <span class="shtext">
-        <span class="shname">${esc(link.name)}</span>
-        <span class="shmeta">${esc(cat.name)} / ${esc(group.title)}</span>
+        <span class="shname">${esc(entry.name)}</span>
+        <span class="shmeta">${esc(entry.meta)}</span>
       </span>
-      <span class="shopen" aria-hidden="true">↗</span>
+      <span class="shopen" aria-hidden="true">${isText ? "›" : "↗"}</span>
     </button>`;
 }
 
@@ -4551,7 +4593,7 @@ function renderSearchHistory() {
       : searchHistory)
     : [];
   const showHistory = !!prefs.searchHistoryEnabled && items.length > 0;
-  const matched = (prefs.searchMatchEnabled && kw) ? findMatchedLinks(kw, 8) : [];
+  const matched = (prefs.searchMatchEnabled && kw) ? findMatchedEntries(kw, 8) : [];
   const showMatch = !!prefs.searchMatchEnabled && !!kw && matched.length > 0;
   const show = searchHistOpen && (showHistory || showMatch);
   panel.hidden = !show;
@@ -4566,7 +4608,7 @@ function renderSearchHistory() {
   if (matchSec) matchSec.hidden = !showMatch;
   if (histSec) histSec.hidden = !showHistory;
   if (matchCount) matchCount.textContent = showMatch ? `${matched.length} 项` : "";
-  if (matchList) matchList.innerHTML = showMatch ? matched.map(renderMatchedLink).join("") : "";
+  if (matchList) matchList.innerHTML = showMatch ? matched.map(renderMatchedEntry).join("") : "";
   list.innerHTML = showHistory ? items.map(item => `
       <button type="button" class="shitem" data-q="${esc(item)}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
@@ -4586,10 +4628,31 @@ function closeSearchHistory() {
 /* 点击某条匹配条目：直接在新标签页打开链接 */
 function openSearchMatch(btn) {
   if (!btn) return;
+  const kind = btn.dataset.kind || "link";
+  if (kind === "inbox-text") {
+    const inboxId = btn.dataset.inboxId || "";
+    closeSearchHistory();
+    openInboxAtItem(inboxId);
+    return;
+  }
   const url = btn.dataset.url || "";
   if (!isOpenableUrl(url)) return;
   closeSearchHistory();
   openUrlInNewTab(url, true);
+}
+
+/* 从搜索匹配打开收集箱里的文字条目：展开收集箱并滚动到对应卡片 */
+function openInboxAtItem(id) {
+  openInbox();
+  if (inboxSearchOpen || inboxQuery) {
+    setInboxSearchOpen(false, true);
+    renderInbox();
+  }
+  if (!id) return;
+  setTimeout(() => {
+    const card = ibxList?.querySelector(`.ibxcard[data-id="${CSS.escape(id)}"]`);
+    if (card) card.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, 320);
 }
 
 function go(e) {
