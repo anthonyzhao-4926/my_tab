@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>新标签页 · 工作台</title>
-  <link rel="stylesheet" href="newtab.css?v=2026123010" />
+  <link rel="stylesheet" href="newtab.css?v=2026123014" />
 </head>
 
 <body class="booting">
@@ -259,13 +259,11 @@
             <span>记录并展示搜索历史</span>
             <span class="knob" aria-hidden="true"></span>
           </button>
-          <div class="hint">关闭后不再记录新的搜索，也不展示搜索历史下拉。</div>
-        </div>
-
-        <div class="row" id="historyLimitRow">
-          <div class="lab"><span>最多保留条数</span><b id="vHistoryLimit">10 条</b></div>
-          <input type="range" id="sHistoryLimit" min="1" max="50" step="1" value="10" />
-          <div class="hint">超出条数时自动移除最早的搜索记录。</div>
+          <div class="subrow" id="historyLimitRow">
+            <div class="lab"><span>最多保留条数</span><b id="vHistoryLimit">10 条</b></div>
+            <input type="range" id="sHistoryLimit" min="1" max="50" step="1" value="10" />
+          </div>
+          <div class="hint">关闭后不再记录新的搜索，也不展示搜索历史下拉；开启时超出保留条数会自动移除最早的搜索记录。</div>
         </div>
       </section>
 
@@ -434,7 +432,7 @@
   <script src="linkMeta.js?v=2026121010"></script>
   <script src="updater.js?v=2026122802"></script>
   <script src="holidays.js?v=2026122621"></script>
-  <script src="newtab.js?v=2026123013"></script>
+  <script src="newtab.js?v=2026123014"></script>
 </body>
 
 </html>

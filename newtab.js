@@ -166,15 +166,21 @@ function syncHistorySettings() {
   const label = document.getElementById("vHistoryEnabled");
   const range = document.getElementById("sHistoryLimit");
   const value = document.getElementById("vHistoryLimit");
+  const limitRow = document.getElementById("historyLimitRow");
   if (sw) {
     sw.classList.toggle("on", !!prefs.searchHistoryEnabled);
     sw.setAttribute("aria-checked", String(!!prefs.searchHistoryEnabled));
   }
   if (label) label.textContent = prefs.searchHistoryEnabled ? "开启" : "关闭";
+  if (limitRow) {
+    limitRow.classList.toggle("disabled", !prefs.searchHistoryEnabled);
+    limitRow.setAttribute("aria-disabled", String(!prefs.searchHistoryEnabled));
+  }
   if (range) {
     range.min = String(HISTORY_LIMIT_MIN);
     range.max = String(HISTORY_LIMIT_MAX);
     range.value = String(prefs.searchHistoryLimit);
+    range.disabled = !prefs.searchHistoryEnabled;
   }
   if (value) value.textContent = prefs.searchHistoryLimit + " 条";
 }
@@ -609,6 +615,7 @@ document.getElementById("sMatchEnabled")?.addEventListener("click", () => {
 });
 
 document.getElementById("sHistoryLimit")?.addEventListener("input", e => {
+  if (!prefs.searchHistoryEnabled) return;
   const v = Math.round(Number(e.target.value));
   prefs.searchHistoryLimit = Number.isFinite(v)
     ? Math.max(HISTORY_LIMIT_MIN, Math.min(HISTORY_LIMIT_MAX, v))

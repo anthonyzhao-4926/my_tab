@@ -3447,6 +3447,27 @@
     box-shadow: 0 1px 4px rgba(17, 37, 66, .28);
   }
 
+  /* 从属于上方开关的子设置（如搜索历史 → 最多保留条数） */
+  .row .subrow {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 2px;
+    padding: 10px 11px 9px;
+    border: 1px solid rgba(20, 42, 72, .08);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .55);
+    transition: opacity .16s;
+  }
+
+  .row .subrow.disabled {
+    opacity: .5;
+  }
+
+  .row .subrow.disabled input[type=range] {
+    cursor: default;
+  }
+
   /* 默认分类：与设置面板卡片 / 引擎选择器统一风格的自定义下拉 */
   .catselect {
     position: relative;
