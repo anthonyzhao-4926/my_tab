@@ -1,0 +1,1597 @@
+<!doctype html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>快捷收藏弹窗 · 圆角与布局 4 方案</title>
+  <style>
+    :root {
+      --ink: #182433;
+      --ink-2: #5d6b7c;
+      --ink-3: #95a3b4;
+      --line: rgba(24, 44, 74, .1);
+      --soft: rgba(37, 99, 235, .06);
+      --accent: #2563eb;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+        "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(900px 520px at 0% 0%, #e4edfb 0%, rgba(228, 237, 251, 0) 60%),
+        radial-gradient(900px 540px at 100% 0%, #efeafb 0%, rgba(239, 234, 251, 0) 54%),
+        #edf2f8;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+      padding-bottom: 60px;
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    .page-head {
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: 38px 28px 20px;
+    }
+
+    .kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      color: var(--ink-3);
+      font-size: 10px;
+      font-weight: 650;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    .kicker::before {
+      content: "";
+      width: 18px;
+      height: 1px;
+      background: rgba(24, 44, 74, .25);
+    }
+
+    .page-head h1 {
+      margin: 0 0 10px;
+      font-size: 27px;
+      letter-spacing: -.025em;
+      line-height: 1.25;
+    }
+
+    .page-head p {
+      margin: 0;
+      max-width: 900px;
+      color: var(--ink-2);
+      font-size: 12.5px;
+      line-height: 1.85;
+    }
+
+    .page-head p b {
+      color: var(--ink);
+      font-weight: 650;
+    }
+
+    .tips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 15px;
+    }
+
+    .tip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border: 1px solid rgba(24, 44, 74, .08);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .58);
+      color: var(--ink-2);
+      font-size: 11px;
+      line-height: 1.2;
+    }
+
+    .tip i {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex: none;
+    }
+
+    .grid {
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: 12px 28px 0;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 26px;
+      align-items: start;
+    }
+
+    @media (max-width: 860px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      border-radius: 28px;
+      background: rgba(255, 255, 255, .55);
+      border: 1px solid rgba(255, 255, 255, .72);
+      box-shadow: 0 22px 50px -34px rgba(20, 42, 80, .45);
+      padding: 16px 16px 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      backdrop-filter: blur(10px);
+    }
+
+    .meta {
+      width: 100%;
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 2px 4px 0;
+    }
+
+    .num {
+      flex: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 9px;
+      background: rgba(37, 99, 235, .1);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .meta h2 {
+      margin: 0 0 3px;
+      font-size: 13.5px;
+      letter-spacing: -.01em;
+    }
+
+    .meta p {
+      margin: 0;
+      font-size: 11px;
+      line-height: 1.65;
+      color: var(--ink-2);
+    }
+
+    .pop-stage {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      padding: 12px 6px 10px;
+      border-radius: 24px;
+      background: rgba(239, 244, 251, .55);
+    }
+
+    /* ================= 弹窗通用 ================= */
+    .pop-win {
+      width: 360px;
+      flex: none;
+      color: var(--ink);
+      position: relative;
+    }
+
+    .topline {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .brand img {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      display: block;
+    }
+
+    .brand b {
+      font-size: 13px;
+      font-weight: 650;
+      letter-spacing: -.01em;
+    }
+
+    .brand small {
+      font-size: 10.5px;
+      color: var(--ink-3);
+      margin-left: 2px;
+    }
+
+    .ghost {
+      height: 27px;
+      padding: 0 10px;
+      border-radius: 9px;
+      border: 1px solid rgba(24, 44, 74, .1);
+      background: rgba(255, 255, 255, .7);
+      color: var(--ink-2);
+      font-size: 10.5px;
+      cursor: pointer;
+      transition: .15s;
+    }
+
+    .ghost:hover {
+      color: var(--accent);
+      border-color: rgba(37, 99, 235, .32);
+      background: #fff;
+    }
+
+    .page-card,
+    .page-strip {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .page-ico {
+      flex: none;
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 700;
+      position: relative;
+      background: linear-gradient(145deg, #4f8dff, #2358d8);
+      box-shadow: 0 5px 12px -6px rgba(37, 99, 235, .65);
+      transition: transform .15s;
+    }
+
+    .page-ico:hover {
+      transform: translateY(-1px);
+    }
+
+    .page-ico::after {
+      content: "✎";
+      position: absolute;
+      right: -4px;
+      bottom: -4px;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #fff;
+      color: var(--accent);
+      font-size: 8px;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 2px 6px rgba(20, 42, 80, .2);
+    }
+
+    .page-main {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .name-input {
+      width: 100%;
+      border: 0;
+      outline: none;
+      padding: 0;
+      background: transparent;
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: -.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .name-input:focus {
+      box-shadow: 0 1px 0 rgba(37, 99, 235, .45);
+    }
+
+    .url-wrap {
+      margin-top: 2px;
+    }
+
+    .url-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .url-line span {
+      flex: 1;
+      min-width: 0;
+      font-size: 10px;
+      color: var(--ink-3);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .link-edit-btn {
+      flex: none;
+      border: 0;
+      padding: 0;
+      background: none;
+      color: var(--accent);
+      font-size: 10px;
+      cursor: pointer;
+      opacity: .85;
+    }
+
+    .link-edit-btn:hover {
+      text-decoration: underline;
+    }
+
+    .url-editbox {
+      display: none;
+      margin-top: 4px;
+      gap: 5px;
+      align-items: center;
+    }
+
+    .url-wrap.editing .url-line {
+      display: none;
+    }
+
+    .url-wrap.editing .url-editbox {
+      display: flex;
+    }
+
+    .url-editbox input {
+      flex: 1;
+      min-width: 0;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid rgba(37, 99, 235, .35);
+      background: #fff;
+      padding: 0 8px;
+      font-size: 10.5px;
+      color: var(--ink);
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, .08);
+    }
+
+    .url-editbox button {
+      flex: none;
+      height: 28px;
+      padding: 0 8px;
+      border: 0;
+      border-radius: 8px;
+      background: rgba(37, 99, 235, .1);
+      color: var(--accent);
+      font-size: 10px;
+      cursor: pointer;
+    }
+
+    .icon-menu {
+      position: absolute;
+      z-index: 20;
+      left: 2px;
+      top: calc(100% + 4px);
+      width: 138px;
+      padding: 5px;
+      border-radius: 15px;
+      background: #fff;
+      box-shadow: 0 18px 40px -14px rgba(15, 35, 70, .36), 0 0 0 1px rgba(24, 44, 74, .06);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .icon-menu button {
+      border: 0;
+      background: none;
+      padding: 7px 9px;
+      border-radius: 10px;
+      text-align: left;
+      color: var(--ink-2);
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .icon-menu button:hover {
+      background: var(--soft);
+      color: var(--ink);
+    }
+
+    .icon-menu button.danger {
+      color: #c1564e;
+    }
+
+    .icon-menu button.danger:hover {
+      background: rgba(208, 86, 78, .08);
+    }
+
+    .sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 10.5px;
+      font-weight: 650;
+      letter-spacing: .06em;
+      color: var(--ink-3);
+    }
+
+    .sec-head .muted {
+      font-weight: 500;
+      letter-spacing: 0;
+      color: #a7b3c1;
+      font-size: 10px;
+    }
+
+    .save-btn {
+      border: 0;
+      cursor: pointer;
+      color: #fff;
+      font-weight: 600;
+      letter-spacing: .01em;
+      transition: transform .15s, filter .15s, box-shadow .15s;
+    }
+
+    .save-btn:hover {
+      filter: brightness(1.04);
+      transform: translateY(-1px);
+    }
+
+    .save-btn:active {
+      transform: translateY(0) scale(.99);
+    }
+
+    .save-btn.done {
+      background: linear-gradient(180deg, #24a46a, #188455) !important;
+      box-shadow: 0 10px 20px -10px rgba(24, 132, 85, .65) !important;
+    }
+
+    .hint {
+      font-size: 10px;
+      color: var(--ink-3);
+    }
+
+    /* ================= 方案 01 · 软圆卡片 ================= */
+    .v1 {
+      padding: 10px;
+      border-radius: 28px;
+      background: linear-gradient(160deg, #f6f9ff 0%, #e9f0fb 100%);
+      box-shadow: 0 34px 70px -30px rgba(18, 40, 82, .5), 0 3px 10px rgba(18, 40, 82, .08);
+    }
+
+    .v1 .sheet {
+      border-radius: 21px;
+      background: #fff;
+      overflow: hidden;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8);
+    }
+
+    .v1 .topline {
+      padding: 14px 15px 10px;
+    }
+
+    .v1 .page-card {
+      margin: 0 13px;
+      padding: 11px 12px;
+      border-radius: 16px;
+      background: #f7f9fd;
+      border: 1px solid rgba(24, 44, 74, .06);
+    }
+
+    .v1 .page-ico {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      font-size: 13px;
+    }
+
+    .v1 .target-sec {
+      padding: 16px 13px 8px;
+    }
+
+    .v1 .cat-pills {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .v1 .cat-btn {
+      flex: 1;
+      height: 36px;
+      border-radius: 11px;
+      border: 1px solid rgba(24, 44, 74, .09);
+      background: #fff;
+      color: var(--ink-2);
+      font-size: 12px;
+      cursor: pointer;
+      transition: .15s;
+    }
+
+    .v1 .cat-btn:hover {
+      border-color: rgba(37, 99, 235, .28);
+      color: var(--ink);
+    }
+
+    .v1 .cat-btn.on {
+      background: rgba(37, 99, 235, .08);
+      border-color: rgba(37, 99, 235, .34);
+      color: var(--accent);
+      font-weight: 600;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, .055);
+    }
+
+    .v1 .groups-host {
+      margin-top: 10px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .v1 .group-item {
+      height: 46px;
+      border-radius: 13px;
+      border: 1px solid rgba(24, 44, 74, .085);
+      background: #fff;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 0 9px;
+      text-align: left;
+      color: var(--ink-2);
+      cursor: pointer;
+      transition: .15s;
+      min-width: 0;
+    }
+
+    .v1 .group-item:hover {
+      border-color: rgba(37, 99, 235, .24);
+      background: #fcfdff;
+    }
+
+    .v1 .group-item.on {
+      border-color: rgba(37, 99, 235, .34);
+      background: rgba(37, 99, 235, .055);
+      color: var(--ink);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, .05);
+    }
+
+    .gi-ico {
+      flex: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
+      background: rgba(24, 44, 74, .06);
+      color: var(--ink-3);
+      display: grid;
+      place-items: center;
+      font-size: 10px;
+    }
+
+    .group-item.on .gi-ico {
+      background: rgba(37, 99, 235, .12);
+      color: var(--accent);
+    }
+
+    .gi-name {
+      flex: 1;
+      min-width: 0;
+      font-size: 11.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .gi-meta {
+      display: none;
+    }
+
+    .check {
+      flex: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: rgba(24, 44, 74, .06);
+      color: transparent;
+      display: grid;
+      place-items: center;
+      font-size: 9px;
+      font-style: normal;
+    }
+
+    .group-item.on .check {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .v1 .foot {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 13px 14px;
+    }
+
+    .v1 .save-btn {
+      flex: 1;
+      height: 43px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #3272f5, #2257d8);
+      font-size: 13px;
+      box-shadow: 0 10px 20px -10px rgba(37, 99, 235, .68);
+    }
+
+    /* ================= 方案 02 · 目标优先 ================= */
+    .v2 {
+      border-radius: 24px;
+      background: #fff;
+      overflow: hidden;
+      border: 1px solid rgba(24, 44, 74, .07);
+      box-shadow: 0 30px 64px -30px rgba(18, 40, 82, .42), 0 2px 8px rgba(18, 40, 82, .06);
+    }
+
+    .v2 .topline {
+      padding: 13px 16px 0;
+    }
+
+    .v2 .page-strip {
+      margin: 11px 15px 0;
+      padding: 10px 12px;
+      border-radius: 15px;
+      background: #f8fafd;
+      border: 1px solid rgba(24, 44, 74, .06);
+    }
+
+    .v2 .page-ico {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      font-size: 12px;
+    }
+
+    .v2 .target-sec {
+      padding: 17px 15px 0;
+    }
+
+    .v2 .cat-cards {
+      margin-top: 9px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .v2 .cat-btn {
+      height: 60px;
+      border-radius: 16px;
+      border: 1px solid rgba(24, 44, 74, .085);
+      background: #f9fbfe;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 3px;
+      padding: 0 11px;
+      cursor: pointer;
+      text-align: left;
+      transition: .15s;
+    }
+
+    .v2 .cat-btn b {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-2);
+    }
+
+    .v2 .cat-btn span {
+      font-size: 9.5px;
+      color: var(--ink-3);
+    }
+
+    .v2 .cat-btn:hover {
+      border-color: rgba(37, 99, 235, .26);
+      background: #fff;
+    }
+
+    .v2 .cat-btn.on {
+      border-color: rgba(37, 99, 235, .34);
+      background: linear-gradient(155deg, rgba(37, 99, 235, .1), rgba(37, 99, 235, .035));
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, .05);
+    }
+
+    .v2 .cat-btn.on b {
+      color: var(--accent);
+    }
+
+    .v2 .groups-host {
+      margin-top: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .v2 .group-row {
+      height: 45px;
+      border-radius: 14px;
+      border: 1px solid rgba(24, 44, 74, .08);
+      background: #fff;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+      transition: .15s;
+      text-align: left;
+    }
+
+    .v2 .group-row:hover {
+      border-color: rgba(37, 99, 235, .24);
+      background: #fcfdff;
+    }
+
+    .v2 .group-row.on {
+      border-color: rgba(37, 99, 235, .35);
+      background: rgba(37, 99, 235, .05);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, .05);
+    }
+
+    .gr-ico {
+      flex: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: rgba(24, 44, 74, .055);
+      color: var(--ink-3);
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+    }
+
+    .v2 .group-row.on .gr-ico {
+      background: rgba(37, 99, 235, .12);
+      color: var(--accent);
+    }
+
+    .gr-main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .gr-main b {
+      font-size: 12px;
+      font-weight: 550;
+      color: var(--ink-2);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .gr-main i {
+      font-style: normal;
+      font-size: 9.5px;
+      color: var(--ink-3);
+    }
+
+    .v2 .group-row.on .gr-main b {
+      color: var(--ink);
+    }
+
+    .radio {
+      flex: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(24, 44, 74, .16);
+      display: grid;
+      place-items: center;
+      transition: .15s;
+    }
+
+    .group-row.on .radio {
+      border-color: var(--accent);
+      background: var(--accent);
+    }
+
+    .group-row.on .radio::after {
+      content: "✓";
+      color: #fff;
+      font-size: 10px;
+      line-height: 1;
+    }
+
+    .new-group {
+      margin-top: 9px;
+      width: 100%;
+      height: 40px;
+      border-radius: 12px;
+      border: 1px dashed rgba(37, 99, 235, .32);
+      background: rgba(37, 99, 235, .025);
+      color: var(--accent);
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: .15s;
+    }
+
+    .new-group:hover {
+      background: rgba(37, 99, 235, .06);
+    }
+
+    .v2 .foot {
+      padding: 15px 15px 16px;
+    }
+
+    .v2 .save-btn {
+      width: 100%;
+      height: 45px;
+      border-radius: 15px;
+      background: linear-gradient(180deg, #3272f5, #2257d8);
+      font-size: 13px;
+      box-shadow: 0 11px 22px -11px rgba(37, 99, 235, .7);
+    }
+
+    /* ================= 方案 03 · 通透玻璃 ================= */
+    .v3 {
+      padding: 9px;
+      border-radius: 31px;
+      background: linear-gradient(150deg, #deebff 0%, #ece7ff 48%, #e2f4ff 100%);
+      box-shadow: 0 34px 72px -28px rgba(33, 58, 112, .46), 0 4px 12px rgba(33, 58, 112, .08);
+    }
+
+    .v3 .glass {
+      border-radius: 23px;
+      background: linear-gradient(165deg, rgba(255, 255, 255, .86), rgba(246, 250, 255, .68));
+      border: 1px solid rgba(255, 255, 255, .85);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .92);
+      overflow: hidden;
+      backdrop-filter: blur(18px);
+    }
+
+    .v3 .topline {
+      padding: 14px 15px 9px;
+    }
+
+    .v3 .page-card {
+      margin: 0 12px;
+      padding: 10px 11px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, .72);
+      border: 1px solid rgba(255, 255, 255, .92);
+      box-shadow: 0 8px 20px -18px rgba(26, 48, 100, .45);
+    }
+
+    .v3 .page-ico {
+      width: 31px;
+      height: 31px;
+      border-radius: 10px;
+      font-size: 12px;
+      background: linear-gradient(145deg, #6c8cff, #4d59df);
+      box-shadow: 0 5px 12px -6px rgba(77, 89, 223, .65);
+    }
+
+    .v3 .target-sec {
+      padding: 16px 12px 8px;
+    }
+
+    .v3 .cat-pills {
+      margin-top: 8px;
+      display: flex;
+      gap: 7px;
+      padding: 4px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, .62);
+      border: 1px solid rgba(255, 255, 255, .88);
+    }
+
+    .v3 .cat-btn {
+      flex: 1;
+      height: 33px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--ink-2);
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: .15s;
+    }
+
+    .v3 .cat-btn.on {
+      background: #fff;
+      color: var(--accent);
+      font-weight: 600;
+      box-shadow: 0 4px 10px -6px rgba(30, 55, 110, .35);
+    }
+
+    .v3 .groups-host {
+      margin-top: 10px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .v3 .group-chip {
+      height: 44px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, .9);
+      background: rgba(255, 255, 255, .55);
+      padding: 0 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      color: var(--ink-2);
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: .15s;
+      text-align: left;
+    }
+
+    .v3 .group-chip:hover {
+      background: rgba(255, 255, 255, .82);
+    }
+
+    .v3 .group-chip.on {
+      background: #fff;
+      border-color: rgba(82, 97, 220, .4);
+      color: var(--ink);
+      box-shadow: 0 6px 16px -10px rgba(55, 76, 190, .5), 0 0 0 2px rgba(82, 97, 220, .08);
+    }
+
+    .v3 .group-chip i {
+      font-style: normal;
+      font-size: 9.5px;
+      color: var(--ink-3);
+    }
+
+    .v3 .group-chip.on i {
+      color: #5561dd;
+    }
+
+    .v3 .foot {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px 13px;
+    }
+
+    .v3 .save-btn {
+      flex: 1;
+      height: 43px;
+      border-radius: 15px;
+      background: linear-gradient(120deg, #3a77f7, #6463e8);
+      font-size: 13px;
+      box-shadow: 0 12px 22px -12px rgba(68, 86, 230, .7);
+    }
+
+    /* ================= 方案 04 · 极简留白 ================= */
+    .v4 {
+      border-radius: 26px;
+      background: #fbfcfe;
+      border: 1px solid rgba(24, 44, 74, .08);
+      box-shadow: 0 28px 60px -32px rgba(18, 40, 82, .38);
+      overflow: hidden;
+      padding-bottom: 14px;
+    }
+
+    .v4 .topline {
+      padding: 14px 16px 10px;
+    }
+
+    .v4 .page-strip {
+      margin: 0 15px;
+      padding: 10px 12px;
+      border-radius: 15px;
+      background: #fff;
+      border: 1px solid rgba(24, 44, 74, .07);
+    }
+
+    .v4 .page-ico {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      font-size: 11px;
+      background: linear-gradient(145deg, #3d7cf2, #2760d1);
+      box-shadow: 0 4px 10px -6px rgba(37, 99, 235, .55);
+    }
+
+    .v4 .target-sec {
+      padding: 18px 15px 0;
+    }
+
+    .v4 .seg {
+      margin-top: 9px;
+      display: flex;
+      padding: 3px;
+      border-radius: 13px;
+      background: #edf2f9;
+    }
+
+    .v4 .cat-btn {
+      flex: 1;
+      height: 34px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--ink-2);
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: .15s;
+    }
+
+    .v4 .cat-btn.on {
+      background: #fff;
+      color: var(--ink);
+      font-weight: 600;
+      box-shadow: 0 3px 8px -5px rgba(20, 42, 80, .3);
+    }
+
+    .v4 .groups-host {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .v4 .group-row {
+      height: 47px;
+      border-radius: 13px;
+      border: 1px solid rgba(24, 44, 74, .07);
+      background: #fff;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+      transition: .15s;
+      text-align: left;
+    }
+
+    .v4 .group-row:hover {
+      border-color: rgba(37, 99, 235, .22);
+    }
+
+    .v4 .group-row.on {
+      border-color: rgba(37, 99, 235, .32);
+      background: #f8fbff;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, .05);
+    }
+
+    .v4 .gr-ico {
+      width: 25px;
+      height: 25px;
+      border-radius: 8px;
+      background: #f1f5fb;
+      color: var(--ink-3);
+      display: grid;
+      place-items: center;
+      font-size: 10px;
+      flex: none;
+    }
+
+    .v4 .group-row.on .gr-ico {
+      background: rgba(37, 99, 235, .1);
+      color: var(--accent);
+    }
+
+    .v4 .gr-main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .v4 .gr-main b {
+      font-size: 12px;
+      font-weight: 550;
+      color: var(--ink-2);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .v4 .gr-main i {
+      font-style: normal;
+      font-size: 9.5px;
+      color: var(--ink-3);
+      flex: none;
+    }
+
+    .v4 .group-row.on .gr-main b {
+      color: var(--ink);
+    }
+
+    .v4 .group-row.on .gr-main i {
+      color: var(--accent);
+    }
+
+    .v4 .new-group {
+      margin-top: 8px;
+      width: 100%;
+      height: 38px;
+      border-radius: 12px;
+      border: 1px dashed rgba(24, 44, 74, .18);
+      background: transparent;
+      color: var(--ink-2);
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .v4 .new-group:hover {
+      border-color: rgba(37, 99, 235, .34);
+      color: var(--accent);
+      background: rgba(37, 99, 235, .025);
+    }
+
+    .v4 .foot {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 15px 15px 0;
+    }
+
+    .v4 .save-btn {
+      flex: 1;
+      height: 45px;
+      border-radius: 14px;
+      background: #1f5fe0;
+      font-size: 13px;
+      box-shadow: 0 10px 20px -12px rgba(31, 95, 224, .65);
+    }
+  </style>
+</head>
+
+<body>
+  <header class="page-head">
+    <div class="kicker">Quick Save Popup · UI Exploration</div>
+    <h1>快捷收藏弹窗 · 圆角与布局 4 方案</h1>
+    <p>
+      针对当前弹窗的问题重新排布：<b>整体更高、圆角更大、减少硬边界</b>；<b>图标区压缩成页头里的小头像</b>，
+      点击头像即可更换/上传图标，不再单独占用一整块空间；<b>当前链接收成一行弱展示</b>，需要修改时再点「编辑」展开；
+      省出的主要空间留给<b>分类与分组选择</b>。下方方案均可点击切换分类、分组、编辑链接与体验保存状态。
+    </p>
+    <div class="tips">
+      <span class="tip"><i></i>更高更圆的弹窗外壳</span>
+      <span class="tip"><i></i>图标缩为页头头像</span>
+      <span class="tip"><i></i>链接默认单行展示</span>
+      <span class="tip"><i></i>分类 / 分组成为视觉主体</span>
+      <span class="tip"><i></i>键盘 Enter 保存</span>
+    </div>
+  </header>
+
+  <main class="grid">
+    <!-- 方案 01 -->
+    <section class="card">
+      <div class="meta">
+        <span class="num">01</span>
+        <div>
+          <h2>柔圆卡片 · 平衡型</h2>
+          <p>外层浅蓝渐变圆角壳 + 内层白卡，柔和过渡；图标 34px 融入页面信息卡，分类标签 + 2 列分组成卡片，信息密度与留白平衡。</p>
+        </div>
+      </div>
+      <div class="pop-stage">
+        <div class="pop-win v1">
+          <div class="sheet">
+            <div class="topline">
+              <div class="brand">
+                <img src="../../icons/icon48.png" alt="">
+                <b>快捷收藏</b>
+              </div>
+              <button class="ghost" type="button">打开 My Tab</button>
+            </div>
+
+            <div class="page-card">
+              <button class="page-ico" type="button" title="更换图标">F</button>
+              <div class="page-main">
+                <input class="name-input" value="Figma 设计稿" spellcheck="false">
+                <div class="url-wrap">
+                  <div class="url-line">
+                    <span>https://www.figma.com/design/my-tab</span>
+                    <button class="link-edit-btn" type="button">编辑</button>
+                  </div>
+                  <div class="url-editbox">
+                    <input value="https://www.figma.com/design/my-tab" spellcheck="false">
+                    <button class="link-edit-ok" type="button">完成</button>
+                  </div>
+                </div>
+              </div>
+              <div class="icon-menu" hidden>
+                <button type="button">上传自定义图标</button>
+                <button type="button">重新获取图标</button>
+                <button type="button" class="danger">清除图标</button>
+              </div>
+            </div>
+
+            <div class="target-sec">
+              <div class="sec-head"><span>收进哪里</span><span class="muted">记住上次位置</span></div>
+              <div class="cat-pills">
+                <button class="cat-btn on" data-cat="daily" type="button">日常</button>
+                <button class="cat-btn" data-cat="work" type="button">工作</button>
+                <button class="cat-btn" data-cat="study" type="button">学习</button>
+              </div>
+              <div class="groups-host" data-style="grid"></div>
+            </div>
+
+            <div class="foot">
+              <span class="hint">Enter 快速保存</span>
+              <button class="save-btn" type="button">收藏</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 方案 02 -->
+    <section class="card">
+      <div class="meta">
+        <span class="num">02</span>
+        <div>
+          <h2>目标优先 · 大选择区</h2>
+          <p>页面信息收成顶部紧凑条，分类升级为大号三格卡片，分组用整行列表展示，底部固定主按钮；把最多纵向空间让给「放到哪里」。</p>
+        </div>
+      </div>
+      <div class="pop-stage">
+        <div class="pop-win v2">
+          <div class="topline">
+            <div class="brand">
+              <img src="../../icons/icon48.png" alt="">
+              <b>快捷收藏</b>
+            </div>
+            <button class="ghost" type="button">打开 My Tab</button>
+          </div>
+
+          <div class="page-strip">
+            <button class="page-ico" type="button" title="更换图标">F</button>
+            <div class="page-main">
+              <input class="name-input" value="Figma 设计稿" spellcheck="false">
+              <div class="url-wrap">
+                <div class="url-line">
+                  <span>https://www.figma.com/design/my-tab</span>
+                  <button class="link-edit-btn" type="button">编辑</button>
+                </div>
+                <div class="url-editbox">
+                  <input value="https://www.figma.com/design/my-tab" spellcheck="false">
+                  <button class="link-edit-ok" type="button">完成</button>
+                </div>
+              </div>
+            </div>
+            <div class="icon-menu" hidden>
+              <button type="button">上传自定义图标</button>
+              <button type="button">重新获取图标</button>
+              <button type="button" class="danger">清除图标</button>
+            </div>
+          </div>
+
+          <div class="target-sec">
+            <div class="sec-head"><span>收进哪里</span><span class="muted">记住上次位置</span></div>
+            <div class="cat-cards">
+              <button class="cat-btn on" data-cat="daily" type="button"><b>日常</b><span>13 个条目</span></button>
+              <button class="cat-btn" data-cat="work" type="button"><b>工作</b><span>17 个条目</span></button>
+              <button class="cat-btn" data-cat="study" type="button"><b>学习</b><span>11 个条目</span></button>
+            </div>
+            <div class="groups-host" data-style="list"></div>
+            <button class="new-group" type="button">＋ 新建分组</button>
+          </div>
+
+          <div class="foot">
+            <button class="save-btn" type="button">收藏到「常用入口」</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 方案 03 -->
+    <section class="card">
+      <div class="meta">
+        <span class="num">03</span>
+        <div>
+          <h2>通透玻璃 · 最柔和</h2>
+          <p>蓝紫浅渐变底 + 半透明玻璃卡，大圆角 30px；用内高光、柔阴影代替硬边框，图标与信息进一步融合，整体更轻、更软。</p>
+        </div>
+      </div>
+      <div class="pop-stage">
+        <div class="pop-win v3">
+          <div class="glass">
+            <div class="topline">
+              <div class="brand">
+                <img src="../../icons/icon48.png" alt="">
+                <b>快捷收藏</b>
+              </div>
+              <button class="ghost" type="button">打开 My Tab</button>
+            </div>
+
+            <div class="page-card">
+              <button class="page-ico" type="button" title="更换图标">F</button>
+              <div class="page-main">
+                <input class="name-input" value="Figma 设计稿" spellcheck="false">
+                <div class="url-wrap">
+                  <div class="url-line">
+                    <span>https://www.figma.com/design/my-tab</span>
+                    <button class="link-edit-btn" type="button">编辑</button>
+                  </div>
+                  <div class="url-editbox">
+                    <input value="https://www.figma.com/design/my-tab" spellcheck="false">
+                    <button class="link-edit-ok" type="button">完成</button>
+                  </div>
+                </div>
+              </div>
+              <div class="icon-menu" hidden>
+                <button type="button">上传自定义图标</button>
+                <button type="button">重新获取图标</button>
+                <button type="button" class="danger">清除图标</button>
+              </div>
+            </div>
+
+            <div class="target-sec">
+              <div class="sec-head"><span>收进哪里</span><span class="muted">记住上次位置</span></div>
+              <div class="cat-pills">
+                <button class="cat-btn on" data-cat="daily" type="button">日常</button>
+                <button class="cat-btn" data-cat="work" type="button">工作</button>
+                <button class="cat-btn" data-cat="study" type="button">学习</button>
+              </div>
+              <div class="groups-host" data-style="chips"></div>
+            </div>
+
+            <div class="foot">
+              <span class="hint">Enter 快速保存</span>
+              <button class="save-btn" type="button">收藏</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 方案 04 -->
+    <section class="card">
+      <div class="meta">
+        <span class="num">04</span>
+        <div>
+          <h2>极简留白 · 轻边界</h2>
+          <p>白底不抢眼，用分段分类 + 宽松列表分组；减少装饰线条、放大行高与留白，靠字号和圆角建立层次，最克制耐看。</p>
+        </div>
+      </div>
+      <div class="pop-stage">
+        <div class="pop-win v4">
+          <div class="topline">
+            <div class="brand">
+              <img src="../../icons/icon48.png" alt="">
+              <b>快捷收藏</b>
+            </div>
+            <button class="ghost" type="button">打开 My Tab</button>
+          </div>
+
+          <div class="page-strip">
+            <button class="page-ico" type="button" title="更换图标">F</button>
+            <div class="page-main">
+              <input class="name-input" value="Figma 设计稿" spellcheck="false">
+              <div class="url-wrap">
+                <div class="url-line">
+                  <span>https://www.figma.com/design/my-tab</span>
+                  <button class="link-edit-btn" type="button">编辑</button>
+                </div>
+                <div class="url-editbox">
+                  <input value="https://www.figma.com/design/my-tab" spellcheck="false">
+                  <button class="link-edit-ok" type="button">完成</button>
+                </div>
+              </div>
+            </div>
+            <div class="icon-menu" hidden>
+              <button type="button">上传自定义图标</button>
+              <button type="button">重新获取图标</button>
+              <button type="button" class="danger">清除图标</button>
+            </div>
+          </div>
+
+          <div class="target-sec">
+            <div class="sec-head"><span>收进哪里</span><span class="muted">记住上次位置</span></div>
+            <div class="seg">
+              <button class="cat-btn on" data-cat="daily" type="button">日常</button>
+              <button class="cat-btn" data-cat="work" type="button">工作</button>
+              <button class="cat-btn" data-cat="study" type="button">学习</button>
+            </div>
+            <div class="groups-host" data-style="rows"></div>
+            <button class="new-group" type="button">＋ 新建分组</button>
+          </div>
+
+          <div class="foot">
+            <button class="save-btn" type="button">收藏到「常用入口」</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const GROUPS = {
+      daily: [
+        { name: "常用入口", meta: "6 个条目" },
+        { name: "阅读资讯", meta: "4 个条目" },
+        { name: "效率工具", meta: "3 个条目" },
+        { name: "稍后再看", meta: "2 个条目" }
+      ],
+      work: [
+        { name: "富途系统", meta: "5 个条目" },
+        { name: "测试环境", meta: "5 个条目" },
+        { name: "文档协作", meta: "4 个条目" },
+        { name: "监控告警", meta: "3 个条目" }
+      ],
+      study: [
+        { name: "在线课程", meta: "3 个条目" },
+        { name: "前端文档", meta: "4 个条目" },
+        { name: "算法练习", meta: "2 个条目" },
+        { name: "设计灵感", meta: "5 个条目" }
+      ]
+    };
+
+    function groupHTML(style, items) {
+      return items.map((g, i) => {
+        const on = i === 0 ? " on" : "";
+        if (style === "grid") {
+          return `<button class="group-item${on}" type="button">
+            <span class="gi-ico">▤</span><span class="gi-name">${g.name}</span>
+            <i class="check">✓</i>
+          </button>`;
+        }
+        if (style === "chips") {
+          return `<button class="group-chip${on}" type="button">
+            <span>${g.name}</span><i>${g.meta.replace(" 个条目", "")}</i>
+          </button>`;
+        }
+        if (style === "rows") {
+          return `<button class="group-row${on}" type="button">
+            <span class="gr-ico">▤</span>
+            <span class="gr-main"><b>${g.name}</b><i>${g.meta}</i></span>
+          </button>`;
+        }
+        return `<button class="group-row${on}" type="button">
+          <span class="gr-ico">▤</span>
+          <span class="gr-main"><b>${g.name}</b><i>${g.meta}</i></span>
+          <span class="radio"></span>
+        </button>`;
+      }).join("");
+    }
+
+    function renderGroups(pop, cat) {
+      const host = pop.querySelector(".groups-host");
+      if (!host) return;
+      const style = host.dataset.style || "grid";
+      host.innerHTML = groupHTML(style, GROUPS[cat] || GROUPS.daily);
+    }
+
+    document.querySelectorAll(".pop-win").forEach(pop => {
+      const host = pop.querySelector(".groups-host");
+      renderGroups(pop, "daily");
+
+      pop.querySelectorAll(".cat-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          pop.querySelectorAll(".cat-btn").forEach(b => b.classList.toggle("on", b === btn));
+          renderGroups(pop, btn.dataset.cat || "daily");
+          updateSaveLabel(pop);
+        });
+      });
+
+      pop.addEventListener("click", e => {
+        const groupBtn = e.target.closest(".group-item, .group-row, .group-chip");
+        if (groupBtn && host && host.contains(groupBtn)) {
+          host.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === groupBtn));
+          updateSaveLabel(pop);
+        }
+      });
+
+      pop.querySelectorAll(".page-ico").forEach(ico => {
+        ico.addEventListener("click", e => {
+          e.stopPropagation();
+          const menu = pop.querySelector(".icon-menu");
+          if (!menu) return;
+          menu.hidden = !menu.hidden;
+        });
+      });
+
+      const menu = pop.querySelector(".icon-menu");
+      if (menu) {
+        menu.addEventListener("click", e => {
+          e.stopPropagation();
+          const btn = e.target.closest("button");
+          if (!btn) return;
+          menu.hidden = true;
+          const ico = pop.querySelector(".page-ico");
+          if (ico) {
+            if (btn.classList.contains("danger")) ico.textContent = "·";
+            else if (btn.textContent.includes("上传")) ico.textContent = "★";
+            else ico.textContent = "F";
+          }
+        });
+      }
+
+      pop.querySelectorAll(".link-edit-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const wrap = btn.closest(".url-wrap");
+          if (!wrap) return;
+          wrap.classList.add("editing");
+          const input = wrap.querySelector(".url-editbox input");
+          if (input) { input.focus(); input.select(); }
+        });
+      });
+
+      pop.querySelectorAll(".link-edit-ok").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const wrap = btn.closest(".url-wrap");
+          if (!wrap) return;
+          const input = wrap.querySelector(".url-editbox input");
+          const span = wrap.querySelector(".url-line span");
+          if (input && span && input.value.trim()) span.textContent = input.value.trim();
+          wrap.classList.remove("editing");
+        });
+      });
+
+      const save = pop.querySelector(".save-btn");
+      if (save) {
+        save.addEventListener("click", () => {
+          if (save.classList.contains("done")) return;
+          save.classList.add("done");
+          save.textContent = "已收藏 ✓";
+          setTimeout(() => {
+            save.classList.remove("done");
+            updateSaveLabel(pop);
+          }, 1300);
+        });
+      }
+    });
+
+    function updateSaveLabel(pop) {
+      const save = pop.querySelector(".save-btn");
+      if (!save || save.classList.contains("done")) return;
+      const selected = pop.querySelector(".groups-host button.on");
+      const catBtn = pop.querySelector(".cat-btn.on");
+      const groupName = selected ? (selected.querySelector(".gi-name, b")?.textContent || selected.textContent.trim().split("\n")[0]) : "分组";
+      const catName = catBtn ? (catBtn.querySelector("b")?.textContent || catBtn.textContent.trim()) : "";
+      if (save.textContent.startsWith("收藏到")) {
+        save.textContent = `收藏到「${String(groupName).trim()}」`;
+      }
+    }
+
+    document.addEventListener("click", () => {
+      document.querySelectorAll(".icon-menu").forEach(m => { m.hidden = true; });
+    });
+
+    document.querySelectorAll(".url-editbox input").forEach(input => {
+      input.addEventListener("keydown", e => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          input.closest(".url-editbox").querySelector(".link-edit-ok")?.click();
+        }
+      });
+    });
+  </script>
+</body>
+
+</html>

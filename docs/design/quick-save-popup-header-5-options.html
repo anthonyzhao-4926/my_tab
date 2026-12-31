@@ -1,0 +1,702 @@
+<!doctype html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>快捷收藏弹窗 · 信息编辑区与分类树 5 版设计</title>
+  <style>
+    :root {
+      --ink: #182433;
+      --ink-2: #5d6b7c;
+      --ink-3: #9aa7b7;
+      --accent: #2563eb;
+      --soft: rgba(37, 99, 235, .06);
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; min-height: 100%; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+        "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(900px 520px at 0% 0%, #e4edfb 0%, rgba(228, 237, 251, 0) 60%),
+        radial-gradient(900px 540px at 100% 0%, #efeafb 0%, rgba(239, 234, 251, 0) 54%),
+        #edf2f8;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+      padding-bottom: 56px;
+    }
+
+    button, input { font: inherit; }
+
+    .page-head {
+      max-width: 1300px;
+      margin: 0 auto;
+      padding: 36px 28px 16px;
+    }
+
+    .kicker {
+      display: inline-flex; align-items: center; gap: 8px;
+      margin-bottom: 10px; color: var(--ink-3);
+      font-size: 10px; font-weight: 650; letter-spacing: .16em; text-transform: uppercase;
+    }
+    .kicker::before { content: ""; width: 18px; height: 1px; background: rgba(24, 44, 74, .25); }
+
+    .page-head h1 { margin: 0 0 10px; font-size: 27px; letter-spacing: -.025em; line-height: 1.25; }
+    .page-head p { margin: 0; max-width: 920px; color: var(--ink-2); font-size: 12.5px; line-height: 1.85; }
+    .page-head p b { color: var(--ink); font-weight: 650; }
+
+    .tips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .tip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 10px; border: 1px solid rgba(24, 44, 74, .08); border-radius: 999px;
+      background: rgba(255, 255, 255, .58); color: var(--ink-2); font-size: 11px; line-height: 1.2;
+    }
+    .tip i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); flex: none; }
+
+    .grid {
+      max-width: 1300px;
+      margin: 0 auto;
+      padding: 12px 28px 0;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 22px;
+      align-items: start;
+    }
+
+    @media (max-width: 1080px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+
+    .card {
+      border-radius: 20px;
+      background: rgba(255, 255, 255, .55);
+      border: 1px solid rgba(255, 255, 255, .72);
+      box-shadow: 0 22px 50px -34px rgba(20, 42, 80, .4);
+      padding: 15px 15px 20px;
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+      backdrop-filter: blur(10px);
+    }
+
+    .meta { width: 100%; display: flex; gap: 9px; align-items: flex-start; padding: 2px 4px 0; }
+    .num {
+      flex: none; width: 25px; height: 25px; border-radius: 8px;
+      background: rgba(37, 99, 235, .1); color: var(--accent);
+      display: grid; place-items: center; font-size: 10.5px; font-weight: 700;
+    }
+    .meta h2 { margin: 0 0 3px; font-size: 13px; letter-spacing: -.01em; }
+    .meta p { margin: 0; font-size: 10.5px; line-height: 1.62; color: var(--ink-2); }
+
+    .stage {
+      width: 100%;
+      display: flex; justify-content: center;
+      padding: 11px 5px 8px;
+      border-radius: 16px;
+      background: rgba(239, 244, 251, .55);
+    }
+
+    /* ================= 弹窗骨架 ================= */
+    .pop { width: 360px; flex: none; color: var(--ink); position: relative; }
+
+    .shell {
+      height: 580px;
+      border-radius: 10px;
+      background: #fff;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid rgba(24, 44, 74, .07);
+      box-shadow: 0 16px 38px -28px rgba(18, 40, 82, .38);
+    }
+
+    /* 图标 */
+    .pv-ico {
+      flex: none; width: 35px; height: 35px; border-radius: 9px;
+      border: 0; padding: 0; cursor: pointer;
+      display: grid; place-items: center;
+      color: #fff; font-weight: 700; font-size: 12px;
+      background: linear-gradient(150deg, #5b93ff, #2560de);
+      box-shadow: 0 6px 14px -8px rgba(37, 99, 235, .6);
+      position: relative;
+    }
+    .pv-ico::after {
+      content: "";
+      position: absolute; right: -2px; bottom: -2px;
+      width: 13px; height: 13px; border-radius: 50%;
+      background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232563eb' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4l10-10-4-4L4 16v4z'/%3E%3C/svg%3E") center/8px no-repeat;
+      box-shadow: 0 2px 5px rgba(20, 42, 80, .18);
+    }
+
+    /* 通用输入 */
+    .inp {
+      width: 100%; height: 34px;
+      border: 1px solid rgba(24, 44, 74, .1);
+      border-radius: 8px;
+      background: #fff;
+      padding: 0 10px;
+      color: var(--ink);
+      font-size: 12px;
+      outline: none;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .inp::placeholder { color: #a6b4c6; }
+    .inp:focus {
+      border-color: rgba(37, 99, 235, .45);
+      box-shadow: 0 0 0 2.5px rgba(37, 99, 235, .08);
+    }
+    .inp.name { font-weight: 600; }
+    .inp.url { font-size: 11px; color: var(--ink-2); }
+
+    .f-label {
+      font-size: 9.5px; font-weight: 600; letter-spacing: .04em;
+      color: var(--ink-3); padding-left: 1px;
+    }
+
+    /* ================= 版 01 · 柔灰圆角底块 ================= */
+    .h1 .compose {
+      margin: 10px 10px 4px;
+      padding: 11px 12px 12px;
+      border-radius: 12px;
+      background: #f5f7fb;
+      display: flex; flex-direction: column; gap: 9px;
+      flex: none;
+    }
+    .h1 .field { display: flex; flex-direction: column; gap: 4px; }
+    .h1 .name-row { display: flex; align-items: center; gap: 9px; }
+    .h1 .name-input { flex: 1; min-width: 0; }
+
+    /* ================= 版 02 · 白卡浮起 ================= */
+    .h2 .compose {
+      margin: 10px 10px 5px;
+      padding: 11px 12px 12px;
+      border-radius: 12px;
+      background: #fff;
+      border: 1px solid rgba(24, 44, 74, .09);
+      box-shadow: 0 8px 20px -18px rgba(18, 40, 82, .5);
+      display: flex; flex-direction: column; gap: 9px;
+      flex: none;
+    }
+    .h2 .field { display: flex; flex-direction: column; gap: 4px; }
+    .h2 .name-row { display: flex; align-items: center; gap: 9px; }
+    .h2 .name-input { flex: 1; min-width: 0; }
+    .h2 .inp { background: #f8fafd; border-color: rgba(24, 44, 74, .07); }
+    .h2 .inp:focus { background: #fff; }
+
+    /* ================= 版 03 · 淡蓝信息块 ================= */
+    .h3 .compose {
+      margin: 10px 10px 4px;
+      padding: 11px 12px 12px;
+      border-radius: 12px;
+      background: linear-gradient(160deg, #edf4ff 0%, #f7faff 100%);
+      border: 1px solid rgba(37, 99, 235, .08);
+      display: flex; flex-direction: column; gap: 9px;
+      flex: none;
+    }
+    .h3 .field { display: flex; flex-direction: column; gap: 4px; }
+    .h3 .name-row { display: flex; align-items: center; gap: 9px; }
+    .h3 .name-input { flex: 1; min-width: 0; }
+    .h3 .f-label { color: #6f86a8; }
+    .h3 .inp { border-color: rgba(37, 99, 235, .13); }
+    .h3 .pv-ico { box-shadow: 0 6px 14px -8px rgba(37, 99, 235, .7); }
+
+    /* ================= 版 04 · 左图标 + 右侧双行 ================= */
+    .h4 .compose {
+      margin: 10px 10px 4px;
+      padding: 11px 12px;
+      border-radius: 12px;
+      background: #f7f9fd;
+      display: flex; align-items: flex-start; gap: 10px;
+      flex: none;
+    }
+    .h4 .pv-ico { width: 38px; height: 38px; margin-top: 1px; }
+    .h4 .rows { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+    .h4 .row {
+      display: flex; align-items: center; gap: 7px;
+      min-width: 0;
+    }
+    .h4 .row .f-label {
+      flex: none; width: 26px; padding: 0; font-size: 10px;
+    }
+    .h4 .row .inp { flex: 1; min-width: 0; height: 33px; padding: 0 9px; }
+    .h4 .row + .row { }
+
+    /* ================= 版 05 · 双卡片表单 ================= */
+    .h5 .compose {
+      margin: 10px 10px 4px;
+      display: flex; flex-direction: column; gap: 6px;
+      flex: none;
+    }
+    .h5 .row-card {
+      display: flex; align-items: center; gap: 9px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: #fff;
+      border: 1px solid rgba(24, 44, 74, .09);
+    }
+    .h5 .row-card:first-child { padding-left: 8px; }
+    .h5 .field { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    .h5 .inp { height: 29px; border: 0; background: transparent; padding: 0 1px; border-radius: 4px; }
+    .h5 .inp:focus { box-shadow: none; background: rgba(37, 99, 235, .04); }
+    .h5 .pv-ico { width: 32px; height: 32px; font-size: 11px; }
+    .h5 .link-card { padding-left: 12px; }
+    .h5 .link-pad { flex: none; width: 32px; height: 1px; }
+
+    /* ================= 下方公共区域 ================= */
+    .search-wrap { padding: 4px 12px 8px; flex: none; }
+
+    .search-input {
+      display: flex; align-items: center; gap: 8px;
+      height: 36px; padding: 0 10px;
+      border-radius: 10px; background: #f4f7fc;
+    }
+    .search-input:focus-within { background: #fff; box-shadow: 0 0 0 1.5px rgba(37, 99, 235, .3); }
+    .search-input svg { flex: none; width: 13px; height: 13px; color: var(--ink-3); }
+    .search-input input {
+      flex: 1; min-width: 0; border: 0; outline: none;
+      background: transparent; font-size: 11.5px; color: var(--ink);
+    }
+    .search-input input::placeholder { color: #a6b4c6; }
+    .search-clear {
+      flex: none; width: 19px; height: 19px; border: 0; border-radius: 6px;
+      background: transparent; color: var(--ink-3); cursor: pointer;
+      font-size: 9.5px; display: grid; place-items: center;
+    }
+
+    .tree {
+      flex: 1; min-height: 0; overflow: auto;
+      padding: 0 10px 6px; scrollbar-width: thin;
+      scroll-padding-top: 44px;
+    }
+
+    /* 无分隔线：靠留白分隔分类 */
+    .tree-cat { padding-bottom: 2px; }
+    .tree-cat + .tree-cat { margin-top: 8px; }
+
+    .tree-cat-head {
+      width: 100%; height: 40px; border: 0; border-radius: 9px;
+      background: transparent;
+      display: flex; align-items: center; gap: 8px; padding: 0 8px;
+      color: var(--ink-2); cursor: pointer; text-align: left;
+      transition: background .14s, color .14s;
+    }
+    .tree-cat-head:hover { background: #f6f9fd; }
+
+    /* 展开的分类：浅蓝背景表示“已打开”，滚动分组时标题行吸顶冻结 */
+    .tree-cat.open > .tree-cat-head {
+      position: sticky;
+      top: 0;
+      z-index: 4;
+      background: #eaf2ff;
+      color: var(--ink);
+      font-weight: 600;
+      box-shadow: 0 1px 0 rgba(37, 99, 235, .07);
+    }
+    .tree-cat.open > .tree-cat-head:hover { background: #e5efff; }
+    .tree-cat-head.on .t-name { color: var(--ink); }
+
+    .t-chev {
+      flex: none; width: 13px; text-align: center; color: var(--ink-3);
+      font-size: 10px; transition: transform .15s, color .15s;
+    }
+    .tree-cat.open > .tree-cat-head .t-chev { transform: rotate(90deg); color: var(--accent); }
+
+    .t-folder {
+      flex: none; width: 22px; height: 22px; border-radius: 6px;
+      display: grid; place-items: center;
+      background: rgba(24, 44, 74, .045); color: var(--ink-3); font-size: 9.5px;
+    }
+    .tree-cat.open > .tree-cat-head .t-folder,
+    .tree-cat-head.on .t-folder { background: rgba(37, 99, 235, .13); color: var(--accent); }
+
+    .t-name {
+      flex: 1; min-width: 0; font-size: 12px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .t-num { flex: none; font-size: 9.5px; color: var(--ink-3); font-weight: 400; }
+
+    .tree-groups {
+      position: relative;
+      padding: 3px 0 5px 27px;
+      display: flex; flex-direction: column; gap: 1px;
+    }
+    .tree-groups::before {
+      content: ""; position: absolute; left: 20px; top: 5px; bottom: 10px;
+      width: 1px; background: rgba(24, 44, 74, .075);
+    }
+
+    .tree-group {
+      height: 36px; border: 0; border-radius: 9px; background: transparent;
+      display: flex; align-items: center; gap: 7px; padding: 0 8px;
+      color: var(--ink-2); font-size: 11.5px; cursor: pointer; text-align: left;
+    }
+    .tree-group:hover { background: #f6f9fd; }
+    .tree-group.on { background: rgba(37, 99, 235, .07); color: var(--ink); }
+    .tree-group .dot {
+      flex: none; width: 4px; height: 4px; border-radius: 50%;
+      background: rgba(24, 44, 74, .18);
+    }
+    .tree-group.on .dot { background: var(--accent); }
+    .tree-group b {
+      flex: 1; min-width: 0; font-weight: 500;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .tree-group .tg-check {
+      flex: none; width: 16px; height: 16px; border-radius: 50%;
+      background: var(--accent); color: #fff;
+      display: none; place-items: center; font-size: 8.5px;
+    }
+    .tree-group.on .tg-check { display: grid; }
+
+    .tree-new {
+      display: flex; align-items: center; gap: 6px;
+      margin: 1px 0 5px 27px; padding-left: 8px;
+    }
+    .tree-new button {
+      border: 0; background: none; padding: 5px 4px;
+      color: var(--ink-3); font-size: 10.5px; cursor: pointer;
+    }
+    .tree-new button:hover { color: var(--accent); }
+
+    .empty-state {
+      padding: 26px 12px; text-align: center;
+      color: var(--ink-3); font-size: 11px; line-height: 1.8;
+    }
+    .empty-state b { display: block; color: var(--ink-2); font-weight: 550; margin-bottom: 3px; }
+
+    mark { background: rgba(37, 99, 235, .14); color: inherit; border-radius: 2px; padding: 0 1px; }
+
+    .save-wrap {
+      flex: none; padding: 8px 12px 12px;
+      border-top: 1px solid rgba(24, 44, 74, .06);
+      background: #fff;
+    }
+
+    .save {
+      width: 100%; height: 41px; border: 0; border-radius: 10px;
+      cursor: pointer; color: #fff; font-weight: 600; font-size: 12.5px;
+      background: linear-gradient(180deg, #3272f5, #2257d8);
+      box-shadow: 0 10px 20px -12px rgba(37, 99, 235, .65);
+      transition: filter .15s, background .2s;
+    }
+    .save:hover { filter: brightness(1.04); }
+    .save.done { background: linear-gradient(180deg, #24a46a, #188455); box-shadow: none; }
+  </style>
+</head>
+
+<body>
+  <header class="page-head">
+    <div class="kicker">Top Edit Block · Five Layouts</div>
+    <h1>快捷收藏弹窗 · 信息编辑区分块 5 版设计</h1>
+    <p>
+      上方「名称 / 图标 / 链接」编辑区重新分块，让它和下方的搜索、分类树有明确视觉边界；
+      下方统一为：<b>分类之间纯留白无线条</b>、<b>所有分类默认折叠</b>、点击展开后用<b>浅蓝底色</b>表示当前打开的分类。
+      展开的分类在滚动分组时标题行会<b>吸顶冻结</b>，始终能看出当前分组属于哪个分类；直到下一分类把标题顶出。
+      5 版均可点击分类展开后滚动体验、选择分组、搜索与保存。
+    </p>
+    <div class="tips">
+      <span class="tip"><i></i>5 种顶部编辑块</span>
+      <span class="tip"><i></i>分类默认全部折叠</span>
+      <span class="tip"><i></i>展开用浅蓝底色</span>
+      <span class="tip"><i></i>展开标题滚动吸顶</span>
+      <span class="tip"><i></i>分类间纯留白</span>
+      <span class="tip"><i></i>点击可交互</span>
+    </div>
+  </header>
+
+  <main class="grid" id="grid"></main>
+
+  <script>
+    const CATS = [
+      { id: "daily", name: "日常", groups: ["常用入口", "阅读资讯", "效率工具", "稍后再看", "邮件与日历", "截图与录屏", "备忘", "生活服务"] },
+      { id: "work", name: "工作", groups: ["富途系统", "测试环境", "文档协作", "监控告警"] },
+      { id: "study", name: "学习", groups: ["在线课程", "前端文档", "算法练习"] },
+      { id: "design", name: "设计", groups: ["设计系统", "配色工具", "图标素材"] },
+      { id: "tools", name: "工具", groups: ["开发小工具", "图片处理", "生成器"] },
+      { id: "media", name: "影音", groups: ["视频平台", "音乐歌单", "播客"] }
+    ];
+
+    const ICON_SEARCH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>`;
+
+    const VARIANTS = [
+      {
+        id: "h1", num: "01", title: "柔灰圆角底块",
+        desc: "整个编辑区放进一块浅灰蓝圆角底块，与下方白色区域形成明显分区；内部两个字段用常规标签 + 输入框，最稳妥清楚。",
+        compose: `
+          <div class="compose">
+            <div class="field">
+              <label class="f-label">名称</label>
+              <div class="name-row">
+                <button class="pv-ico" type="button" title="更换图标">F</button>
+                <input class="inp name name-input" value="Figma 设计稿" spellcheck="false" />
+              </div>
+            </div>
+            <div class="field">
+              <label class="f-label">链接</label>
+              <input class="inp url" value="https://www.figma.com/design/my-tab" spellcheck="false" />
+            </div>
+          </div>`
+      },
+      {
+        id: "h2", num: "02", title: "白卡浮起",
+        desc: "编辑区做成一张带细边框和轻投影的白色圆角卡片，浮在白色页面上形成边界；输入框放在卡片内，更强调“这是一个独立表单块”。",
+        compose: `
+          <div class="compose">
+            <div class="field">
+              <label class="f-label">名称</label>
+              <div class="name-row">
+                <button class="pv-ico" type="button" title="更换图标">F</button>
+                <input class="inp name name-input" value="Figma 设计稿" spellcheck="false" />
+              </div>
+            </div>
+            <div class="field">
+              <label class="f-label">链接</label>
+              <input class="inp url" value="https://www.figma.com/design/my-tab" spellcheck="false" />
+            </div>
+          </div>`
+      },
+      {
+        id: "h3", num: "03", title: "淡蓝信息块",
+        desc: "用非常浅的蓝色渐变圆角块包裹编辑区，和白色列表区自然分块，同时带一点品牌色关联；下方搜索结果与分类树保持纯白。",
+        compose: `
+          <div class="compose">
+            <div class="field">
+              <label class="f-label">名称</label>
+              <div class="name-row">
+                <button class="pv-ico" type="button" title="更换图标">F</button>
+                <input class="inp name name-input" value="Figma 设计稿" spellcheck="false" />
+              </div>
+            </div>
+            <div class="field">
+              <label class="f-label">链接</label>
+              <input class="inp url" value="https://www.figma.com/design/my-tab" spellcheck="false" />
+            </div>
+          </div>`
+      },
+      {
+        id: "h4", num: "04", title: "左图标 + 右侧双行",
+        desc: "图标固定在左侧，右侧两行分别是名称和链接，行内用小标签标识字段；整体高度最紧凑，适合希望弹窗更矮一些的情况。",
+        compose: `
+          <div class="compose">
+            <button class="pv-ico" type="button" title="更换图标">F</button>
+            <div class="rows">
+              <div class="row">
+                <span class="f-label">名称</span>
+                <input class="inp name" value="Figma 设计稿" spellcheck="false" />
+              </div>
+              <div class="row">
+                <span class="f-label">链接</span>
+                <input class="inp url" value="https://www.figma.com/design/my-tab" spellcheck="false" />
+              </div>
+            </div>
+          </div>`
+      },
+      {
+        id: "h5", num: "05", title: "双卡片表单",
+        desc: "把名称行和链接行拆成两张独立白色小卡片，靠间距和边框分组；每张卡片内是“小标签 + 输入内容”，边界最明确。",
+        compose: `
+          <div class="compose">
+            <div class="row-card">
+              <button class="pv-ico" type="button" title="更换图标">F</button>
+              <div class="field">
+                <span class="f-label">名称</span>
+                <input class="inp name" value="Figma 设计稿" spellcheck="false" />
+              </div>
+            </div>
+            <div class="row-card link-card">
+              <span class="link-pad"></span>
+              <div class="field">
+                <span class="f-label">链接</span>
+                <input class="inp url" value="https://www.figma.com/design/my-tab" spellcheck="false" />
+              </div>
+            </div>
+          </div>`
+      }
+    ];
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function highlight(text, kw) {
+      const raw = String(text || "");
+      if (!kw) return esc(raw);
+      const idx = raw.toLowerCase().indexOf(kw.toLowerCase());
+      if (idx < 0) return esc(raw);
+      return esc(raw.slice(0, idx)) + "<mark>" + esc(raw.slice(idx, idx + kw.length)) + "</mark>" + esc(raw.slice(idx + kw.length));
+    }
+
+    function cardHTML(v) {
+      return `
+        <section class="card">
+          <div class="meta">
+            <span class="num">${v.num}</span>
+            <div>
+              <h2>${esc(v.title)}</h2>
+              <p>${esc(v.desc)}</p>
+            </div>
+          </div>
+          <div class="stage">
+            <div class="pop ${v.id}">
+              <div class="shell">
+                ${v.compose}
+                <div class="search-wrap">
+                  <div class="search-input">
+                    ${ICON_SEARCH}
+                    <input class="search" type="text" placeholder="搜索分类或分组" autocomplete="off" />
+                    <button class="search-clear" type="button" hidden>✕</button>
+                  </div>
+                </div>
+                <div class="tree"></div>
+                <div class="save-wrap"><button class="save" type="button">收藏到「常用入口」</button></div>
+              </div>
+            </div>
+          </div>
+        </section>`;
+    }
+
+    const grid = document.getElementById("grid");
+    grid.innerHTML = VARIANTS.map(cardHTML).join("");
+    VARIANTS.forEach(v => initVariant(v));
+
+    function initVariant(v) {
+      const pop = document.querySelector("." + v.id);
+      const treeEl = pop.querySelector(".tree");
+      const searchEl = pop.querySelector(".search");
+      const clearEl = pop.querySelector(".search-clear");
+      const saveBtn = pop.querySelector(".save");
+      let selected = { catId: "daily", name: "常用入口" };
+      let openCat = "";            // 所有分类默认折叠
+      let query = "";
+      let searchOpen = new Set();
+
+      const catById = id => CATS.find(c => c.id === id);
+
+      function renderGroups(cat, groups, kw) {
+        return `<div class="tree-groups">${groups.map(g => {
+          const active = cat.id === selected.catId && g === selected.name;
+          return `<button class="tree-group${active ? " on" : ""}" type="button" data-cat="${cat.id}" data-group="${esc(g)}">
+            <span class="dot"></span><b>${highlight(g, kw)}</b><span class="tg-check">✓</span>
+          </button>`;
+        }).join("")}</div>`;
+      }
+
+      function renderCat(cat, open, groups, kw) {
+        const head = `<button class="tree-cat-head${cat.id === selected.catId ? " on" : ""}" type="button"
+            data-cat="${cat.id}" aria-expanded="${open ? "true" : "false"}">
+          <span class="t-chev">›</span>
+          <span class="t-folder">▤</span>
+          <span class="t-name">${highlight(cat.name, kw)}</span>
+          <span class="t-num">${cat.groups.length}</span>
+        </button>`;
+        let body = "";
+        if (open) {
+          body += groups.length ? renderGroups(cat, groups, kw)
+            : `<div class="empty-state" style="padding:12px">没有匹配的分组</div>`;
+          if (!kw) body += `<div class="tree-new"><button type="button">＋ 新建分组</button></div>`;
+        }
+        return `<div class="tree-cat${open ? " open" : ""}">${head}${body}</div>`;
+      }
+
+      function paintTree() {
+        const kw = query.trim();
+        if (kw) {
+          const key = kw.toLowerCase();
+          const matches = CATS.filter(c =>
+            c.name.toLowerCase().includes(key) ||
+            c.groups.some(g => g.toLowerCase().includes(key))
+          );
+          if (!matches.length) {
+            treeEl.innerHTML = `<div class="empty-state"><b>没有找到匹配的分类或分组</b>换个关键词试试</div>`;
+            return;
+          }
+          treeEl.innerHTML = matches.map(cat => {
+            const catHit = cat.name.toLowerCase().includes(key);
+            const groups = catHit ? cat.groups : cat.groups.filter(g => g.toLowerCase().includes(key));
+            return renderCat(cat, searchOpen.has(cat.id), groups, kw);
+          }).join("");
+          return;
+        }
+        treeEl.innerHTML = CATS.map(cat => {
+          const open = openCat === cat.id;
+          return renderCat(cat, open, open ? cat.groups : [], "");
+        }).join("");
+      }
+
+      function paintSave() {
+        saveBtn.textContent = `收藏到「${selected.name}」`;
+      }
+
+      pop.addEventListener("click", e => {
+        const head = e.target.closest(".tree-cat-head");
+        if (head) {
+          const id = head.dataset.cat;
+          if (query.trim()) {
+            if (searchOpen.has(id)) searchOpen.delete(id);
+            else searchOpen.add(id);
+          } else {
+            openCat = openCat === id ? "" : id;
+          }
+          paintTree();
+          return;
+        }
+        const group = e.target.closest(".tree-group");
+        if (group) {
+          const cat = catById(group.dataset.cat);
+          selected = { catId: cat.id, name: group.dataset.group };
+          if (query) {
+            searchEl.value = "";
+            query = "";
+            searchOpen = new Set();
+            clearEl.hidden = true;
+          }
+          openCat = cat.id;
+          paintTree();
+          paintSave();
+        }
+      });
+
+      searchEl.addEventListener("input", () => {
+        query = searchEl.value;
+        clearEl.hidden = !query;
+        if (query.trim()) {
+          const key = query.trim().toLowerCase();
+          searchOpen = new Set(CATS.filter(c =>
+            c.name.toLowerCase().includes(key) ||
+            c.groups.some(g => g.toLowerCase().includes(key))
+          ).map(c => c.id));
+        } else {
+          searchOpen = new Set();
+        }
+        paintTree();
+      });
+
+      clearEl.addEventListener("click", () => {
+        searchEl.value = "";
+        query = "";
+        searchOpen = new Set();
+        clearEl.hidden = true;
+        paintTree();
+        searchEl.focus();
+      });
+
+      saveBtn.addEventListener("click", () => {
+        if (saveBtn.classList.contains("done")) return;
+        const old = saveBtn.textContent;
+        saveBtn.classList.add("done");
+        saveBtn.textContent = "已收藏 ✓";
+        setTimeout(() => {
+          saveBtn.classList.remove("done");
+          saveBtn.textContent = old;
+        }, 1200);
+      });
+
+      paintTree();
+      paintSave();
+    }
+  </script>
+</body>
+
+</html>

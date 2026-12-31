@@ -246,6 +246,8 @@
             l.name = l.name || "未命名";
             l.url = l.url || "#";
             l.deletedAt = delTime(l);
+            const icon = normalizeIcon(l.icon);
+            if (icon) l.icon = icon; else delete l.icon;
             delete l.sub;   // 旧数据里的备注字段直接丢弃
           });
         });
@@ -337,6 +339,11 @@
       if (typeof Bridge !== "undefined") Bridge.set(KEY, json);
       else localStorage.setItem(KEY, json);
     } catch (e) { }
+  }
+
+  /* 其它页面（快捷收藏弹窗）已写入最新数据时，仅重新读取，不回写也不触发订阅 */
+  function reload() {
+    load();
   }
 
   function commit() {
@@ -651,12 +658,15 @@
           col.groups.push(g);
         }
         (gSpec.links || []).forEach(l => {
-          g.links.push({
+          const item = {
             id: uid("lnk"),
             name: (l && l.name) || "新条目",
             url: normalizeUrl((l && l.url) || "#") || "#",
             deletedAt: 0
-          });
+          };
+          const icon = normalizeIcon(l && l.icon);
+          if (icon) item.icon = icon;
+          g.links.push(item);
           linkCount++;
         });
         groupCount++;
@@ -809,6 +819,15 @@
     if (/^(mailto|tel|sms|data|javascript|about|chrome|edge|file|view-source):/i.test(u)) return u;
     if (u.startsWith("//")) return "https:" + u;
     return "https://" + u.replace(/^\/+/, "");
+  }
+
+  /* 条目图标：仅接受编码后的图片 data URL，避免把外部链接 / 脚本写进数据 */
+  const ICON_DATA_URL_RE = /^data:image\/(?:png|jpe?g|gif|webp|svg\+xml|x-icon|vnd\.microsoft\.icon);base64,[a-z0-9+/=]+$/i;
+  const MAX_ICON_DATA_LEN = 180 * 1024;
+  function normalizeIcon(raw) {
+    const s = String(raw || "").replace(/\s+/g, "");
+    if (!s || s.length > MAX_ICON_DATA_LEN) return "";
+    return ICON_DATA_URL_RE.test(s) ? s : "";
   }
 
   /* 找出文本里的全部链接（带协议 / 裸域名），按出现位置排序 */
@@ -1103,6 +1122,8 @@
       url: normalizeUrl((link && link.url) || "#") || "#",
       deletedAt: 0
     };
+    const icon = normalizeIcon(link && link.icon);
+    if (icon) l.icon = icon;
     hit.group.links.push(l);
     commit();
     return l;
@@ -1110,11 +1131,17 @@
 
   function updateLink(linkId, patch) {
     const hit = locateLink(linkId);
-    if (!hit) return;
-    if (patch && patch.url !== undefined) {
-      patch = { ...patch, url: normalizeUrl(patch.url) };
+    if (!hit || !patch) return;
+    const next = { ...patch };
+    if (next.url !== undefined) next.url = normalizeUrl(next.url);
+    const hasIcon = Object.prototype.hasOwnProperty.call(next, "icon");
+    const icon = hasIcon ? normalizeIcon(next.icon) : "";
+    if (hasIcon) delete next.icon;
+    Object.assign(hit.link, next);
+    if (hasIcon) {
+      if (icon) hit.link.icon = icon;
+      else delete hit.link.icon;
     }
-    Object.assign(hit.link, patch);
     commit();
   }
 
@@ -1278,12 +1305,14 @@
       const ll = a.link, rl = b.link;
       const nameDiff = String(rl.name || "") !== String(ll.name || "");
       const urlDiff = String(rl.url || "") !== String(ll.url || "");
-      if (nameDiff || urlDiff) {
+      const iconDiff = String(rl.icon || "") !== String(ll.icon || "");
+      if (nameDiff || urlDiff || iconDiff) {
         out.links.push({
           id,
           local: ll.name, remote: rl.name,
           localUrl: ll.url, remoteUrl: rl.url,
-          nameDiff, urlDiff
+          localHasIcon: !!ll.icon, remoteHasIcon: !!rl.icon,
+          nameDiff, urlDiff, iconDiff
         });
       }
     });
@@ -1710,6 +1739,8 @@
       if (!rl || !dl) return;
       dl.name = rl.name;
       dl.url = rl.url;
+      if (rl.icon) dl.icon = rl.icon;
+      else delete dl.icon;
     });
 
     Object.entries((sides && sides.inbox) || {}).forEach(([id, side]) => {
@@ -1733,7 +1764,7 @@
     MAX_COLUMNS, DEFAULT_MAX_COLUMNS, TONES,
     getMaxColumns: () => maxColumns,
     setMaxColumns,
-    init,
+    init, reload,
     subscribe,
     get, categories,
     findCategory, locateColumn, locateGroup, locateLink,
@@ -1742,7 +1773,7 @@
     addColumn, addColumnWithGroup, createColumnWith, moveColumn, removeColumn, pruneEmptyColumns,
     addGroup, importGroups, updateGroup, removeGroup, moveGroup, moveGroupToCategory, moveLinkToCategory,
     addLink, updateLink, removeLink, moveLink,
-    normalizeUrl, detectUrl, titleFromUrl, parseInput, clipTitle, MAX_LINK_TITLE,
+    normalizeUrl, normalizeIcon, detectUrl, titleFromUrl, parseInput, clipTitle, MAX_LINK_TITLE,
     inbox, addInbox, removeInbox, updateInbox, clearInbox, inboxToLink,
     mergeRemote, detectConflicts, countAll, countSoftDeleted, purgeSoftDeleted, clearPurged,
     rebalance, exportJSON, importJSON, replaceAll, reset

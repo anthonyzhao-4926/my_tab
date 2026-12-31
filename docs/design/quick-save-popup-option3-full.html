@@ -1,0 +1,1071 @@
+<!doctype html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>方案 03 · 分类手风琴 / 文件夹树 · 完整预览</title>
+  <style>
+    :root {
+      --ink: #182433;
+      --ink-2: #5d6b7c;
+      --ink-3: #9aa7b7;
+      --accent: #2563eb;
+      --soft: rgba(37, 99, 235, .06);
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; min-height: 100%; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+        "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(900px 520px at 0% 0%, #e4edfb 0%, rgba(228, 237, 251, 0) 60%),
+        radial-gradient(900px 540px at 100% 0%, #efeafb 0%, rgba(239, 234, 251, 0) 54%),
+        #edf2f8;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+      padding-bottom: 60px;
+    }
+
+    button, input { font: inherit; }
+
+    .page-head {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 36px 28px 16px;
+    }
+
+    .kicker {
+      display: inline-flex; align-items: center; gap: 8px;
+      margin-bottom: 10px; color: var(--ink-3);
+      font-size: 10px; font-weight: 650; letter-spacing: .16em; text-transform: uppercase;
+    }
+    .kicker::before { content: ""; width: 18px; height: 1px; background: rgba(24, 44, 74, .25); }
+
+    .page-head h1 { margin: 0 0 10px; font-size: 27px; letter-spacing: -.025em; line-height: 1.25; }
+    .page-head p { margin: 0; max-width: 880px; color: var(--ink-2); font-size: 12.5px; line-height: 1.85; }
+    .page-head p b { color: var(--ink); font-weight: 650; }
+
+    .tips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .tip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 10px; border: 1px solid rgba(24, 44, 74, .08); border-radius: 999px;
+      background: rgba(255, 255, 255, .58); color: var(--ink-2); font-size: 11px; line-height: 1.2;
+    }
+    .tip i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); flex: none; }
+
+    .showcase {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 14px 28px 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 356px;
+      gap: 34px;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .showcase { grid-template-columns: 1fr; }
+      .side { max-width: 520px; margin: 0 auto; }
+      .stage { order: 2; }
+    }
+
+    .stage {
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 30px 20px 34px;
+      border-radius: 32px;
+      background:
+        radial-gradient(540px 360px at 50% 10%, rgba(255, 255, 255, .9), rgba(255, 255, 255, 0) 70%),
+        rgba(255, 255, 255, .42);
+      border: 1px solid rgba(255, 255, 255, .7);
+      box-shadow: 0 24px 56px -38px rgba(20, 42, 80, .45);
+    }
+
+    .side {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding-top: 6px;
+    }
+
+    .panel {
+      border-radius: 22px;
+      background: rgba(255, 255, 255, .62);
+      border: 1px solid rgba(255, 255, 255, .78);
+      box-shadow: 0 18px 44px -36px rgba(20, 42, 80, .42);
+      padding: 17px 18px;
+    }
+
+    .panel h2 {
+      margin: 0 0 9px;
+      font-size: 13px;
+      letter-spacing: -.01em;
+      font-weight: 650;
+    }
+
+    .panel ul {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--ink-2);
+      font-size: 11.5px;
+      line-height: 1.85;
+    }
+
+    .panel li + li { margin-top: 3px; }
+
+    .state-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .state-btn {
+      height: 30px;
+      padding: 0 11px;
+      border: 1px solid rgba(24, 44, 74, .1);
+      border-radius: 9px;
+      background: rgba(255, 255, 255, .72);
+      color: var(--ink-2);
+      font-size: 10.5px;
+      cursor: pointer;
+      transition: .15s;
+    }
+
+    .state-btn:hover {
+      color: var(--accent);
+      border-color: rgba(37, 99, 235, .32);
+      background: #fff;
+    }
+
+    .state-btn.on {
+      color: var(--accent);
+      border-color: rgba(37, 99, 235, .35);
+      background: rgba(37, 99, 235, .07);
+      font-weight: 600;
+    }
+
+    .current-line {
+      margin-top: 12px;
+      padding-top: 11px;
+      border-top: 1px solid rgba(24, 44, 74, .07);
+      font-size: 11px;
+      color: var(--ink-3);
+      line-height: 1.6;
+    }
+
+    .current-line b {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .size-note {
+      font-size: 10.5px;
+      color: var(--ink-3);
+      line-height: 1.7;
+    }
+
+    /* ================= 弹窗本体 ================= */
+    .pop {
+      width: 360px;
+      color: var(--ink);
+      position: relative;
+    }
+
+    .shell {
+      position: relative;
+      height: 560px;
+      border-radius: 26px;
+      background: #fff;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid rgba(24, 44, 74, .06);
+      box-shadow: 0 34px 70px -34px rgba(18, 40, 82, .45), 0 3px 9px rgba(18, 40, 82, .06);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 17px 2px;
+      flex: none;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .brand img {
+      width: 21px;
+      height: 21px;
+      border-radius: 6px;
+      display: block;
+    }
+
+    .brand b {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-2);
+      letter-spacing: .01em;
+    }
+
+    .ghost {
+      border: 0;
+      padding: 4px 0;
+      background: none;
+      color: var(--ink-3);
+      font-size: 10.5px;
+      cursor: pointer;
+    }
+
+    .ghost:hover { color: var(--accent); }
+
+    .preview {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 13px 17px 11px;
+      flex: none;
+    }
+
+    .pv-ico {
+      flex: none;
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      position: relative;
+      background: linear-gradient(150deg, #5b93ff, #2560de);
+      box-shadow: 0 7px 15px -8px rgba(37, 99, 235, .65);
+    }
+
+    .pv-ico:hover { transform: translateY(-1px); }
+
+    .pv-ico::after {
+      content: "";
+      position: absolute;
+      right: -3px;
+      bottom: -3px;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232563eb' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4l10-10-4-4L4 16v4z'/%3E%3C/svg%3E") center/8px no-repeat;
+      box-shadow: 0 2px 6px rgba(20, 42, 80, .18);
+    }
+
+    .pv-main { flex: 1; min-width: 0; }
+
+    .name-input {
+      width: 100%;
+      border: 0;
+      outline: none;
+      padding: 0;
+      background: transparent;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .url-line {
+      margin-top: 3px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .url-line span {
+      flex: 1;
+      min-width: 0;
+      font-size: 10px;
+      color: var(--ink-3);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .icon-menu {
+      position: absolute;
+      z-index: 40;
+      left: 15px;
+      top: 52px;
+      width: 136px;
+      padding: 5px;
+      border-radius: 14px;
+      background: #fff;
+      box-shadow: 0 18px 40px -14px rgba(15, 35, 70, .32), 0 0 0 1px rgba(24, 44, 74, .05);
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .icon-menu button {
+      border: 0;
+      background: none;
+      padding: 7px 9px;
+      border-radius: 9px;
+      text-align: left;
+      color: var(--ink-2);
+      font-size: 10.5px;
+      cursor: pointer;
+    }
+
+    .icon-menu button:hover { background: var(--soft); color: var(--ink); }
+    .icon-menu button.danger { color: #c1564e; }
+
+    .search-wrap {
+      padding: 2px 14px 8px;
+      flex: none;
+    }
+
+    .search-input {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 38px;
+      padding: 0 11px;
+      border-radius: 12px;
+      background: #f4f7fc;
+      transition: background .15s, box-shadow .15s;
+    }
+
+    .search-input:focus-within {
+      background: #fff;
+      box-shadow: 0 0 0 1.5px rgba(37, 99, 235, .35), 0 6px 18px -14px rgba(37, 99, 235, .5);
+    }
+
+    .search-input svg { flex: none; width: 13px; height: 13px; color: var(--ink-3); }
+
+    .search-input input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      outline: none;
+      background: transparent;
+      font-size: 11.5px;
+      color: var(--ink);
+    }
+
+    .search-input input::placeholder { color: #a6b4c6; }
+
+    .search-clear {
+      flex: none;
+      width: 20px;
+      height: 20px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--ink-3);
+      cursor: pointer;
+      font-size: 10px;
+      display: grid;
+      place-items: center;
+    }
+
+    .search-clear:hover { background: rgba(24, 44, 74, .06); color: var(--ink-2); }
+
+    .tree {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      padding: 0 10px 8px;
+      scrollbar-width: thin;
+    }
+
+    .tree-cat { margin-bottom: 2px; }
+
+    .tree-cat-head {
+      width: 100%;
+      height: 42px;
+      border: 0;
+      border-radius: 11px;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 8px;
+      color: var(--ink-2);
+      cursor: pointer;
+      text-align: left;
+      transition: background .12s;
+    }
+
+    .tree-cat-head:hover { background: #f6f9fd; }
+    .tree-cat-head.on { color: var(--ink); font-weight: 600; }
+
+    .t-chev {
+      flex: none;
+      width: 13px;
+      color: var(--ink-3);
+      font-size: 10px;
+      text-align: center;
+      transition: transform .15s;
+    }
+
+    .tree-cat.open .t-chev { transform: rotate(90deg); color: var(--accent); }
+
+    .t-folder {
+      flex: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      background: rgba(24, 44, 74, .045);
+      color: var(--ink-3);
+      display: grid;
+      place-items: center;
+      font-size: 10px;
+    }
+
+    .tree-cat.open .t-folder,
+    .tree-cat-head.on .t-folder {
+      background: rgba(37, 99, 235, .1);
+      color: var(--accent);
+    }
+
+    .t-name {
+      flex: 1;
+      min-width: 0;
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .t-num {
+      flex: none;
+      font-size: 9.5px;
+      color: var(--ink-3);
+      font-weight: 400;
+    }
+
+    .tree-groups {
+      padding: 2px 0 5px 23px;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      position: relative;
+    }
+
+    .tree-groups::before {
+      content: "";
+      position: absolute;
+      left: 20px;
+      top: 6px;
+      bottom: 10px;
+      width: 1px;
+      background: rgba(24, 44, 74, .07);
+    }
+
+    .tree-group {
+      height: 37px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 0 8px;
+      color: var(--ink-2);
+      font-size: 11.5px;
+      cursor: pointer;
+      text-align: left;
+      transition: background .12s, color .12s;
+    }
+
+    .tree-group:hover { background: #f6f9fd; }
+    .tree-group.on { background: rgba(37, 99, 235, .07); color: var(--ink); }
+
+    .tree-group .dot {
+      flex: none;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: rgba(24, 44, 74, .18);
+    }
+
+    .tree-group.on .dot { background: var(--accent); }
+
+    .tree-group b {
+      flex: 1;
+      min-width: 0;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tree-group .tg-check {
+      flex: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      display: none;
+      place-items: center;
+      font-size: 8.5px;
+    }
+
+    .tree-group.on .tg-check { display: grid; }
+
+    .tree-group mark {
+      background: rgba(37, 99, 235, .14);
+      color: inherit;
+      border-radius: 3px;
+      padding: 0 1px;
+    }
+
+    .tree-new {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 3px 0 5px 23px;
+      padding-left: 8px;
+    }
+
+    .tree-new button {
+      border: 0;
+      background: none;
+      padding: 5px 4px;
+      color: var(--ink-3);
+      font-size: 10.5px;
+      cursor: pointer;
+    }
+
+    .tree-new button:hover { color: var(--accent); }
+
+    .tree-new-input {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .tree-new-input input {
+      flex: 1;
+      min-width: 0;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid rgba(37, 99, 235, .35);
+      background: #fff;
+      padding: 0 8px;
+      font-size: 10.5px;
+      color: var(--ink);
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, .07);
+    }
+
+    .tree-new-input button {
+      flex: none;
+      height: 28px;
+      padding: 0 7px;
+      border-radius: 7px;
+      border: 0;
+      background: rgba(37, 99, 235, .1);
+      color: var(--accent);
+      font-size: 10px;
+      cursor: pointer;
+    }
+
+    .tree-new-input button.quiet {
+      background: transparent;
+      color: var(--ink-3);
+    }
+
+    .empty {
+      padding: 30px 12px;
+      text-align: center;
+      color: var(--ink-3);
+      font-size: 11px;
+      line-height: 1.8;
+    }
+
+    .empty b {
+      display: block;
+      color: var(--ink-2);
+      font-weight: 550;
+      margin-bottom: 3px;
+    }
+
+    .save-wrap {
+      flex: none;
+      padding: 9px 14px 14px;
+      border-top: 1px solid rgba(24, 44, 74, .06);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0), #fff 45%);
+    }
+
+    .save {
+      width: 100%;
+      height: 43px;
+      border: 0;
+      border-radius: 14px;
+      cursor: pointer;
+      color: #fff;
+      font-weight: 600;
+      font-size: 12.5px;
+      letter-spacing: .01em;
+      background: linear-gradient(180deg, #3272f5, #2257d8);
+      box-shadow: 0 11px 22px -12px rgba(37, 99, 235, .7);
+      transition: transform .15s, filter .15s, box-shadow .15s, background .2s;
+    }
+
+    .save:hover { filter: brightness(1.04); transform: translateY(-1px); }
+    .save:active { transform: translateY(0) scale(.99); }
+    .save.done {
+      background: linear-gradient(180deg, #24a46a, #188455);
+      box-shadow: 0 10px 20px -10px rgba(24, 132, 85, .65);
+    }
+
+    .saved-toast {
+      position: absolute;
+      left: 50%;
+      bottom: 66px;
+      transform: translateX(-50%);
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: #1f8a5b;
+      color: #fff;
+      font-size: 10.5px;
+      font-weight: 550;
+      white-space: nowrap;
+      box-shadow: 0 10px 22px -12px rgba(20, 100, 65, .7);
+      z-index: 20;
+    }
+  </style>
+</head>
+
+<body>
+  <header class="page-head">
+    <div class="kicker">Option 03 · Full Interactive Preview</div>
+    <h1>方案 03 · 分类手风琴 / 文件夹树</h1>
+    <p>
+      完整展开方案 03 的实际弹窗与交互：分类像文件夹一样逐级展开，默认只展开当前分类，点击其它分类可折叠 / 切换；
+      搜索支持匹配<b>分类名</b>或<b>分组名</b>并自动展开对应分类；分组列表固定高度滚动，底部保存按钮始终固定。
+      右侧可一键切换几个典型状态，也可以直接在弹窗中点击体验。
+    </p>
+    <div class="tips">
+      <span class="tip"><i></i>单分类手风琴展开</span>
+      <span class="tip"><i></i>树状缩进与层级线</span>
+      <span class="tip"><i></i>分类 / 分组搜索</span>
+      <span class="tip"><i></i>固定高度滚动</span>
+      <span class="tip"><i></i>新建分组</span>
+      <span class="tip"><i></i>底部固定保存</span>
+    </div>
+  </header>
+
+  <main class="showcase">
+    <div class="stage">
+      <div class="pop">
+        <div class="shell">
+          <div class="topbar">
+            <div class="brand"><img src="../../icons/icon48.png" alt=""><b>快捷收藏</b></div>
+            <button class="ghost" type="button">打开 My Tab</button>
+          </div>
+
+          <div class="preview">
+            <button class="pv-ico" type="button" id="pvIco" title="更换图标">F</button>
+            <div class="pv-main">
+              <input class="name-input" value="Figma 设计稿" spellcheck="false">
+              <div class="url-line"><span>https://www.figma.com/design/my-tab</span></div>
+            </div>
+            <div class="icon-menu" id="iconMenu" hidden>
+              <button type="button">上传自定义图标</button>
+              <button type="button">重新获取图标</button>
+              <button type="button" class="danger">清除图标</button>
+            </div>
+          </div>
+
+          <div class="search-wrap">
+            <div class="search-input">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" />
+              </svg>
+              <input id="searchInput" type="text" placeholder="搜索分类或分组" autocomplete="off">
+              <button class="search-clear" id="searchClear" type="button" hidden title="清空">✕</button>
+            </div>
+          </div>
+
+          <div class="tree" id="tree"></div>
+
+          <div class="save-wrap">
+            <button class="save" id="saveBtn" type="button">收藏到「常用入口」</button>
+          </div>
+          <div class="saved-toast" id="savedToast" hidden>已收藏到「日常 / 常用入口」</div>
+        </div>
+      </div>
+    </div>
+
+    <aside class="side">
+      <div class="panel">
+        <h2>方案说明</h2>
+        <ul>
+          <li>13 个分类、57 个分组全部放在固定高度的树里，滚动查看，不撑高弹窗。</li>
+          <li>默认展开当前目标所在的分类，其它分类保持收起；点击另一分类时自动切换展开。</li>
+          <li>搜索分类名或分组名时自动展开命中的分类，并高亮匹配文字。</li>
+          <li>展开的分类底部提供「＋ 新建分组」，就在当前分类下创建并选中。</li>
+          <li>底部保存按钮固定在弹窗底部，始终不用滚动去找。</li>
+        </ul>
+      </div>
+
+      <div class="panel">
+        <h2>快速切换状态</h2>
+        <div class="state-btns">
+          <button class="state-btn on" type="button" data-state="default">默认状态</button>
+          <button class="state-btn" type="button" data-state="search-group">搜索「前端」</button>
+          <button class="state-btn" type="button" data-state="search-cat">搜索「工具」</button>
+          <button class="state-btn" type="button" data-state="search-none">搜索无结果</button>
+          <button class="state-btn" type="button" data-state="collapse">全部收起</button>
+          <button class="state-btn" type="button" data-state="new-group">新建分组</button>
+        </div>
+        <div class="current-line" id="currentLine">当前选择：<b>日常 / 常用入口</b></div>
+      </div>
+
+      <div class="panel">
+        <h2>尺寸与细节</h2>
+        <div class="size-note">
+          弹窗尺寸：360 × 560 px；分类行高 42px、分组行高 37px；树区域固定高度并独立滚动。
+          展开 / 收起带 150ms 箭头旋转，搜索、选择和保存都有轻量反馈。
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const CATS = [
+      { id: "daily", name: "日常", groups: ["常用入口", "阅读资讯", "效率工具", "稍后再看", "邮件与日历", "截图与录屏", "备忘", "生活服务"] },
+      { id: "work", name: "工作", groups: ["富途系统", "测试环境", "文档协作", "监控告警", "代码与仓库", "值班与流程", "发布系统", "账号与权限"] },
+      { id: "study", name: "学习", groups: ["在线课程", "前端文档", "算法练习", "设计灵感", "论文与笔记", "英语学习"] },
+      { id: "design", name: "设计", groups: ["设计系统", "配色工具", "图标素材", "字体与排版", "灵感收集"] },
+      { id: "tools", name: "工具", groups: ["开发小工具", "图片处理", "生成器", "格式转换", "正则与编码"] },
+      { id: "media", name: "影音", groups: ["视频平台", "音乐歌单", "播客", "电影记录"] },
+      { id: "reading", name: "阅读", groups: ["技术博客", "Newsletter", "社区论坛", "稍后阅读"] },
+      { id: "finance", name: "财务", groups: ["账单与报表", "投资行情", "报销入口"] },
+      { id: "life", name: "生活", groups: ["地图与出行", "健康记录", "影音书单", "购物清单"] },
+      { id: "travel", name: "旅行", groups: ["行程规划", "酒店机票", "签证资料"] },
+      { id: "social", name: "社交", groups: ["即时沟通", "社交账号"] },
+      { id: "other", name: "其他", groups: ["临时收藏", "待整理"] },
+      { id: "archive", name: "归档", groups: ["旧项目", "历史资料", "备份"] }
+    ];
+
+    const treeEl = document.getElementById("tree");
+    const searchInput = document.getElementById("searchInput");
+    const searchClear = document.getElementById("searchClear");
+    const saveBtn = document.getElementById("saveBtn");
+    const savedToast = document.getElementById("savedToast");
+    const currentLine = document.getElementById("currentLine");
+    const iconMenu = document.getElementById("iconMenu");
+
+    let selected = { catId: "daily", cat: "日常", name: "常用入口" };
+    let openCat = "daily";
+    let searchOpen = new Set();
+    let newGroupCat = "";
+    let searchQuery = "";
+
+    const catById = id => CATS.find(c => c.id === id);
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, c => (
+      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+    ));
+
+    function highlight(text, kw) {
+      if (!kw) return esc(text);
+      const low = text.toLowerCase();
+      const k = kw.toLowerCase();
+      const idx = low.indexOf(k);
+      if (idx < 0) return esc(text);
+      return esc(text.slice(0, idx)) + "<mark>" + esc(text.slice(idx, idx + k.length)) + "</mark>" + esc(text.slice(idx + k.length));
+    }
+
+    function paintTree() {
+      const kw = searchQuery.trim().toLowerCase();
+      const isSearch = !!kw;
+
+      if (isSearch) {
+        const matchesCat = CATS.filter(c =>
+          c.name.toLowerCase().includes(kw) ||
+          c.groups.some(g => g.toLowerCase().includes(kw))
+        );
+        if (!matchesCat.length) {
+          treeEl.innerHTML = `<div class="empty"><b>没有找到匹配的分类或分组</b>换个关键词试试，或清空搜索</div>`;
+          return;
+        }
+        if (!matchesCat.some(c => searchOpen.has(c.id)) && searchOpen.size === 0) {
+          matchesCat.forEach(c => searchOpen.add(c.id));
+        }
+        treeEl.innerHTML = matchesCat.map(cat => {
+          const catHit = cat.name.toLowerCase().includes(kw);
+          const groups = catHit ? cat.groups : cat.groups.filter(g => g.toLowerCase().includes(kw));
+          const open = searchOpen.has(cat.id);
+          return renderCat(cat, open, groups, kw, true);
+        }).join("");
+        return;
+      }
+
+      treeEl.innerHTML = CATS.map(cat => {
+        const open = openCat === cat.id;
+        return renderCat(cat, open, open ? cat.groups : [], "", false);
+      }).join("");
+    }
+
+    function renderCat(cat, open, groups, kw, isSearch) {
+      const isSelectedCat = cat.id === selected.catId;
+      const head = `<button class="tree-cat-head${isSelectedCat ? " on" : ""}" type="button" data-cat="${cat.id}">
+        <span class="t-chev">›</span>
+        <span class="t-folder">▤</span>
+        <span class="t-name">${highlight(cat.name, kw)}</span>
+        <span class="t-num">${cat.groups.length}</span>
+      </button>`;
+
+      let body = "";
+      if (open) {
+        body += `<div class="tree-groups">${groups.length ? groups.map(g => {
+          const active = isSelectedCat && g === selected.name;
+          return `<button class="tree-group${active ? " on" : ""}" type="button" data-cat="${cat.id}" data-group="${esc(g)}">
+            <span class="dot"></span>
+            <b>${highlight(g, kw)}</b>
+            <span class="tg-check">✓</span>
+          </button>`;
+        }).join("") : `<div style="padding:8px 8px;color:#9aa7b7;font-size:10.5px">没有匹配的分组</div>`}</div>`;
+
+        if (!isSearch) {
+          if (newGroupCat === cat.id) {
+            body += `<div class="tree-new">
+              <div class="tree-new-input">
+                <input id="newGroupInput" type="text" maxlength="20" placeholder="新分组名称" autocomplete="off">
+                <button type="button" id="newGroupOk">确定</button>
+                <button type="button" class="quiet" id="newGroupCancel">取消</button>
+              </div>
+            </div>`;
+          } else {
+            body += `<div class="tree-new"><button type="button" data-new-group="${cat.id}">＋ 新建分组</button></div>`;
+          }
+        }
+      }
+
+      return `<div class="tree-cat${open ? " open" : ""}">${head}${body}</div>`;
+    }
+
+    function paintSave() {
+      saveBtn.textContent = `收藏到「${selected.name}」`;
+      currentLine.innerHTML = `当前选择：<b>${esc(selected.cat)} / ${esc(selected.name)}</b>`;
+    }
+
+    function paint() {
+      paintTree();
+      paintSave();
+    }
+
+    treeEl.addEventListener("click", e => {
+      const head = e.target.closest(".tree-cat-head");
+      if (head) {
+        const id = head.dataset.cat;
+        if (searchQuery.trim()) {
+          if (searchOpen.has(id)) searchOpen.delete(id);
+          else searchOpen.add(id);
+        } else {
+          openCat = openCat === id ? "" : id;
+          if (openCat !== id) newGroupCat = "";
+        }
+        paint();
+        return;
+      }
+
+      const groupBtn = e.target.closest(".tree-group");
+      if (groupBtn) {
+        const cat = catById(groupBtn.dataset.cat);
+        if (!cat) return;
+        selected = { catId: cat.id, cat: cat.name, name: groupBtn.dataset.group };
+        paint();
+        return;
+      }
+
+      const newBtn = e.target.closest("[data-new-group]");
+      if (newBtn) {
+        newGroupCat = newBtn.dataset.newGroup;
+        paint();
+        const input = document.getElementById("newGroupInput");
+        if (input) setTimeout(() => input.focus(), 20);
+        return;
+      }
+
+      if (e.target.closest("#newGroupOk")) {
+        const input = document.getElementById("newGroupInput");
+        const name = input && input.value.trim();
+        const cat = catById(openCat);
+        if (cat && name) {
+          if (!cat.groups.includes(name)) cat.groups.push(name);
+          selected = { catId: cat.id, cat: cat.name, name };
+          newGroupCat = "";
+          paint();
+          savedToast.textContent = `已新建分组「${name}」`;
+          savedToast.hidden = false;
+          setTimeout(() => { savedToast.hidden = true; }, 1300);
+        }
+        return;
+      }
+
+      if (e.target.closest("#newGroupCancel")) {
+        newGroupCat = "";
+        paint();
+      }
+    });
+
+    treeEl.addEventListener("keydown", e => {
+      if (e.target.id === "newGroupInput") {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          document.getElementById("newGroupOk")?.click();
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          newGroupCat = "";
+          paint();
+        }
+      }
+    });
+
+    searchInput.addEventListener("input", () => {
+      searchQuery = searchInput.value;
+      searchOpen = new Set();
+      searchClear.hidden = !searchQuery;
+      markStateBtn("");
+      paintTree();
+    });
+
+    searchClear.addEventListener("click", () => {
+      searchInput.value = "";
+      searchQuery = "";
+      searchClear.hidden = true;
+      searchOpen = new Set();
+      newGroupCat = "";
+      markStateBtn("default");
+      paint();
+      searchInput.focus();
+    });
+
+    saveBtn.addEventListener("click", () => {
+      if (saveBtn.classList.contains("done")) return;
+      saveBtn.classList.add("done");
+      saveBtn.textContent = "已收藏 ✓";
+      savedToast.textContent = `已收藏到「${selected.cat} / ${selected.name}」`;
+      savedToast.hidden = false;
+      clearTimeout(saveBtn._timer);
+      clearTimeout(savedToast._timer);
+      saveBtn._timer = setTimeout(() => {
+        saveBtn.classList.remove("done");
+        paintSave();
+      }, 1500);
+      savedToast._timer = setTimeout(() => { savedToast.hidden = true; }, 1500);
+    });
+
+    /* 图标菜单 & 页面头交互 */
+    document.getElementById("pvIco").addEventListener("click", e => {
+      e.stopPropagation();
+      iconMenu.hidden = !iconMenu.hidden;
+    });
+    iconMenu.addEventListener("click", e => {
+      e.stopPropagation();
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      iconMenu.hidden = true;
+      const ico = document.getElementById("pvIco");
+      if (btn.classList.contains("danger")) ico.textContent = "·";
+      else if (btn.textContent.includes("上传")) ico.textContent = "★";
+      else ico.textContent = "F";
+    });
+    document.addEventListener("click", () => { iconMenu.hidden = true; });
+
+    /* 右侧状态切换 */
+    const stateBtns = document.querySelectorAll(".state-btn");
+    function markStateBtn(state) {
+      stateBtns.forEach(b => b.classList.toggle("on", b.dataset.state === state));
+    }
+
+    stateBtns.forEach(btn => {
+      btn.addEventListener("click", () => {
+        const state = btn.dataset.state;
+        markStateBtn(state);
+        iconMenu.hidden = true;
+        newGroupCat = "";
+        savedToast.hidden = true;
+
+        if (state === "default") {
+          searchInput.value = "";
+          searchQuery = "";
+          searchClear.hidden = true;
+          searchOpen = new Set();
+          openCat = selected.catId;
+          paint();
+          return;
+        }
+        if (state === "search-group") {
+          searchInput.value = "前端";
+          searchQuery = "前端";
+          searchClear.hidden = false;
+          searchOpen = new Set(["study"]);
+          paintTree();
+          return;
+        }
+        if (state === "search-cat") {
+          searchInput.value = "工具";
+          searchQuery = "工具";
+          searchClear.hidden = false;
+          searchOpen = new Set();
+          paintTree();
+          return;
+        }
+        if (state === "search-none") {
+          searchInput.value = "不存在的分组";
+          searchQuery = "不存在的分组";
+          searchClear.hidden = false;
+          searchOpen = new Set();
+          paintTree();
+          return;
+        }
+        if (state === "collapse") {
+          searchInput.value = "";
+          searchQuery = "";
+          searchClear.hidden = true;
+          searchOpen = new Set();
+          openCat = "";
+          paint();
+          return;
+        }
+        if (state === "new-group") {
+          searchInput.value = "";
+          searchQuery = "";
+          searchClear.hidden = true;
+          searchOpen = new Set();
+          openCat = selected.catId;
+          newGroupCat = selected.catId;
+          paint();
+          const input = document.getElementById("newGroupInput");
+          if (input) setTimeout(() => input.focus(), 30);
+        }
+      });
+    });
+
+    paint();
+  </script>
+</body>
+
+</html>

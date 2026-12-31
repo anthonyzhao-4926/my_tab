@@ -196,6 +196,11 @@
       .forEach(([k]) => cache.delete(k));
   }
 
+  /* 供 favicon.js 复用已抓取到的 HTML：只提取标题，不重复请求网页 */
+  function extractTitle(html) {
+    return compose(extract(html));
+  }
+
   function resolve(url) {
     const key = String(url || "");
     const empty = { ok: false, title: "", fullTitle: "", at: Date.now() };
@@ -236,6 +241,6 @@
     MAX_TITLE,
     init, canFetch, hasApi, ensurePermission,
     peek, resolve, resolveAll, prefetch,
-    extract
+    extract, extractTitle
   };
 })();
