@@ -330,9 +330,10 @@
       .forEach(([k]) => cache.delete(k));
   }
 
-  async function resolveInfo(rawUrl, force) {
+  async function resolveInfo(rawUrl, force, opts) {
     const url = normalizeHttpUrl(rawUrl);
     if (!url) return { icon: "", title: "" };
+    const allowWithoutPermission = !!(opts && opts.allowWithoutPermission);
 
     if (!force) {
       const hit = cache.get(url);
@@ -341,7 +342,7 @@
       }
       if (inflight.has(url)) return inflight.get(url);
     }
-    if (!canFetch()) return { icon: "", title: "" };
+    if (!canFetch() && !allowWithoutPermission) return { icon: "", title: "" };
 
     const p = (async () => {
       let html = "";
@@ -402,6 +403,18 @@
     return resolveInfo(rawUrl, true);
   }
 
+  /* 快捷收藏弹窗：用户点击扩展按钮时已获得当前标签页的 activeTab 权限，
+     可以直接读取当前标签页来源的页面与图标；其它来源仍受正常权限约束 */
+  function fetchTabInfo(rawUrl) {
+    return resolveInfo(rawUrl, false, { allowWithoutPermission: true });
+  }
+
+  function refreshTabInfo(rawUrl) {
+    const url = normalizeHttpUrl(rawUrl);
+    if (url) cache.delete(url);
+    return resolveInfo(rawUrl, true, { allowWithoutPermission: true });
+  }
+
   function fetchIcon(rawUrl) {
     return fetchInfo(rawUrl).then(info => info.icon || "");
   }
@@ -417,7 +430,10 @@
     refreshIcon,
     fetchInfo,
     refreshInfo,
+    fetchTabInfo,
+    refreshTabInfo,
     encodeFile,
+    encodeBlob,
     normalizeIcon,
     extractIcons
   };

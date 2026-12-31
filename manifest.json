@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "My Tab · 自定义主页",
-  "version": "1.19.0",
+  "version": "1.20.0",
   "description": "可自定义背景的新标签页：分类书签面板、拖拽排序、收集箱、多搜索引擎。",
   "minimum_chrome_version": "103",
 
@@ -11,7 +11,8 @@
 
   "permissions": [
     "storage",
-    "bookmarks"
+    "bookmarks",
+    "activeTab"
   ],
 
   "host_permissions": [
@@ -26,7 +27,8 @@
   ],
 
   "action": {
-    "default_title": "My Tab 设置",
+    "default_title": "My Tab 快捷收藏",
+    "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",

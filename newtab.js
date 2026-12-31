@@ -21,6 +21,7 @@ const softDeleted = e => !!(e && Number(e.deletedAt) > 0);
 
 /* ===================== 设置持久化 ===================== */
 const PREF_KEY = "mytab.prefs.v1";
+const QUICK_KEY = "mytab.quick.v1";
 const HISTORY_KEY = "mytab.searchHistory.v1";
 const HISTORY_LIMIT_MIN = 1;
 const HISTORY_LIMIT_MAX = 50;
@@ -5042,12 +5043,56 @@ function go(e) {
   });
 })();
 
+/* ===================== 外部写入同步（快捷收藏弹窗） ===================== */
+function readQuickState() {
+  try {
+    if (typeof Bridge === "undefined") return null;
+    const raw = Bridge.get(QUICK_KEY);
+    if (!raw) return null;
+    const obj = JSON.parse(raw);
+    return obj && typeof obj === "object" ? obj : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function clearQuickPendingSync(scheduleSync) {
+  const q = readQuickState();
+  if (q && q.pendingSync) {
+    q.pendingSync = false;
+    try { Bridge.set(QUICK_KEY, JSON.stringify(q)); } catch (e) { }
+  }
+  if (scheduleSync) scheduleAutoSync();
+}
+
+function handleExternalDataUpdate() {
+  if (typeof Store === "undefined" || typeof Store.reload !== "function") return;
+  Store.reload();
+  if (typeof afterMergeRender === "function") afterMergeRender();
+  clearQuickPendingSync(true);
+}
+
+function bindExternalChangeSync() {
+  if (typeof Bridge === "undefined" || typeof Bridge.onChanged !== "function") return;
+  Bridge.onChanged(keys => {
+    if (!Array.isArray(keys)) return;
+    if (keys.includes("mytab.data.v2")) {
+      handleExternalDataUpdate();
+      return;
+    }
+    if (keys.includes(QUICK_KEY)) {
+      const q = readQuickState();
+      if (q && q.pendingSync) clearQuickPendingSync(true);
+    }
+  });
+}
+
 /* ===================== 启动 ===================== */
 async function boot() {
   try {
     /* 先在桥接层把 storage 读进内存缓存，之后同步读取才有效 */
     if (typeof Bridge !== "undefined") {
-      await Bridge.loadAll([PREF_KEY, "mytab.data.v2", Feishu.KEY, BG_THUMB_KEY, "mytab.holidays.v1", HISTORY_KEY]);
+      await Bridge.loadAll([PREF_KEY, QUICK_KEY, "mytab.data.v2", Feishu.KEY, BG_THUMB_KEY, "mytab.holidays.v1", HISTORY_KEY]);
       bgThumb = Bridge.get(BG_THUMB_KEY) || "";
     }
 
@@ -5086,6 +5131,19 @@ async function boot() {
     /* 首次渲染完成后开启自动同步，避免启动阶段的 commit 触发写回 */
     lastPushedJSON = Store.exportJSON();
     autoEnabled = true;
+
+    /* 监听快捷收藏弹窗等其他页面写入的数据 */
+    bindExternalChangeSync();
+    const quickState = readQuickState();
+    if (quickState && quickState.pendingSync) {
+      quickState.pendingSync = false;
+      try { Bridge.set(QUICK_KEY, JSON.stringify(quickState)); } catch (e) { }
+      if (autoSyncCfg()) {
+        /* 快捷收藏时已写入的数据尚未同步过，启动后补一次自动同步 */
+        lastPushedJSON = null;
+        scheduleAutoSync();
+      }
+    }
   } finally {
     /* 布局与背景已设定：解除启动态，恢复交互动画（全程不隐藏页面） */
     requestAnimationFrame(() => requestAnimationFrame(() => {

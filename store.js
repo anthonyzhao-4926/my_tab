@@ -341,6 +341,11 @@
     } catch (e) { }
   }
 
+  /* 其它页面（快捷收藏弹窗）已写入最新数据时，仅重新读取，不回写也不触发订阅 */
+  function reload() {
+    load();
+  }
+
   function commit() {
     persist();
     listeners.forEach(fn => fn(state));
@@ -1759,7 +1764,7 @@
     MAX_COLUMNS, DEFAULT_MAX_COLUMNS, TONES,
     getMaxColumns: () => maxColumns,
     setMaxColumns,
-    init,
+    init, reload,
     subscribe,
     get, categories,
     findCategory, locateColumn, locateGroup, locateLink,
