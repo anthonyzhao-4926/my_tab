@@ -1669,6 +1669,287 @@ function openDialog({ title, fields, tones, tone, onSave, onDelete, saveText, cu
   });
 }
 
+/* ===================== 条目图标（添加 / 编辑条目） ===================== */
+const LINK_ICON_ACCEPT = "image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/x-icon,image/vnd.microsoft.icon,.ico,.png,.jpg,.jpeg,.webp,.gif,.svg";
+
+function linkIconFieldHTML() {
+  return `
+      <div class="fld linkiconfld">
+        <label>图标</label>
+        <div class="linkiconrow">
+          <span class="linkiconprev" id="lfPrev" aria-hidden="true"></span>
+          <div class="linkiconmeta">
+            <span class="linkiconstatus" id="lfStatus">输入链接后自动获取图标</span>
+            <div class="linkiconacts">
+              <button type="button" class="linkiconbtn" id="lfFetch">获取图标</button>
+              <button type="button" class="linkiconbtn" id="lfPick">上传图标</button>
+              <button type="button" class="linkiconbtn quiet" id="lfClear" hidden>清除</button>
+            </div>
+          </div>
+          <input type="file" id="lfFile" accept="${LINK_ICON_ACCEPT}" hidden />
+        </div>
+      </div>`;
+}
+
+function isHttpUrl(url) {
+  const u = Store.normalizeUrl(String(url || "").trim());
+  return /^https?:\/\//i.test(u);
+}
+
+/* 保存后补抓图标：ensurePermission 必须在保存点击的手势里同步调用 */
+function requestLinkIconAfterSave(linkId, url) {
+  if (typeof SiteIcon === "undefined" || !isHttpUrl(url)) return;
+  const target = Store.normalizeUrl(url);
+  let permission;
+  try { permission = SiteIcon.ensurePermission(); }
+  catch (e) { return; }
+  Promise.resolve(permission).then(granted => {
+    if (!granted) return "";
+    return SiteIcon.fetchIcon(target);
+  }).then(icon => {
+    if (!icon) return;
+    const hit = Store.locateLink(linkId);
+    if (!hit || softDeleted(hit.link) || hit.link.icon) return;
+    Store.updateLink(linkId, { icon });
+    renderFlow();
+  }).catch(() => { });
+}
+
+function bindLinkIconDialog(initialIcon) {
+  const prev = dlg.querySelector("#lfPrev");
+  const statusEl = dlg.querySelector("#lfStatus");
+  const fetchBtn = dlg.querySelector("#lfFetch");
+  const pickBtn = dlg.querySelector("#lfPick");
+  const clearBtn = dlg.querySelector("#lfClear");
+  const fileInput = dlg.querySelector("#lfFile");
+  const urlInput = dlg.querySelector("#f_url");
+  const nameInput = dlg.querySelector("#f_name");
+  const saveBtn = dlg.querySelector("#dlgSave");
+
+  let icon = Store.normalizeIcon(initialIcon);
+  let source = icon ? "custom" : ""; // custom / auto / ""
+  let autoTimer = 0;
+  let seq = 0;
+  let suppressed = false; // 用户主动清除后，保存时不再自动补图标
+
+  const hostOf = url => {
+    try { return new URL(url).hostname.replace(/^www\./, ""); } catch (e) { return ""; }
+  };
+  const currentUrl = () => {
+    const raw = String((urlInput && urlInput.value) || "").trim();
+    if (!raw || raw === "#") return "";
+    const u = Store.normalizeUrl(raw);
+    return /^https?:\/\//i.test(u) ? u : "";
+  };
+  const setStatus = (text, kind) => {
+    if (!statusEl) return;
+    statusEl.textContent = text;
+    statusEl.className = "linkiconstatus" + (kind ? " " + kind : "");
+  };
+  const renderPreview = () => {
+    if (!prev) return;
+    if (icon) {
+      prev.classList.add("has-icon");
+      prev.innerHTML = `<img alt="" draggable="false" src="${esc(icon)}" />`;
+      if (clearBtn) clearBtn.hidden = false;
+    } else {
+      prev.classList.remove("has-icon");
+      const name = String((nameInput && nameInput.value) || "").trim();
+      const host = hostOf(currentUrl());
+      prev.textContent = initial(name || host || "链");
+      if (clearBtn) clearBtn.hidden = true;
+    }
+  };
+
+  async function doFetch({ force, requestPermission, auto }) {
+    const url = currentUrl();
+    if (!url) {
+      setStatus(requestPermission ? "请先输入有效链接" : "输入链接后自动获取图标",
+        requestPermission ? "warn" : "");
+      return "";
+    }
+    clearTimeout(autoTimer);
+    autoTimer = 0;
+    const my = ++seq;
+    setStatus("正在获取图标…", "busy");
+    if (typeof SiteIcon === "undefined") {
+      setStatus("当前环境不支持自动获取图标", "warn");
+      return "";
+    }
+    if (!SiteIcon.canFetch()) {
+      if (!requestPermission) {
+        setStatus("保存时将自动获取图标，也可点击「获取图标」");
+        return "";
+      }
+      const granted = await SiteIcon.ensurePermission();
+      if (my !== seq || !prev || !prev.isConnected) return "";
+      if (!granted) {
+        setStatus("未授权读取网页，无法自动获取图标", "warn");
+        return "";
+      }
+    }
+    try {
+      const data = force ? await SiteIcon.refreshIcon(url) : await SiteIcon.fetchIcon(url);
+      if (my !== seq || !prev || !prev.isConnected) return "";
+      if (!data) {
+        setStatus(icon ? "未找到新图标，保留当前图标" : "未找到图标，可上传自定义图标", "warn");
+        return "";
+      }
+      icon = data;
+      source = "auto";
+      suppressed = false;
+      renderPreview();
+      setStatus(auto ? "已自动获取图标" : "已获取图标", "ok");
+      return data;
+    } catch (e) {
+      if (my === seq && prev && prev.isConnected) {
+        setStatus(icon ? "图标获取失败，保留当前图标" : "图标获取失败，可上传自定义图标", "warn");
+      }
+      return "";
+    }
+  }
+
+  renderPreview();
+  if (icon) setStatus("已设置图标，可点击「获取图标」更新");
+  else if (!currentUrl()) setStatus("输入链接后自动获取图标");
+
+  nameInput?.addEventListener("input", () => {
+    if (!icon) renderPreview();
+  });
+
+  urlInput?.addEventListener("input", () => {
+    suppressed = false;
+    if (!icon) renderPreview();
+    if (source === "custom") return;
+    clearTimeout(autoTimer);
+    autoTimer = 0;
+    seq++;
+    if (source === "auto") {
+      icon = "";
+      source = "";
+      renderPreview();
+    }
+    const url = currentUrl();
+    if (!url) {
+      setStatus("输入链接后自动获取图标");
+      return;
+    }
+    if (typeof SiteIcon === "undefined" || !SiteIcon.canFetch()) {
+      setStatus("保存时将自动获取图标，也可点击「获取图标」");
+      return;
+    }
+    setStatus("正在获取图标…", "busy");
+    const my = ++seq;
+    autoTimer = setTimeout(() => {
+      autoTimer = 0;
+      if (my !== seq || !prev || !prev.isConnected) return;
+      doFetch({ force: false, requestPermission: false, auto: true });
+    }, 500);
+  });
+
+  fetchBtn?.addEventListener("click", () => {
+    clearTimeout(autoTimer);
+    autoTimer = 0;
+    doFetch({ force: true, requestPermission: true, auto: false });
+  });
+
+  pickBtn?.addEventListener("click", () => {
+    if (fileInput) fileInput.click();
+  });
+
+  fileInput?.addEventListener("change", async () => {
+    const file = fileInput.files && fileInput.files[0];
+    fileInput.value = "";
+    if (!file) return;
+    clearTimeout(autoTimer);
+    autoTimer = 0;
+    const my = ++seq;
+    if (saveBtn) saveBtn.disabled = true;
+    setStatus("正在处理图标…", "busy");
+    try {
+      if (typeof SiteIcon === "undefined") throw new Error("当前环境不支持图标上传");
+      const data = await SiteIcon.encodeFile(file);
+      if (my !== seq || !prev || !prev.isConnected) return;
+      icon = data;
+      source = "custom";
+      suppressed = false;
+      renderPreview();
+      setStatus("已使用自定义图标", "ok");
+    } catch (e) {
+      if (my === seq && prev && prev.isConnected) {
+        setStatus("自定义图标处理失败", "warn");
+      }
+      toast((e && e.message) || "图标处理失败");
+    } finally {
+      if (saveBtn && prev && prev.isConnected) saveBtn.disabled = false;
+    }
+  });
+
+  clearBtn?.addEventListener("click", () => {
+    clearTimeout(autoTimer);
+    autoTimer = 0;
+    seq++;
+    icon = "";
+    source = "";
+    suppressed = true;
+    renderPreview();
+    setStatus("已清除图标，可点击「获取图标」或上传自定义图标");
+  });
+
+  return {
+    getIcon: () => icon,
+    isSuppressed: () => suppressed
+  };
+}
+
+function openLinkDialog({ groupId, link }) {
+  const isEdit = !!link;
+  const initialUrl = isEdit ? Store.normalizeUrl(link.url) : "";
+  const initialName = isEdit ? (link.name || "") : "";
+  let iconCtl = null;
+
+  openDialog({
+    title: isEdit ? "编辑条目" : "添加条目",
+    fields: [
+      { key: "name", label: "名称", value: initialName, placeholder: "例如：GitHub" },
+      {
+        key: "url", label: "链接", value: initialUrl, placeholder: "https://…",
+        tip: isEdit ? "输入链接后会自动获取图标" : "可留空，之后补上；输入链接后会自动获取图标"
+      }
+    ],
+    customHTML: linkIconFieldHTML(),
+    saveText: isEdit ? "保存" : "添加",
+    onSave: v => {
+      const name = v.name || (isEdit ? link.name : "新条目");
+      const url = (v.url || "").trim();
+      const icon = iconCtl ? iconCtl.getIcon() : Store.normalizeIcon(link && link.icon);
+      const autoFetch = !icon && !(iconCtl && iconCtl.isSuppressed());
+      const fetchUrl = isHttpUrl(url) ? Store.normalizeUrl(url) : "";
+
+      if (isEdit) {
+        Store.updateLink(link.id, { name, url, icon });
+        renderFlow();
+        if (autoFetch && fetchUrl) requestLinkIconAfterSave(link.id, fetchUrl);
+        return;
+      }
+
+      const added = Store.addLink(groupId, { name, url, icon });
+      if (!added) return;
+      /* 向折叠的分组添加后自动展开，否则看不到新条目 */
+      const hit = Store.locateGroup(groupId);
+      if (hit && hit.group.collapsed) Store.updateGroup(groupId, { collapsed: false });
+      renderFlow();
+      toast("已添加条目");
+      if (autoFetch && fetchUrl) requestLinkIconAfterSave(added.id, fetchUrl);
+    },
+    onDelete: isEdit
+      ? () => { Store.removeLink(link.id); renderFlow(); toast("已删除条目"); }
+      : undefined
+  });
+
+  iconCtl = bindLinkIconDialog(isEdit ? link.icon : "");
+}
+
 function confirmDialog(title, text, onOk) {
   dlg.className = "dlg";
   dlg.innerHTML = `
@@ -1740,6 +2021,11 @@ function openConflictDialog(cf) {
       const pairs = [];
       if (x.nameDiff) pairs.push({ l: x.local, r: x.remote });
       if (x.urlDiff) pairs.push({ url: true, l: x.localUrl, r: x.remoteUrl });
+      if (x.iconDiff) pairs.push({
+        label: "图标",
+        l: x.localHasIcon ? "已设置图标" : "未设置图标",
+        r: x.remoteHasIcon ? "已设置图标" : "未设置图标"
+      });
       cards.push(cardHTML("条目", x.local, pairs, "links", x.id));
     });
     cf.inbox.forEach(x => cards.push(
@@ -1944,16 +2230,26 @@ function openableLinksOf(group) {
   return ((group && group.links) || []).filter(l => !softDeleted(l) && isOpenableUrl(l.url));
 }
 
+function linkIconOf(l) {
+  return typeof Store.normalizeIcon === "function"
+    ? Store.normalizeIcon(l && l.icon)
+    : "";
+}
+
 function renderLink(l, g) {
   /* 空链接（或旧数据占位 "#"）不生成 href，点击不跳转 */
   const url = Store.normalizeUrl(l.url || "");
   const has = url && url !== "#";
+  const icon = linkIconOf(l);
+  const sqHTML = icon
+    ? `<span class="sq has-icon"><img src="${esc(icon)}" alt="" draggable="false" /></span>`
+    : `<span class="sq" style="background:${tint(g.tone, .13)};color:${g.tone}">${esc(initial(l.name))}</span>`;
   return `<a class="li${has ? "" : " nolink"}"${has
     ? ` href="${esc(url)}" target="_blank" rel="noopener"`
     : ` title="未设置链接，点 ✎ 补充"`} data-id="${l.id}" data-group="${g.id}"
                draggable="false">
       <span class="lead">
-        <span class="sq" style="background:${tint(g.tone, .13)};color:${g.tone}">${esc(initial(l.name))}</span>
+        ${sqHTML}
         <span class="grip" title="拖动排序">${GRIP_SVG}</span>
       </span>
       <span class="lb">${esc(l.name)}</span>
@@ -2264,39 +2560,14 @@ flow?.addEventListener("click", e => {
   }
 
   if (act === "addlink") {
-    openDialog({
-      title: "添加条目",
-      fields: [
-        { key: "name", label: "名称", value: "", placeholder: "例如：GitHub" },
-        { key: "url", label: "链接", value: "", placeholder: "https://…", tip: "可留空，之后补上" }
-      ],
-      saveText: "添加",
-      onSave: v => {
-        Store.addLink(id, { name: v.name || "新条目", url: (v.url || "").trim() });
-        /* 向折叠的分组添加后自动展开，否则看不到新条目 */
-        const hit = Store.locateGroup(id);
-        if (hit && hit.group.collapsed) Store.updateGroup(id, { collapsed: false });
-        renderFlow(); toast("已添加条目");
-      }
-    });
+    openLinkDialog({ groupId: id });
     return;
   }
 
   if (act === "editlink") {
     const hit = Store.locateLink(id);
     if (!hit) return;
-    openDialog({
-      title: "编辑条目",
-      fields: [
-        { key: "name", label: "名称", value: hit.link.name },
-        { key: "url", label: "链接", value: Store.normalizeUrl(hit.link.url) }
-      ],
-      onSave: v => {
-        Store.updateLink(id, { name: v.name || hit.link.name, url: (v.url || "").trim() });
-        renderFlow();
-      },
-      onDelete: () => { Store.removeLink(id); renderFlow(); toast("已删除条目"); }
-    });
+    openLinkDialog({ link: hit.link });
     return;
   }
 
@@ -4469,6 +4740,7 @@ function collectSearchableEntries() {
             id: l.id,
             name: l.name || l.url,
             url: Store.normalizeUrl(l.url),
+            icon: linkIconOf(l),
             tone: g.tone || "#3b82f6",
             meta: `${cat.name} / ${g.title}`
           });
@@ -4569,11 +4841,15 @@ function findMatchedEntries(query, limit) {
 function renderMatchedEntry(entry) {
   const isText = entry.kind === "inbox-text";
   const tone = entry.tone || "#3b82f6";
+  const icon = entry.icon ? Store.normalizeIcon(entry.icon) : "";
+  const sqHTML = icon
+    ? `<span class="sq has-icon"><img src="${esc(icon)}" alt="" draggable="false" /></span>`
+    : `<span class="sq" style="background:${tint(tone, .13)};color:${tone}">${esc(initial(entry.name))}</span>`;
   return `<button type="button" class="shitem matchitem" data-id="${esc(entry.id)}"
       data-kind="${entry.kind}" data-url="${esc(entry.url || "")}"
       data-inbox-id="${esc(entry.inboxId || "")}"
       title="${esc(isText ? "在收集箱中查看" : entry.url)}">
-      <span class="sq" style="background:${tint(tone, .13)};color:${tone}">${esc(initial(entry.name))}</span>
+      ${sqHTML}
       <span class="shtext">
         <span class="shname">${esc(entry.name)}</span>
         <span class="shmeta">${esc(entry.meta)}</span>
