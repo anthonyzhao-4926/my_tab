@@ -36,7 +36,6 @@
   const treeEl = $("tree");
   const saveBtn = $("saveBtn");
   const toastEl = $("toast");
-  const openMyTab = $("openMyTab");
 
   let storeReady = false;
   let icon = "";
@@ -714,17 +713,6 @@
 
   /* ---------------- 事件绑定 ---------------- */
   function bindEvents() {
-    openMyTab.addEventListener("click", () => {
-      try {
-        if (typeof chrome !== "undefined" && chrome.tabs && chrome.tabs.create && chrome.runtime) {
-          chrome.tabs.create({ url: chrome.runtime.getURL("newtab.html") });
-          window.close();
-          return;
-        }
-      } catch (e) { }
-      window.open("newtab.html", "_blank");
-    });
-
     /* 图标菜单 */
     iconPrev.addEventListener("click", e => {
       e.stopPropagation();
