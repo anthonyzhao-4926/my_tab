@@ -1,0 +1,791 @@
+<!doctype html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>快捷收藏弹窗 · 手风琴 UI 5 版设计</title>
+  <style>
+    :root {
+      --ink: #182433;
+      --ink-2: #5d6b7c;
+      --ink-3: #9aa7b7;
+      --accent: #2563eb;
+      --soft: rgba(37, 99, 235, .06);
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; min-height: 100%; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+        "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(900px 520px at 0% 0%, #e4edfb 0%, rgba(228, 237, 251, 0) 60%),
+        radial-gradient(900px 540px at 100% 0%, #efeafb 0%, rgba(239, 234, 251, 0) 54%),
+        #edf2f8;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+      padding-bottom: 56px;
+    }
+
+    button, input { font: inherit; }
+
+    .page-head {
+      max-width: 1300px;
+      margin: 0 auto;
+      padding: 36px 28px 16px;
+    }
+
+    .kicker {
+      display: inline-flex; align-items: center; gap: 8px;
+      margin-bottom: 10px; color: var(--ink-3);
+      font-size: 10px; font-weight: 650; letter-spacing: .16em; text-transform: uppercase;
+    }
+    .kicker::before { content: ""; width: 18px; height: 1px; background: rgba(24, 44, 74, .25); }
+
+    .page-head h1 { margin: 0 0 10px; font-size: 27px; letter-spacing: -.025em; line-height: 1.25; }
+    .page-head p { margin: 0; max-width: 900px; color: var(--ink-2); font-size: 12.5px; line-height: 1.85; }
+    .page-head p b { color: var(--ink); font-weight: 650; }
+
+    .tips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .tip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 10px; border: 1px solid rgba(24, 44, 74, .08); border-radius: 999px;
+      background: rgba(255, 255, 255, .58); color: var(--ink-2); font-size: 11px; line-height: 1.2;
+    }
+    .tip i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); flex: none; }
+
+    .grid {
+      max-width: 1300px;
+      margin: 0 auto;
+      padding: 12px 28px 0;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 22px;
+      align-items: start;
+    }
+
+    @media (max-width: 1080px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+
+    .card {
+      border-radius: 28px;
+      background: rgba(255, 255, 255, .55);
+      border: 1px solid rgba(255, 255, 255, .72);
+      box-shadow: 0 22px 50px -34px rgba(20, 42, 80, .45);
+      padding: 15px 15px 20px;
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+      backdrop-filter: blur(10px);
+    }
+
+    .meta { width: 100%; display: flex; gap: 9px; align-items: flex-start; padding: 2px 4px 0; }
+    .num {
+      flex: none; width: 25px; height: 25px; border-radius: 9px;
+      background: rgba(37, 99, 235, .1); color: var(--accent);
+      display: grid; place-items: center; font-size: 10.5px; font-weight: 700;
+    }
+    .meta h2 { margin: 0 0 3px; font-size: 13px; letter-spacing: -.01em; }
+    .meta p { margin: 0; font-size: 10.5px; line-height: 1.62; color: var(--ink-2); }
+
+    .stage {
+      width: 100%;
+      display: flex; justify-content: center;
+      padding: 11px 5px 8px;
+      border-radius: 23px;
+      background: rgba(239, 244, 251, .55);
+    }
+
+    /* ================= 共用弹窗结构 ================= */
+    .pop { width: 360px; flex: none; color: var(--ink); position: relative; }
+
+    .shell {
+      height: 540px;
+      border-radius: 26px;
+      background: #fff;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid rgba(24, 44, 74, .05);
+      box-shadow: 0 28px 60px -34px rgba(18, 40, 82, .38), 0 2px 7px rgba(18, 40, 82, .05);
+    }
+
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 14px 17px 1px; flex: none;
+    }
+
+    .brand { display: flex; align-items: center; gap: 7px; }
+    .brand img { width: 21px; height: 21px; border-radius: 6px; display: block; }
+    .brand b { font-size: 12px; font-weight: 600; color: var(--ink-2); letter-spacing: .01em; }
+
+    .ghost {
+      border: 0; padding: 4px 0; background: none;
+      color: var(--ink-3); font-size: 10.5px; cursor: pointer;
+    }
+    .ghost:hover { color: var(--accent); }
+
+    /* 页面信息：链接保持低调，可点击小铅笔编辑 */
+    .preview {
+      display: flex; align-items: center; gap: 10px;
+      padding: 12px 17px 9px; flex: none;
+    }
+
+    .pv-ico {
+      flex: none; width: 33px; height: 33px; border-radius: 10px;
+      display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 12.5px;
+      background: linear-gradient(150deg, #5b93ff, #2560de);
+      box-shadow: 0 7px 15px -8px rgba(37, 99, 235, .65);
+    }
+
+    .pv-main { flex: 1; min-width: 0; }
+
+    .name-input {
+      width: 100%; border: 0; outline: none; padding: 0; background: transparent;
+      color: var(--ink); font-size: 12.5px; font-weight: 600; letter-spacing: -.01em;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    .url-wrap { margin-top: 2px; min-width: 0; }
+
+    .url-line { display: flex; align-items: center; gap: 4px; min-width: 0; }
+
+    .url-text {
+      flex: 0 1 auto; min-width: 0;
+      font-size: 10px; color: var(--ink-3);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      cursor: text;
+    }
+
+    .url-edit-btn {
+      flex: none; width: 17px; height: 17px; padding: 0;
+      border: 0; border-radius: 5px; background: transparent;
+      color: var(--ink-3); opacity: .48; cursor: pointer;
+      display: grid; place-items: center;
+      transition: opacity .15s, background .15s, color .15s;
+    }
+
+    .url-line:hover .url-edit-btn,
+    .url-edit-btn:focus-visible {
+      opacity: 1; color: var(--accent); background: var(--soft);
+    }
+
+    .url-edit-btn svg { width: 9px; height: 9px; }
+
+    .url-editbox { display: none; align-items: center; gap: 5px; margin-top: 2px; }
+    .url-wrap.editing .url-line { display: none; }
+    .url-wrap.editing .url-editbox { display: flex; }
+
+    .url-editbox input {
+      flex: 1; min-width: 0; height: 24px;
+      border: 0; border-bottom: 1px solid rgba(37, 99, 235, .35);
+      border-radius: 0; background: rgba(37, 99, 235, .025);
+      padding: 0 4px; font-size: 10px; color: var(--ink-2);
+      outline: none;
+    }
+
+    .url-editbox input:focus { background: rgba(37, 99, 235, .05); }
+
+    .url-editbox button {
+      flex: none; border: 0; background: none; padding: 2px 1px;
+      color: var(--ink-3); font-size: 9.5px; cursor: pointer;
+    }
+
+    .url-editbox button:hover { color: var(--accent); }
+
+    .search-wrap { padding: 1px 13px 7px; flex: none; }
+
+    .search-input {
+      display: flex; align-items: center; gap: 8px; height: 37px;
+      padding: 0 11px; border-radius: 12px; background: #f4f7fc;
+      transition: background .15s, box-shadow .15s;
+    }
+
+    .search-input:focus-within {
+      background: #fff;
+      box-shadow: 0 0 0 1.5px rgba(37, 99, 235, .32);
+    }
+
+    .search-input svg { flex: none; width: 13px; height: 13px; color: var(--ink-3); }
+
+    .search-input input {
+      flex: 1; min-width: 0; border: 0; outline: none;
+      background: transparent; font-size: 11.5px; color: var(--ink);
+    }
+
+    .search-input input::placeholder { color: #a6b4c6; }
+
+    .search-clear {
+      flex: none; width: 19px; height: 19px; border: 0; border-radius: 6px;
+      background: transparent; color: var(--ink-3); cursor: pointer;
+      font-size: 9.5px; display: grid; place-items: center;
+    }
+
+    .search-clear:hover { background: rgba(24, 44, 74, .06); color: var(--ink-2); }
+
+    .tree {
+      flex: 1; min-height: 0; overflow: auto;
+      padding: 0 10px 6px; scrollbar-width: thin;
+    }
+
+    .tree-cat-head {
+      width: 100%; border: 0; background: transparent;
+      display: flex; align-items: center; color: var(--ink-2);
+      cursor: pointer; text-align: left; transition: background .12s, color .12s;
+    }
+
+    .tree-cat-head:hover { background: #f6f9fd; }
+    .tree-cat.open > .tree-cat-head,
+    .tree-cat-head.on { color: var(--ink); font-weight: 600; }
+
+    .t-chev {
+      flex: none; text-align: center; color: var(--ink-3);
+      font-size: 10px; transition: transform .15s;
+    }
+
+    .tree-cat.open > .tree-cat-head .t-chev { transform: rotate(90deg); color: var(--accent); }
+
+    .t-folder {
+      flex: none; display: grid; place-items: center;
+      background: rgba(24, 44, 74, .045); color: var(--ink-3); font-size: 10px;
+    }
+
+    .tree-cat.open > .tree-cat-head .t-folder,
+    .tree-cat-head.on .t-folder { background: rgba(37, 99, 235, .1); color: var(--accent); }
+
+    .t-name {
+      flex: 1; min-width: 0; font-size: 12px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    .t-num { flex: none; font-size: 9.5px; color: var(--ink-3); font-weight: 400; }
+
+    .tg-check {
+      flex: none; width: 16px; height: 16px; border-radius: 50%;
+      background: var(--accent); color: #fff;
+      display: none; place-items: center; font-size: 8.5px;
+    }
+
+    mark {
+      background: rgba(37, 99, 235, .14);
+      color: inherit; border-radius: 3px; padding: 0 1px;
+    }
+
+    .empty {
+      padding: 30px 12px; text-align: center;
+      color: var(--ink-3); font-size: 11px; line-height: 1.8;
+    }
+
+    .empty b { display: block; color: var(--ink-2); font-weight: 550; margin-bottom: 3px; }
+
+    .save-wrap {
+      flex: none; padding: 9px 13px 13px;
+      border-top: 1px solid rgba(24, 44, 74, .06);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0), #fff 42%);
+    }
+
+    .save {
+      width: 100%; height: 42px; border: 0; border-radius: 14px;
+      cursor: pointer; color: #fff; font-weight: 600; font-size: 12.5px;
+      letter-spacing: .01em;
+      background: linear-gradient(180deg, #3272f5, #2257d8);
+      box-shadow: 0 11px 22px -12px rgba(37, 99, 235, .7);
+      transition: transform .15s, filter .15s, box-shadow .15s, background .2s;
+    }
+
+    .save:hover { filter: brightness(1.04); transform: translateY(-1px); }
+    .save:active { transform: translateY(0) scale(.99); }
+    .save.done {
+      background: linear-gradient(180deg, #24a46a, #188455);
+      box-shadow: 0 10px 20px -10px rgba(24, 132, 85, .65);
+    }
+
+    /* ================= 版 01 · 极简线框树 ================= */
+    .v1 .tree { padding: 0 10px 6px; }
+    .v1 .tree-cat { margin-bottom: 1px; }
+    .v1 .tree-cat-head {
+      height: 41px; gap: 8px; padding: 0 8px; border-radius: 11px;
+    }
+    .v1 .t-chev { width: 13px; }
+    .v1 .t-folder { width: 23px; height: 23px; border-radius: 7px; }
+    .v1 .tree-groups {
+      position: relative; padding: 2px 0 5px 27px;
+      display: flex; flex-direction: column; gap: 1px;
+    }
+    .v1 .tree-groups::before {
+      content: ""; position: absolute; left: 20px; top: 5px; bottom: 10px;
+      width: 1px; background: rgba(24, 44, 74, .075);
+    }
+    .v1 .group-row {
+      height: 36px; border: 0; border-radius: 10px; background: transparent;
+      display: flex; align-items: center; gap: 7px; padding: 0 8px;
+      color: var(--ink-2); font-size: 11.5px; cursor: pointer; text-align: left;
+    }
+    .v1 .group-row:hover { background: #f6f9fd; }
+    .v1 .group-row.on { background: rgba(37, 99, 235, .07); color: var(--ink); }
+    .v1 .dot { flex: none; width: 4px; height: 4px; border-radius: 50%; background: rgba(24, 44, 74, .18); }
+    .v1 .group-row.on .dot { background: var(--accent); }
+    .v1 .group-row b { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .v1 .group-row.on .tg-check { display: grid; }
+
+    /* ================= 版 02 · 卡片手风琴 ================= */
+    .v2 .tree { padding: 0 12px 8px; }
+    .v2 .tree-cat {
+      margin-bottom: 7px;
+      border: 1px solid rgba(24, 44, 74, .065);
+      border-radius: 15px;
+      background: #f8fafd;
+      overflow: hidden;
+      transition: background .15s, border-color .15s, box-shadow .15s;
+    }
+    .v2 .tree-cat.open {
+      background: #fff;
+      border-color: rgba(37, 99, 235, .2);
+      box-shadow: 0 10px 24px -22px rgba(20, 42, 80, .45);
+    }
+    .v2 .tree-cat-head {
+      height: 43px; gap: 8px; padding: 0 10px; border-radius: 0;
+    }
+    .v2 .tree-cat-head:hover { background: rgba(37, 99, 235, .035); }
+    .v2 .tree-cat.open > .tree-cat-head { background: transparent; }
+    .v2 .t-chev { width: 12px; }
+    .v2 .t-folder { width: 26px; height: 26px; border-radius: 8px; background: #fff; }
+    .v2 .tree-cat.open > .tree-cat-head .t-folder { background: rgba(37, 99, 235, .1); }
+    .v2 .tree-groups {
+      padding: 0 7px 7px;
+      display: flex; flex-direction: column; gap: 1px;
+    }
+    .v2 .group-row {
+      height: 37px; border: 0; border-radius: 10px; background: transparent;
+      display: flex; align-items: center; gap: 7px; padding: 0 9px;
+      color: var(--ink-2); font-size: 11.5px; cursor: pointer; text-align: left;
+    }
+    .v2 .group-row:hover { background: #f7f9fd; }
+    .v2 .group-row.on { background: rgba(37, 99, 235, .07); color: var(--ink); }
+    .v2 .group-row .dot {
+      flex: none; width: 5px; height: 5px; border-radius: 50%;
+      background: rgba(24, 44, 74, .16);
+    }
+    .v2 .group-row.on .dot { background: var(--accent); }
+    .v2 .group-row b { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .v2 .group-row.on .tg-check { display: grid; }
+
+    /* ================= 版 03 · 胶囊标签手风琴 ================= */
+    .v3 .tree-cat { margin-bottom: 1px; }
+    .v3 .tree-cat-head {
+      height: 41px; gap: 8px; padding: 0 8px; border-radius: 11px;
+    }
+    .v3 .t-chev { width: 13px; }
+    .v3 .t-folder { width: 23px; height: 23px; border-radius: 7px; }
+    .v3 .chips {
+      display: flex; flex-wrap: wrap; gap: 7px;
+      padding: 3px 8px 10px 28px;
+    }
+    .v3 .chip {
+      height: 31px; padding: 0 11px;
+      border: 1px solid rgba(24, 44, 74, .085);
+      border-radius: 999px;
+      background: #fff;
+      color: var(--ink-2);
+      font-size: 11px;
+      cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px;
+      transition: .13s;
+    }
+    .v3 .chip:hover { border-color: rgba(37, 99, 235, .25); color: var(--ink); }
+    .v3 .chip.on {
+      border-color: rgba(37, 99, 235, .35);
+      background: rgba(37, 99, 235, .085);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .v3 .chip small { font-size: 9px; opacity: .65; }
+
+    /* ================= 版 04 · 节点连接线树 ================= */
+    .v4 .tree-cat { margin-bottom: 1px; }
+    .v4 .tree-cat-head {
+      height: 40px; gap: 7px; padding: 0 8px; border-radius: 10px;
+    }
+    .v4 .t-chev { width: 12px; }
+    .v4 .t-folder {
+      width: 22px; height: 22px; border-radius: 50%;
+      background: transparent; box-shadow: inset 0 0 0 1.5px rgba(24, 44, 74, .12);
+    }
+    .v4 .tree-cat.open > .tree-cat-head .t-folder { background: rgba(37, 99, 235, .08); box-shadow: inset 0 0 0 1.5px rgba(37, 99, 235, .35); }
+    .v4 .tree-groups {
+      position: relative;
+      margin-left: 17px;
+      padding: 2px 0 7px 20px;
+      display: flex; flex-direction: column; gap: 1px;
+    }
+    .v4 .tree-groups::before {
+      content: ""; position: absolute; left: 0; top: 4px; bottom: 20px;
+      width: 1px; background: rgba(24, 44, 74, .11);
+    }
+    .v4 .group-row {
+      position: relative;
+      height: 36px; border: 0; border-radius: 9px; background: transparent;
+      display: flex; align-items: center; gap: 8px; padding: 0 8px 0 6px;
+      color: var(--ink-2); font-size: 11.5px; cursor: pointer; text-align: left;
+    }
+    .v4 .group-row::before {
+      content: ""; position: absolute; left: -16px; top: 50%;
+      width: 13px; height: 1px; background: rgba(24, 44, 74, .11);
+    }
+    .v4 .group-row::after {
+      content: ""; position: absolute; left: -19px; top: 50%;
+      width: 7px; height: 7px; border-radius: 50%;
+      transform: translateY(-50%);
+      background: #fff; border: 1.5px solid rgba(24, 44, 74, .22);
+    }
+    .v4 .group-row.on { background: rgba(37, 99, 235, .06); color: var(--ink); }
+    .v4 .group-row.on::after {
+      background: var(--accent); border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
+    }
+    .v4 .group-row b { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .v4 .group-row.on .tg-check { display: grid; }
+
+    /* ================= 版 05 · 分节卡片列表 ================= */
+    .v5 .tree {
+      padding: 4px 12px 8px;
+      background: #f7f9fd;
+    }
+    .v5 .tree-cat { margin-bottom: 2px; }
+    .v5 .tree-cat-head {
+      height: 37px; gap: 6px; padding: 0 8px; border-radius: 9px;
+    }
+    .v5 .tree-cat-head:hover { background: rgba(24, 44, 74, .035); }
+    .v5 .tree-cat.open > .tree-cat-head { background: transparent; color: var(--ink-2); font-weight: 600; }
+    .v5 .t-chev { width: 12px; font-size: 9px; }
+    .v5 .t-folder {
+      width: 19px; height: 19px; border-radius: 6px;
+      background: rgba(24, 44, 74, .055); font-size: 8.5px;
+    }
+    .v5 .t-name { font-size: 11px; color: var(--ink-2); }
+    .v5 .t-num { font-size: 9px; }
+    .v5 .sec-card {
+      margin: 1px 0 8px;
+      border-radius: 13px;
+      background: #fff;
+      border: 1px solid rgba(24, 44, 74, .065);
+      overflow: hidden;
+    }
+    .v5 .group-row {
+      width: 100%; height: 42px; border: 0; background: transparent;
+      display: flex; align-items: center; gap: 8px;
+      padding: 0 12px;
+      color: var(--ink-2); font-size: 11.5px; cursor: pointer; text-align: left;
+      border-bottom: 1px solid rgba(24, 44, 74, .055);
+    }
+    .v5 .group-row:last-child { border-bottom: 0; }
+    .v5 .group-row:hover { background: #fafcff; }
+    .v5 .group-row.on { color: var(--accent); background: rgba(37, 99, 235, .04); }
+    .v5 .group-row .dot {
+      flex: none; width: 5px; height: 5px; border-radius: 50%;
+      background: rgba(24, 44, 74, .18);
+    }
+    .v5 .group-row.on .dot { background: var(--accent); }
+    .v5 .group-row b { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .v5 .group-row.on .tg-check { display: grid; }
+  </style>
+</head>
+
+<body>
+  <header class="page-head">
+    <div class="kicker">Accordion UI · Five Refinements</div>
+    <h1>快捷收藏弹窗 · 手风琴 UI 5 版设计</h1>
+    <p>
+      基于方案 03 的文件夹树交互，重新设计 5 种手风琴视觉样式。链接保持为标题下方的一行浅灰小字，
+      右侧只有一个小铅笔图标，悬停才明显；点击小铅笔或链接文字后，原地变成一条很轻的下划线输入框，可编辑并回车/点「完成」保存，
+      不再使用突出的大输入框。五版均可直接搜索、展开分类、选择分组和编辑链接。
+    </p>
+    <div class="tips">
+      <span class="tip"><i></i>链接低调可编辑</span>
+      <span class="tip"><i></i>5 种手风琴层级样式</span>
+      <span class="tip"><i></i>搜索自动展开命中分类</span>
+      <span class="tip"><i></i>固定高度滚动</span>
+      <span class="tip"><i></i>点击体验</span>
+    </div>
+  </header>
+
+  <main class="grid" id="grid"></main>
+
+  <script>
+    const CATS = [
+      { id: "daily", name: "日常", groups: ["常用入口", "阅读资讯", "效率工具", "稍后再看", "邮件与日历"] },
+      { id: "work", name: "工作", groups: ["富途系统", "测试环境", "文档协作", "监控告警", "代码与仓库"] },
+      { id: "study", name: "学习", groups: ["在线课程", "前端文档", "算法练习", "英语学习"] },
+      { id: "design", name: "设计", groups: ["设计系统", "配色工具", "图标素材", "灵感收集"] },
+      { id: "tools", name: "工具", groups: ["开发小工具", "图片处理", "生成器", "格式转换"] },
+      { id: "media", name: "影音", groups: ["视频平台", "音乐歌单", "播客"] },
+      { id: "reading", name: "阅读", groups: ["技术博客", "Newsletter", "社区论坛"] },
+      { id: "finance", name: "财务", groups: ["账单与报表", "投资行情"] },
+      { id: "life", name: "生活", groups: ["地图与出行", "健康记录", "购物清单"] },
+      { id: "travel", name: "旅行", groups: ["行程规划", "酒店机票"] },
+      { id: "social", name: "社交", groups: ["即时沟通", "社交账号"] },
+      { id: "other", name: "其他", groups: ["临时收藏", "待整理"] }
+    ];
+
+    const VARIANTS = [
+      {
+        id: "v1", title: "01 · 极简线框树",
+        desc: "无卡片、无底色，只用缩进和一条极细的层级线表达父子关系；最轻、最安静，接近文件夹树的原始形态。",
+        style: "line"
+      },
+      {
+        id: "v2", title: "02 · 卡片手风琴",
+        desc: "每个分类是一张浅色圆角卡片，展开时卡片浮起变为白底；分组收在卡片内部，折叠/展开的手风琴感最明确。",
+        style: "card"
+      },
+      {
+        id: "v3", title: "03 · 胶囊标签手风琴",
+        desc: "分类展开后，分组以圆角胶囊流式排列，扫描速度快、占用高度小；适合分组名较短、希望一屏看到更多的情况。",
+        style: "chips"
+      },
+      {
+        id: "v4", title: "04 · 节点连接线树",
+        desc: "用树状分支线和空心圆节点连接分类与分组，层级关系更可视化；选中分组时节点变成实心蓝点。",
+        style: "node"
+      },
+      {
+        id: "v5", title: "05 · 分节卡片列表",
+        desc: "像系统设置的分节列表：分类是小节标题，展开后的分组放进白色圆角列表卡，用细分隔线区分行，最克制耐看。",
+        style: "section"
+      }
+    ];
+
+    const iconPencil = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10-4-4L4 16v4z"/></svg>`;
+    const iconSearch = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>`;
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function highlight(text, kw) {
+      if (!kw) return esc(text);
+      const idx = text.toLowerCase().indexOf(kw.toLowerCase());
+      if (idx < 0) return esc(text);
+      return esc(text.slice(0, idx)) + "<mark>" + esc(text.slice(idx, idx + kw.length)) + "</mark>" + esc(text.slice(idx + kw.length));
+    }
+
+    function shellHTML(v) {
+      return `
+        <section class="card">
+          <div class="meta">
+            <span class="num">${v.title.split(" · ")[0]}</span>
+            <div>
+              <h2>${esc(v.title.split(" · ")[1])}</h2>
+              <p>${esc(v.desc)}</p>
+            </div>
+          </div>
+          <div class="stage">
+            <div class="pop ${v.id}">
+              <div class="shell">
+                <div class="topbar">
+                  <div class="brand"><img src="../../icons/icon48.png" alt=""><b>快捷收藏</b></div>
+                  <button class="ghost" type="button">打开 My Tab</button>
+                </div>
+                <div class="preview">
+                  <span class="pv-ico">F</span>
+                  <div class="pv-main">
+                    <input class="name-input" value="Figma 设计稿" spellcheck="false">
+                    <div class="url-wrap">
+                      <div class="url-line">
+                        <span class="url-text">https://www.figma.com/design/my-tab</span>
+                        <button class="url-edit-btn" type="button" title="编辑链接">${iconPencil}</button>
+                      </div>
+                      <div class="url-editbox">
+                        <input class="url-input" value="https://www.figma.com/design/my-tab" spellcheck="false">
+                        <button class="url-ok" type="button">完成</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="search-wrap">
+                  <div class="search-input">
+                    ${iconSearch}
+                    <input class="search" type="text" placeholder="搜索分类或分组" autocomplete="off">
+                    <button class="search-clear" type="button" hidden title="清空">✕</button>
+                  </div>
+                </div>
+                <div class="tree"></div>
+                <div class="save-wrap"><button class="save" type="button">收藏到「常用入口」</button></div>
+              </div>
+            </div>
+          </div>
+        </section>`;
+    }
+
+    const grid = document.getElementById("grid");
+    grid.innerHTML = VARIANTS.map(shellHTML).join("");
+
+    VARIANTS.forEach(v => {
+      initVariant(v);
+    });
+
+    function initVariant(v) {
+      const pop = document.querySelector("." + v.id);
+      const treeEl = pop.querySelector(".tree");
+      const searchEl = pop.querySelector(".search");
+      const clearEl = pop.querySelector(".search-clear");
+      const saveBtn = pop.querySelector(".save");
+      const urlWrap = pop.querySelector(".url-wrap");
+      const urlText = pop.querySelector(".url-text");
+      const urlInput = pop.querySelector(".url-input");
+      let selected = { catId: "daily", cat: "日常", name: "常用入口" };
+      let openCat = "daily";
+      let query = "";
+      let searchOpen = new Set();
+
+      function catById(id) { return CATS.find(c => c.id === id); }
+
+      function renderGroups(cat, groups, kw) {
+        if (!groups.length) return `<div class="empty" style="padding:12px 8px;text-align:left">没有匹配的分组</div>`;
+        if (v.style === "chips") {
+          return `<div class="chips">${groups.map(g => {
+            const active = cat.id === selected.catId && g === selected.name;
+            return `<button class="chip${active ? " on" : ""}" type="button" data-cat="${cat.id}" data-group="${esc(g)}">${highlight(g, kw)}</button>`;
+          }).join("")}</div>`;
+        }
+        const rows = groups.map(g => {
+          const active = cat.id === selected.catId && g === selected.name;
+          return `<button class="group-row${active ? " on" : ""}" type="button" data-cat="${cat.id}" data-group="${esc(g)}">
+            <span class="dot"></span><b>${highlight(g, kw)}</b><span class="tg-check">✓</span>
+          </button>`;
+        }).join("");
+        if (v.style === "section") return `<div class="sec-card">${rows}</div>`;
+        return `<div class="tree-groups">${rows}</div>`;
+      }
+
+      function renderCat(cat, open, groups, kw) {
+        const head = `<button class="tree-cat-head${cat.id === selected.catId ? " on" : ""}" type="button" data-cat="${cat.id}">
+          <span class="t-chev">›</span>
+          <span class="t-folder">▤</span>
+          <span class="t-name">${highlight(cat.name, kw)}</span>
+          <span class="t-num">${cat.groups.length}</span>
+        </button>`;
+        return `<div class="tree-cat${open ? " open" : ""}">${head}${open ? renderGroups(cat, groups, kw) : ""}</div>`;
+      }
+
+      function paintTree() {
+        const kw = query.trim().toLowerCase();
+        if (kw) {
+          const matches = CATS.filter(c =>
+            c.name.toLowerCase().includes(kw) ||
+            c.groups.some(g => g.toLowerCase().includes(kw))
+          );
+          if (!matches.length) {
+            treeEl.innerHTML = `<div class="empty"><b>没有找到匹配的分类或分组</b>换个关键词试试</div>`;
+            return;
+          }
+          if (searchOpen.size === 0) matches.forEach(c => searchOpen.add(c.id));
+          treeEl.innerHTML = matches.map(cat => {
+            const catHit = cat.name.toLowerCase().includes(kw);
+            const groups = catHit ? cat.groups : cat.groups.filter(g => g.toLowerCase().includes(kw));
+            return renderCat(cat, searchOpen.has(cat.id), groups, kw);
+          }).join("");
+          return;
+        }
+        treeEl.innerHTML = CATS.map(cat => {
+          const open = openCat === cat.id;
+          return renderCat(cat, open, open ? cat.groups : [], "");
+        }).join("");
+      }
+
+      function paintSave() {
+        saveBtn.textContent = `收藏到「${selected.name}」`;
+      }
+
+      function paint() {
+        paintTree();
+        paintSave();
+      }
+
+      pop.addEventListener("click", e => {
+        const head = e.target.closest(".tree-cat-head");
+        if (head) {
+          const id = head.dataset.cat;
+          if (query.trim()) {
+            if (searchOpen.has(id)) searchOpen.delete(id);
+            else searchOpen.add(id);
+          } else {
+            openCat = openCat === id ? "" : id;
+          }
+          paintTree();
+          return;
+        }
+        const group = e.target.closest("[data-group]");
+        if (group) {
+          const cat = catById(group.dataset.cat);
+          if (!cat) return;
+          selected = { catId: cat.id, cat: cat.name, name: group.dataset.group };
+          paint();
+        }
+      });
+
+      searchEl.addEventListener("input", () => {
+        query = searchEl.value;
+        searchOpen = new Set();
+        clearEl.hidden = !query;
+        paintTree();
+      });
+
+      clearEl.addEventListener("click", () => {
+        searchEl.value = "";
+        query = "";
+        searchOpen = new Set();
+        clearEl.hidden = true;
+        paint();
+        searchEl.focus();
+      });
+
+      saveBtn.addEventListener("click", () => {
+        if (saveBtn.classList.contains("done")) return;
+        saveBtn.classList.add("done");
+        saveBtn.textContent = "已收藏 ✓";
+        clearTimeout(saveBtn._t);
+        saveBtn._t = setTimeout(() => {
+          saveBtn.classList.remove("done");
+          paintSave();
+        }, 1400);
+      });
+
+      /* 链接编辑：平时只是小字 + 小铅笔；点击后原地变成细下划线输入 */
+      function startEdit() {
+        urlInput.value = urlText.textContent.trim();
+        urlWrap.classList.add("editing");
+        setTimeout(() => {
+          urlInput.focus();
+          urlInput.select();
+        }, 20);
+      }
+      function finishEdit() {
+        const val = urlInput.value.trim();
+        if (val) urlText.textContent = val;
+        urlWrap.classList.remove("editing");
+      }
+      pop.querySelector(".url-edit-btn").addEventListener("click", startEdit);
+      urlText.addEventListener("click", startEdit);
+      pop.querySelector(".url-ok").addEventListener("click", finishEdit);
+      urlInput.addEventListener("keydown", e => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          finishEdit();
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          urlWrap.classList.remove("editing");
+        }
+      });
+      urlInput.addEventListener("blur", () => {
+        if (urlWrap.classList.contains("editing")) finishEdit();
+      });
+
+      paint();
+    }
+  </script>
+</body>
+
+</html>

@@ -14,6 +14,7 @@
 | `quick-save-popup-many-options.html` | 快捷收藏弹窗：分类和分组很多时的极简搜索 / 分步选择 / 双下拉 3 方案可交互预览 |
 | `quick-save-popup-10-options.html` | 快捷收藏弹窗：多分类分组场景下 10 种不同交互方向可交互预览 |
 | `quick-save-popup-option3-full.html` | 方案 03 分类手风琴 / 文件夹树 · 完整可交互预览（含状态切换） |
+| `quick-save-popup-accordion-5-options.html` | 方案 03 手风琴 UI 5 版视觉设计（含低调链接编辑） |
 | `option3-fullscreen.html` | 主页顶部布局方案 03 全屏可交互预览 |
 | `option3-variants.html` | 方案 03 延伸：时钟右侧日期 10 版变体 |
 | `ui-layout-options.html` | 主页顶部布局：日历与搜索栏 10 方案 |
