@@ -268,6 +268,7 @@
     .tree {
       flex: 1; min-height: 0; overflow: auto;
       padding: 0 10px 6px; scrollbar-width: thin;
+      scroll-padding-top: 44px;
     }
 
     /* 无分隔线：靠留白分隔分类 */
@@ -283,12 +284,17 @@
     }
     .tree-cat-head:hover { background: #f6f9fd; }
 
-    /* 展开的分类：用浅蓝背景明确表示“已打开” */
+    /* 展开的分类：浅蓝背景表示“已打开”，滚动分组时标题行吸顶冻结 */
     .tree-cat.open > .tree-cat-head {
-      background: rgba(37, 99, 235, .075);
+      position: sticky;
+      top: 0;
+      z-index: 4;
+      background: #eaf2ff;
       color: var(--ink);
       font-weight: 600;
+      box-shadow: 0 1px 0 rgba(37, 99, 235, .07);
     }
+    .tree-cat.open > .tree-cat-head:hover { background: #e5efff; }
     .tree-cat-head.on .t-name { color: var(--ink); }
 
     .t-chev {
@@ -387,12 +393,14 @@
     <p>
       上方「名称 / 图标 / 链接」编辑区重新分块，让它和下方的搜索、分类树有明确视觉边界；
       下方统一为：<b>分类之间纯留白无线条</b>、<b>所有分类默认折叠</b>、点击展开后用<b>浅蓝底色</b>表示当前打开的分类。
-      5 版均可点击分类展开、选择分组、搜索与保存。
+      展开的分类在滚动分组时标题行会<b>吸顶冻结</b>，始终能看出当前分组属于哪个分类；直到下一分类把标题顶出。
+      5 版均可点击分类展开后滚动体验、选择分组、搜索与保存。
     </p>
     <div class="tips">
       <span class="tip"><i></i>5 种顶部编辑块</span>
       <span class="tip"><i></i>分类默认全部折叠</span>
       <span class="tip"><i></i>展开用浅蓝底色</span>
+      <span class="tip"><i></i>展开标题滚动吸顶</span>
       <span class="tip"><i></i>分类间纯留白</span>
       <span class="tip"><i></i>点击可交互</span>
     </div>
@@ -402,7 +410,7 @@
 
   <script>
     const CATS = [
-      { id: "daily", name: "日常", groups: ["常用入口", "阅读资讯", "效率工具", "稍后再看", "邮件与日历"] },
+      { id: "daily", name: "日常", groups: ["常用入口", "阅读资讯", "效率工具", "稍后再看", "邮件与日历", "截图与录屏", "备忘", "生活服务"] },
       { id: "work", name: "工作", groups: ["富途系统", "测试环境", "文档协作", "监控告警"] },
       { id: "study", name: "学习", groups: ["在线课程", "前端文档", "算法练习"] },
       { id: "design", name: "设计", groups: ["设计系统", "配色工具", "图标素材"] },
