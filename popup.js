@@ -21,12 +21,7 @@
 
   const nameInput = $("nameInput");
   const iconPrev = $("iconPrev");
-  const urlWrap = $("urlWrap");
-  const urlLine = $("urlLine");
-  const urlText = $("urlText");
-  const urlEditBtn = $("urlEditBtn");
   const urlInput = $("urlInput");
-  const urlOk = $("urlOk");
   const urlErr = $("urlErr");
   const iconMenu = $("iconMenu");
   const iconFile = $("iconFile");
@@ -66,14 +61,18 @@
     if (text) toastTimer = setTimeout(() => { toastEl.hidden = true; }, 1700);
   }
   function showUrlErr(text) {
-    if (!urlErr) return;
-    urlErr.textContent = text || "";
-    urlErr.hidden = !text;
+    if (urlErr) {
+      urlErr.textContent = text || "";
+      urlErr.hidden = !text;
+    }
+    if (urlInput) urlInput.classList.toggle("invalid", !!text);
   }
   function hideUrlErr() {
-    if (!urlErr) return;
-    urlErr.textContent = "";
-    urlErr.hidden = true;
+    if (urlErr) {
+      urlErr.textContent = "";
+      urlErr.hidden = true;
+    }
+    if (urlInput) urlInput.classList.remove("invalid");
   }
   function normalizeLinkUrl(raw) {
     const s = String(raw || "").trim();
@@ -311,7 +310,7 @@
     const httpUrl = toHttpUrl(linkValue);
     if (!httpUrl) {
       showToast("请先填写有效链接", "err");
-      startEditLink();
+      urlInput.focus();
       return;
     }
     if (typeof SiteIcon === "undefined") {
@@ -388,57 +387,6 @@
     suppressed = true;
     renderIconPreview();
     showToast("已清除图标");
-  }
-
-  /* ---------------- 链接低调编辑 ---------------- */
-  function updateLinkText() {
-    if (!urlText) return;
-    const val = String(linkValue || "").trim();
-    if (val) {
-      urlText.textContent = val;
-      urlText.classList.remove("empty");
-      urlText.title = "点击编辑链接";
-    } else {
-      urlText.textContent = "未填写链接，点此编辑";
-      urlText.classList.add("empty");
-      urlText.title = "点击填写链接";
-    }
-  }
-
-  function startEditLink() {
-    iconMenu.hidden = true;
-    hideUrlErr();
-    if (urlWrap.classList.contains("editing")) {
-      urlInput.focus();
-      urlInput.select();
-      return;
-    }
-    urlInput.value = linkValue;
-    urlWrap.classList.add("editing");
-    setTimeout(() => {
-      urlInput.focus();
-      urlInput.select();
-    }, 20);
-  }
-
-  function finishEditLink(commit) {
-    if (!urlWrap.classList.contains("editing")) return;
-    if (commit === false) {
-      urlWrap.classList.remove("editing");
-      hideUrlErr();
-      return;
-    }
-    const prev = linkValue;
-    const val = urlInput.value.trim();
-    linkValue = (val && val !== "#") ? val : "";
-    updateLinkText();
-    urlWrap.classList.remove("editing");
-    hideUrlErr();
-    if (comparableUrl(prev) !== comparableUrl(linkValue)) {
-      updateDuplicateNote();
-      if (!icon) renderIconPreview();
-      scheduleAutoForUrl();
-    }
   }
 
   function scheduleAutoForUrl() {
@@ -671,7 +619,8 @@
     const tabTitle = tab && tab.title ? String(tab.title) : "";
     tabUrl = rawUrl;
     linkValue = rawUrl;
-    updateLinkText();
+    urlInput.value = rawUrl;
+    hideUrlErr();
 
     let fallbackTitle = tabTitle;
     if (!fallbackTitle && rawUrl) {
@@ -729,27 +678,13 @@
     });
     iconFile.addEventListener("change", onIconFileChange);
 
-    /* 链接低调编辑 */
-    urlEditBtn.addEventListener("click", e => {
-      e.stopPropagation();
-      startEditLink();
+    urlInput.addEventListener("input", () => {
+      linkValue = urlInput.value.trim();
+      hideUrlErr();
+      updateDuplicateNote();
+      if (!icon) renderIconPreview();
+      scheduleAutoForUrl();
     });
-    urlText.addEventListener("click", startEditLink);
-    urlOk.addEventListener("click", () => finishEditLink(true));
-    urlInput.addEventListener("keydown", e => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        finishEditLink(true);
-      } else if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        finishEditLink(false);
-      }
-    });
-    urlInput.addEventListener("blur", () => {
-      if (urlWrap.classList.contains("editing")) finishEditLink(true);
-    });
-    urlInput.addEventListener("input", () => hideUrlErr());
 
     nameInput.addEventListener("input", () => {
       nameEdited = true;
@@ -870,11 +805,6 @@
           iconMenu.hidden = true;
           return;
         }
-        if (urlWrap.classList.contains("editing")) {
-          e.preventDefault();
-          finishEditLink(false);
-          return;
-        }
         if (newGroupCat) {
           e.preventDefault();
           newGroupCat = "";
@@ -893,7 +823,7 @@
       const t = e.target;
       if (!t) return;
       if (/^(?:BUTTON|SELECT|TEXTAREA)$/.test(t.tagName || "")) return;
-      if (t.id === "urlInput" || t.id === "newGroupInput" || t.id === "searchInput") return;
+      if (t.id === "newGroupInput" || t.id === "searchInput") return;
       e.preventDefault();
       if (!saveBtn.disabled) saveBtn.click();
     });
@@ -902,14 +832,14 @@
   /* ---------------- 保存 ---------------- */
   async function saveLink() {
     if (saved) return;
-    if (urlWrap.classList.contains("editing")) finishEditLink(true);
     hideUrlErr();
 
-    const rawUrl = String(linkValue || "").trim();
+    linkValue = urlInput.value.trim();
+    const rawUrl = linkValue;
     const url = normalizeLinkUrl(rawUrl);
     if (!rawUrl || !url) {
-      startEditLink();
       showUrlErr("请填写链接");
+      urlInput.focus();
       return;
     }
     if (!selected.catId || !selected.groupId) {

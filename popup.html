@@ -4,40 +4,28 @@
 <head>
   <meta charset="UTF-8" />
   <title>快捷收藏 · My Tab</title>
-  <link rel="stylesheet" href="popup.css?v=2026123020" />
+  <link rel="stylesheet" href="popup.css?v=2026123021" />
 </head>
 
 <body>
   <div class="shell">
-    <header class="topbar">
-      <div class="brand">
-        <img src="icons/icon48.png" alt="" aria-hidden="true" />
-        <b>快捷收藏</b>
-      </div>
-    </header>
-
-    <div class="preview">
-      <button class="pv-ico" id="iconPrev" type="button" title="更换图标">链</button>
-      <div class="pv-main">
-        <input class="name-input" id="nameInput" type="text" spellcheck="false" autocomplete="off"
-          placeholder="自动获取网页标题，也可手动填写" />
-        <div class="url-wrap" id="urlWrap">
-          <div class="url-line" id="urlLine">
-            <span class="url-text" id="urlText" title="点击编辑链接"></span>
-            <button class="url-edit-btn" id="urlEditBtn" type="button" title="编辑链接" aria-label="编辑链接">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                stroke-linecap="round" stroke-linejoin="round">
-                <path d="M4 20h4l10-10-4-4L4 16v4z" />
-              </svg>
-            </button>
-          </div>
-          <div class="url-editbox" id="urlEditBox">
-            <input id="urlInput" type="text" spellcheck="false" autocomplete="off" placeholder="https://…" />
-            <button class="url-ok" id="urlOk" type="button">完成</button>
-          </div>
-          <span class="url-err" id="urlErr" hidden></span>
+    <div class="compose">
+      <div class="field">
+        <label class="field-label" for="nameInput">名称</label>
+        <div class="name-row">
+          <button class="pv-ico" id="iconPrev" type="button" title="更换图标">链</button>
+          <input class="input name-input" id="nameInput" type="text" spellcheck="false" autocomplete="off"
+            placeholder="自动获取网页标题，也可编辑" />
         </div>
       </div>
+
+      <div class="field">
+        <label class="field-label" for="urlInput">链接</label>
+        <input class="input url-input" id="urlInput" type="text" spellcheck="false" autocomplete="off"
+          placeholder="https://…（必填）" />
+        <span class="field-err" id="urlErr" hidden></span>
+      </div>
+
       <div class="icon-menu" id="iconMenu" hidden>
         <button type="button" data-act="pick">上传自定义图标</button>
         <button type="button" data-act="fetch">重新获取图标</button>
@@ -75,7 +63,7 @@
   <script src="store.js?v=2026123017"></script>
   <script src="linkMeta.js?v=2026123017"></script>
   <script src="favicon.js?v=2026123017"></script>
-  <script src="popup.js?v=2026123020"></script>
+  <script src="popup.js?v=2026123021"></script>
 </body>
 
 </html>
