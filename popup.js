@@ -44,6 +44,7 @@
   let autoName = "";
   let nameEdited = false;
   let tabUrl = "";
+  let activeTab = null;
   let linkValue = "";
   let selected = { catId: "", catName: "", groupId: "", groupName: "" };
   let openCat = "";
@@ -259,15 +260,11 @@
     return true;
   }
 
-  async function encodeTabFavicon(favUrl) {
-    const raw = String(favUrl || "").trim();
-    if (!raw) return "";
-    if (/^data:image\//i.test(raw)) return Store.normalizeIcon(raw);
-    if (!/^https?:\/\//i.test(raw)) return "";
+  async function encodeImageUrl(url) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 2500);
     try {
-      const res = await fetch(raw, { credentials: "include", signal: ctrl.signal });
+      const res = await fetch(url, { credentials: "include", cache: "force-cache", signal: ctrl.signal });
       if (!res.ok) return "";
       const blob = await res.blob();
       if (!blob || !blob.size || blob.size > 1024 * 1024) return "";
@@ -278,6 +275,34 @@
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  /* 使用浏览器本地 favicon 缓存（页面已经加载到的图标），不重新请求目标站点 */
+  async function fetchChromeFavicon(pageUrl) {
+    try {
+      if (typeof chrome === "undefined" || !chrome.runtime || !chrome.runtime.getURL) return "";
+      const u = new URL(chrome.runtime.getURL("/_favicon/"));
+      u.searchParams.set("pageUrl", pageUrl);
+      u.searchParams.set("size", "64");
+      return await encodeImageUrl(u.href);
+    } catch (e) {
+      return "";
+    }
+  }
+
+  /* 优先取当前标签页已加载的 favIconUrl；再退到浏览器 favicon 缓存 */
+  async function getTabFavicon(tab, pageUrl) {
+    const raw = String((tab && tab.favIconUrl) || "").trim();
+    if (raw) {
+      if (/^data:image\//i.test(raw)) {
+        const ok = Store.normalizeIcon(raw);
+        if (ok) return ok;
+      } else if (/^(?:https?:|chrome-extension:)/i.test(raw)) {
+        const data = await encodeImageUrl(raw);
+        if (data) return data;
+      }
+    }
+    return await fetchChromeFavicon(pageUrl);
   }
 
   async function fetchIconManually() {
@@ -299,6 +324,18 @@
       const isTab = comparableUrl(httpUrl) === comparableUrl(tabUrl);
       let info;
       if (isTab) {
+        if (activeTab) {
+          const cached = await getTabFavicon(activeTab, httpUrl);
+          if (my !== seq) return;
+          if (cached) {
+            icon = cached;
+            source = "auto";
+            suppressed = false;
+            renderIconPreview();
+            showToast("已使用当前标签页已加载的图标", "ok");
+            return;
+          }
+        }
         info = SiteIcon.canFetch()
           ? await SiteIcon.refreshInfo(httpUrl)
           : await SiteIcon.refreshTabInfo(httpUrl);
@@ -630,6 +667,7 @@
 
   /* ---------------- 当前标签页 ---------------- */
   async function applyCurrentTab(tab, prefs) {
+    activeTab = tab || null;
     const rawUrl = tab && tab.url ? String(tab.url) : "";
     const tabTitle = tab && tab.title ? String(tab.title) : "";
     tabUrl = rawUrl;
@@ -657,8 +695,7 @@
     if (!httpUrl) return;
 
     const my = ++seq;
-    let data = "";
-    if (tab.favIconUrl) data = await encodeTabFavicon(tab.favIconUrl);
+    const data = await getTabFavicon(tab, httpUrl);
     if (my !== seq) return;
     if (data) {
       icon = data;
