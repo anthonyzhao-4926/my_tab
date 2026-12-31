@@ -275,6 +275,44 @@
     }
   }
 
+  function encodeImageElement(url) {
+    return new Promise(resolve => {
+      const img = new Image();
+      const timer = setTimeout(() => {
+        try { img.src = ""; } catch (e) { }
+        resolve("");
+      }, 2500);
+      img.onload = () => {
+        clearTimeout(timer);
+        try {
+          const w = img.naturalWidth || img.width || 32;
+          const h = img.naturalHeight || img.height || 32;
+          const scale = Math.min(1, 64 / Math.max(w, h));
+          const cw = Math.max(1, Math.round(w * scale));
+          const ch = Math.max(1, Math.round(h * scale));
+          const cv = document.createElement("canvas");
+          cv.width = cw;
+          cv.height = ch;
+          const ctx = cv.getContext("2d");
+          if (!ctx) { resolve(""); return; }
+          ctx.clearRect(0, 0, cw, ch);
+          ctx.imageSmoothingEnabled = true;
+          if ("imageSmoothingQuality" in ctx) ctx.imageSmoothingQuality = "high";
+          ctx.drawImage(img, 0, 0, cw, ch);
+          const data = cv.toDataURL("image/png");
+          resolve(/^data:image\/png;base64,/i.test(data) ? data : "");
+        } catch (e) {
+          resolve("");
+        }
+      };
+      img.onerror = () => {
+        clearTimeout(timer);
+        resolve("");
+      };
+      img.src = url;
+    });
+  }
+
   /* 使用浏览器本地 favicon 缓存（页面已经加载到的图标），不重新请求目标站点 */
   async function fetchChromeFavicon(pageUrl) {
     try {
@@ -282,7 +320,11 @@
       const u = new URL(chrome.runtime.getURL("/_favicon/"));
       u.searchParams.set("pageUrl", pageUrl);
       u.searchParams.set("size", "64");
-      return await encodeImageUrl(u.href);
+      const href = u.href;
+      let data = await encodeImageUrl(href);
+      if (data) return data;
+      /* 某些 Chrome 版本不允许 fetch 内部 favicon 页面，改用图片加载 + canvas 编码 */
+      return await encodeImageElement(href);
     } catch (e) {
       return "";
     }
@@ -654,7 +696,9 @@
     }
 
     try {
-      const info = await SiteIcon.fetchTabInfo(httpUrl);
+      const info = SiteIcon.canFetch()
+        ? await SiteIcon.fetchInfo(httpUrl)
+        : await SiteIcon.fetchTabInfo(httpUrl);
       if (my !== seq) return;
       applyInfo(info, { auto: true, notify: false });
     } catch (e) { /* 忽略 */ }
@@ -933,6 +977,10 @@
     if (!storeReady) {
       saveBtn.disabled = true;
       return;
+    }
+    /* 查询可选网页权限状态，确保已授权时可直接走站点读取图标 / 标题 */
+    if (typeof LinkMeta !== "undefined" && typeof LinkMeta.init === "function") {
+      try { await LinkMeta.init(); } catch (e) { }
     }
     const tab = await queryActiveTab();
     await applyCurrentTab(tab, prefs);
