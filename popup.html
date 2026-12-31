@@ -4,87 +4,79 @@
 <head>
   <meta charset="UTF-8" />
   <title>快捷收藏 · My Tab</title>
-  <link rel="stylesheet" href="popup.css?v=2026123017" />
+  <link rel="stylesheet" href="popup.css?v=2026123018" />
 </head>
 
 <body>
-  <header class="hd">
-    <img class="logo" src="icons/icon48.png" alt="" aria-hidden="true" />
-    <div class="hdtext">
-      <b>快捷收藏</b>
-      <span>把当前标签页加入 My Tab</span>
-    </div>
-    <button type="button" class="hbtn" id="openMyTab" title="打开 My Tab">打开</button>
-  </header>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <img src="icons/icon48.png" alt="" aria-hidden="true" />
+        <b>快捷收藏</b>
+      </div>
+      <button class="ghost" id="openMyTab" type="button" title="打开 My Tab">打开 My Tab</button>
+    </header>
 
-  <main class="main">
+    <div class="preview">
+      <button class="pv-ico" id="iconPrev" type="button" title="更换图标">链</button>
+      <div class="pv-main">
+        <input class="name-input" id="nameInput" type="text" spellcheck="false" autocomplete="off"
+          placeholder="自动获取网页标题，也可手动填写" />
+        <div class="url-wrap" id="urlWrap">
+          <div class="url-line" id="urlLine">
+            <span class="url-text" id="urlText" title="点击编辑链接"></span>
+            <button class="url-edit-btn" id="urlEditBtn" type="button" title="编辑链接" aria-label="编辑链接">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 20h4l10-10-4-4L4 16v4z" />
+              </svg>
+            </button>
+          </div>
+          <div class="url-editbox" id="urlEditBox">
+            <input id="urlInput" type="text" spellcheck="false" autocomplete="off" placeholder="https://…" />
+            <button class="url-ok" id="urlOk" type="button">完成</button>
+          </div>
+          <span class="url-err" id="urlErr" hidden></span>
+        </div>
+      </div>
+      <div class="icon-menu" id="iconMenu" hidden>
+        <button type="button" data-act="pick">上传自定义图标</button>
+        <button type="button" data-act="fetch">重新获取图标</button>
+        <button type="button" data-act="clear" class="danger">清除图标</button>
+      </div>
+      <input type="file" id="iconFile" hidden
+        accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/x-icon,image/vnd.microsoft.icon,.ico,.png,.jpg,.jpeg,.webp,.gif,.svg" />
+    </div>
+
     <div class="dupnote" id="dupNote" hidden></div>
 
-    <div class="fld">
-      <label for="urlInput">链接<span class="req">*</span></label>
-      <input id="urlInput" type="text" spellcheck="false" autocomplete="off"
-        placeholder="https://…" />
-      <span class="err" id="urlErr" hidden></span>
-    </div>
-
-    <div class="fld">
-      <label for="nameInput">名称</label>
-      <input id="nameInput" type="text" spellcheck="false" autocomplete="off"
-        placeholder="自动获取网页标题，也可手动填写" />
-    </div>
-
-    <div class="fld">
-      <label>图标</label>
-      <div class="iconrow">
-        <span class="iconprev" id="iconPrev" aria-hidden="true"></span>
-        <div class="iconmeta">
-          <span class="iconstatus" id="iconStatus">正在获取图标和名称…</span>
-          <div class="iconacts">
-            <button type="button" class="mini" id="fetchIconBtn">获取图标</button>
-            <button type="button" class="mini" id="pickIconBtn">上传图标</button>
-            <button type="button" class="mini quiet" id="clearIconBtn" hidden>清除</button>
-          </div>
-        </div>
-        <input type="file" id="iconFile"
-          accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/x-icon,image/vnd.microsoft.icon,.ico,.png,.jpg,.jpeg,.webp,.gif,.svg"
-          hidden />
+    <div class="search-wrap">
+      <div class="search-input">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="6.5" />
+          <path d="m16 16 4 4" />
+        </svg>
+        <input id="searchInput" type="text" placeholder="搜索分类或分组" autocomplete="off" />
+        <button class="search-clear" id="searchClear" type="button" title="清空" hidden>✕</button>
       </div>
     </div>
 
-    <div class="target">
-      <div class="fld">
-        <label for="catSel">分类</label>
-        <select id="catSel"></select>
-      </div>
-      <div class="fld">
-        <div class="labelrow">
-          <label for="groupSel">分组</label>
-          <button type="button" class="linkbtn" id="newGroupBtn">＋ 新建</button>
-        </div>
-        <select id="groupSel"></select>
-      </div>
+    <div class="tree" id="tree" role="tree" aria-label="分类与分组"></div>
+
+    <div class="save-wrap">
+      <button class="save" id="saveBtn" type="button">收藏</button>
     </div>
 
-    <div class="newgroup" id="newGroupRow" hidden>
-      <input id="newGroupInput" type="text" maxlength="20" placeholder="新分组名称" autocomplete="off" />
-      <button type="button" class="mini primary" id="newGroupOk">确定</button>
-      <button type="button" class="mini quiet" id="newGroupCancel">取消</button>
-    </div>
-
-    <div class="msg" id="msg" hidden></div>
-  </main>
-
-  <footer class="ft">
-    <span class="tip">Enter 快速保存</span>
-    <button type="button" class="save" id="saveBtn">收藏</button>
-  </footer>
+    <div class="toast" id="toast" hidden></div>
+  </div>
 
   <script src="bridge.js?v=2026123017"></script>
   <script src="data.js?v=2026121010"></script>
   <script src="store.js?v=2026123017"></script>
   <script src="linkMeta.js?v=2026123017"></script>
   <script src="favicon.js?v=2026123017"></script>
-  <script src="popup.js?v=2026123017"></script>
+  <script src="popup.js?v=2026123018"></script>
 </body>
 
 </html>
