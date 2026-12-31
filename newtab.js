@@ -4280,6 +4280,17 @@ function afterMergeRender() {
    避免两边同时读写同一个数据文件，导致自动同步用旧数据覆盖远端 */
 let manualFsBusy = false;
 
+/* 多个新标签页 / 窗口可能同时自动同步，用 Web Locks 串行化飞书文件读写，
+   避免旧页面先读远端、后上传，把新页面刚写入的删除标记再覆盖掉 */
+const FEISHU_SYNC_LOCK = "mytab-feishu-sync";
+function withFeishuLock(fn) {
+  if (typeof navigator !== "undefined" && navigator.locks &&
+      typeof navigator.locks.request === "function") {
+    return navigator.locks.request(FEISHU_SYNC_LOCK, () => fn());
+  }
+  return Promise.resolve().then(fn);
+}
+
 async function withFsBusy(fn) {
   fsBtns.forEach(b => { b.disabled = true; });
   manualFsBusy = true;
@@ -4288,7 +4299,7 @@ async function withFsBusy(fn) {
   try {
     /* 等待进行中的自动同步结束，避免两个写回请求并发 */
     if (autoSyncPromise) { try { await autoSyncPromise; } catch (e) { /* 已内部处理 */ } }
-    await fn();
+    await withFeishuLock(() => fn());
   } catch (err) {
     setFsStatus(fsErrorText(err), "err", fsErrorLinks(err));
     toast("飞书请求失败");
@@ -4336,8 +4347,6 @@ async function pushLocalData(cfg) {
   const out = await Feishu.uploadDataFile(cfg, json);
   await Feishu.save(cfg);
   markFsSynced();
-  /* 清理结果已写回远端，抑制表可以清空 */
-  Store.clearPurged();
   lastPushedJSON = json;
   return out;
 }
@@ -4395,8 +4404,6 @@ fsSyncBtn.onclick = () => withFsBusy(async () => {
   }
   await Feishu.save(cfg);
   markFsSynced();
-  /* 清理结果已写回远端，抑制表可以清空 */
-  Store.clearPurged();
   lastPushedJSON = mergedJSON;
 
   try {
@@ -4490,7 +4497,8 @@ function scheduleAutoSync() {
    绝不拿本地数据直接覆盖远端；远端读取失败或内容不合法时跳过本轮。 */
 function runAutoSync() {
   if (autoSyncPromise) return autoSyncPromise;
-  autoSyncPromise = doAutoSync().finally(() => { autoSyncPromise = null; });
+  autoSyncPromise = withFeishuLock(() => doAutoSync())
+    .finally(() => { autoSyncPromise = null; });
   return autoSyncPromise;
 }
 
@@ -4536,8 +4544,6 @@ async function doAutoSync() {
     if (json === lastPushedJSON) return;
     await Feishu.uploadDataFile(cfg, json);
     markFsSynced();
-    /* 清理结果已写回远端，抑制表可以清空 */
-    Store.clearPurged();
     lastPushedJSON = json;
     if (found && found.file) {
       try {
@@ -5058,11 +5064,12 @@ function readQuickState() {
 
 function clearQuickPendingSync(scheduleSync) {
   const q = readQuickState();
-  if (q && q.pendingSync) {
+  const hadPending = !!(q && q.pendingSync);
+  if (hadPending) {
     q.pendingSync = false;
     try { Bridge.set(QUICK_KEY, JSON.stringify(q)); } catch (e) { }
   }
-  if (scheduleSync) scheduleAutoSync();
+  if (scheduleSync && hadPending) scheduleAutoSync();
 }
 
 function handleExternalDataUpdate() {
@@ -5082,7 +5089,7 @@ function bindExternalChangeSync() {
     }
     if (keys.includes(QUICK_KEY)) {
       const q = readQuickState();
-      if (q && q.pendingSync) clearQuickPendingSync(true);
+      if (q && q.pendingSync) handleExternalDataUpdate();
     }
   });
 }

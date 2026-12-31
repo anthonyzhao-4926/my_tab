@@ -120,8 +120,9 @@
     if (!isDeleted(entity)) entity.deletedAt = Number(at) || Date.now();
   }
 
-  /* 手动清理后的本地抑制表：清理过的 id 在同步写回成功前不再从远端并回来。
-     只存在本机，不写入导出 / 同步 payload；写回成功后由页面侧清空。 */
+  /* 彻底清理（手动清理软删数据）后的墓碑表：id → 时间戳。
+     它既是本机合并时的抑制表，也会随导出 / 同步 payload 一起保存，
+     这样其它设备或旧快照里仍存在的同 id 条目就不会被并集合并回来。 */
   function emptyPurged() {
     return { cats: {}, groups: {}, links: {}, inbox: {} };
   }
@@ -140,6 +141,24 @@
 
   function markPurged(purged, kind, id) {
     if (id) purged[kind][id] = Date.now();
+  }
+
+  /* 合并两端的彻底清理墓碑：任一端清理过就保留，时间取较早的一次 */
+  function mergePurged(a, b) {
+    const out = emptyPurged();
+    ["cats", "groups", "links", "inbox"].forEach(kind => {
+      const srcA = (a && a[kind]) || {};
+      const srcB = (b && b[kind]) || {};
+      Object.keys(srcA).forEach(id => {
+        if (id) out[kind][id] = Number(srcA[id]) || 1;
+      });
+      Object.keys(srcB).forEach(id => {
+        if (!id) return;
+        const t = Number(srcB[id]) || 1;
+        out[kind][id] = out[kind][id] ? Math.min(out[kind][id], t) : t;
+      });
+    });
+    return out;
   }
 
   /* 把本地刚清理掉的实体从远端副本中滤掉，避免同一次同步又被并回来 */
@@ -266,6 +285,17 @@
       }));
     });
     data.inbox.forEach(it => applyLegacy(it, legacy.inbox[it.id]));
+
+    /* 旧墓碑对应的实体如果本机已经物理删掉，转成 purged 墓碑继续随同步保留，
+       避免升级后远端旧数据把已删除条目重新并回来 */
+    const present = indexItems(data);
+    ["cats", "groups", "links", "inbox"].forEach(kind => {
+      Object.entries(legacy[kind] || {}).forEach(([id, at]) => {
+        if (id && !present[kind].has(id)) {
+          data.purged[kind][id] = Number(at) || Date.now();
+        }
+      });
+    });
 
     /* 父级删除时，子级也补上删除时间戳 */
     cascadeDeletedAt(data);
@@ -1182,12 +1212,14 @@
   }
 
   /* ---------------- 导出 / 导入 / 重置 ---------------- */
-  /* 导出 / 同步共用：软删项连同 deletedAt 一起保留，远端才能看到“已删除但未清理”的整项 */
+  /* 导出 / 同步共用：软删项连同 deletedAt 一起保留，远端才能看到“已删除但未清理”的整项；
+     彻底清理过的 id 墓碑也随同步 payload 保留，避免旧设备把已清理内容重新并回来 */
   function exportJSON() {
     return JSON.stringify({
       version: state.version,
       categories: state.categories,
-      inbox: state.inbox
+      inbox: state.inbox,
+      purged: state.purged
     }, null, 2);
   }
 
@@ -1474,47 +1506,6 @@
     return data;
   }
 
-  /* 本地软删、远端完全没有这一项（连软删记录都没有）：远端已清理，本地彻底删除。
-     若远端还引用它的子项（例如子项被移动出去过），保留软删标记，避免误判为丢失。 */
-  function dropRemoteCleaned(data, li, ri) {
-    data.categories = (data.categories || []).filter(cat => {
-      const l = li.cats.get(cat.id);
-      if (!l || !isDeleted(l)) return true;
-      if (ri.cats.has(cat.id)) return true;
-      let childOnRemote = false;
-      (l.columns || []).forEach(col => (col.groups || []).forEach(g => {
-        if (ri.groups.has(g.id)) childOnRemote = true;
-        (g.links || []).forEach(lk => { if (ri.links.has(lk.id)) childOnRemote = true; });
-      }));
-      return childOnRemote;
-    });
-
-    data.categories.forEach(cat => {
-      (cat.columns || []).forEach(col => {
-        col.groups = (col.groups || []).filter(g => {
-          const l = li.groups.get(g.id);
-          if (!l || !isDeleted(l)) return true;
-          if (ri.groups.has(g.id)) return true;
-          return (l.links || []).some(lk => ri.links.has(lk.id));
-        });
-        (col.groups || []).forEach(g => {
-          g.links = (g.links || []).filter(lk => {
-            const l = li.links.get(lk.id);
-            if (!l || !isDeleted(l)) return true;
-            return ri.links.has(lk.id);
-          });
-        });
-      });
-    });
-
-    data.inbox = (data.inbox || []).filter(it => {
-      const l = li.inbox.get(it.id);
-      if (!l || !isDeleted(l)) return true;
-      return ri.inbox.has(it.id);
-    });
-    return data;
-  }
-
   /* 统计可见内容数量，用于同步前后的对比提示 */
   function countAll(data) {
     let cats = 0, groups = 0, links = 0;
@@ -1608,15 +1599,10 @@
     return removed;
   }
 
-  /* 同步写回成功后调用：清理抑制表，本次清理不会再影响之后的合并 */
+  /* 清理墓碑现在会随同步数据长期保留（用于防止旧快照把已清理项并回来），
+     写回成功后不再清空；保留此函数仅兼容既有调用方。 */
   function clearPurged() {
-    if (!state || !state.purged) return;
-    const p = state.purged;
-    const has = ["cats", "groups", "links", "inbox"]
-      .some(k => Object.keys(p[k] || {}).length);
-    if (!has) return;
-    state.purged = emptyPurged();
-    commit();
+    return;
   }
 
   /* 同步只做并集：找出合并结果里缺失的实体（分类 / 分组 / 条目 / 收集箱）。
@@ -1661,10 +1647,12 @@
   /* 合并远程数据并落盘；prefer 决定同 id 冲突字段取哪边：
      "local"（默认）保留本地，"remote" 用远端覆盖；
      也可传 { cats, groups, links, inbox }（实体 id → "local" | "remote"）逐项指定。
-     软删规则（deletedAt 时间戳）优先于内容冲突：
+     软删规则（deletedAt 时间戳）与彻底清理墓碑（purged id）优先于内容冲突：
        1. 远端 deletedAt 非 0 → 采用远端，本地也标记删除；
        2. 远端未删、本地 deletedAt 非 0 → 采用本地，保持删除；
-       3. 远端完全没有这一项（连软删记录都没有）→ 远端已清理，本地彻底删除。
+       3. 任一端 purged 墓碑里有这个 id → 合并结果里彻底移除，并保留墓碑。
+     远端只是缺少某一项、但没有 purged 墓碑时，保留本地软删标记，避免旧快照被当成“远端已清理”
+     而丢失删除记录，随后又被其它旧数据并回来。
      软删数据不会因时间自动清理，只在用户点「清理软删数据」时彻底删除。
      远端结构不合法时抛错，不改动本地。 */
   function mergeRemote(remote, prefer) {
@@ -1676,13 +1664,16 @@
     const before = countAll(state);
 
     const li = indexItems(state);
-    /* 本地刚手动清理掉的项：先挡掉远端副本，避免同一次同步又被并回来 */
+    /* 两端的彻底清理墓碑都要生效：清理过的 id 不参与任何一边的并集 */
     const localPurged = normalizePurged(state.purged);
-    const pulled = filterPurged(cloneJSON(remote), localPurged);
+    const remotePurged = normalizePurged(remote.purged);
+    const mergedPurged = mergePurged(localPurged, remotePurged);
+    const pulled = filterPurged(cloneJSON(remote), mergedPurged);
+    const localBase = filterPurged(cloneJSON(state), mergedPurged);
     const ri = indexItems(pulled);
     const legacy = readLegacyTombstones(pulled.tombstones);
 
-    let merged = mergeStates(state, pulled, side);
+    let merged = mergeStates(localBase, pulled, side);
     if (perItem) merged = applySides(merged, pulled, prefer);
 
     /* 1) / 2) 合并两端删除状态：任一端删除都算删除 */
@@ -1690,11 +1681,14 @@
     cascadeDeletedAt(merged);
     /* 记录本轮判定为删除的实体（含父级连带），硬删时不误报丢失 */
     const skip = deletedIds(merged);
-    /* 3) 远端已彻底清理的本地软删项：本地也彻底删除 */
-    dropRemoteCleaned(merged, li, ri);
+    /* 3) 彻底清理墓碑里的 id 也从合并结果中移除，并计入预期删除 */
+    ["cats", "groups", "links", "inbox"].forEach(kind => {
+      Object.keys(mergedPurged[kind] || {}).forEach(id => skip[kind].add(id));
+    });
+    filterPurged(merged, mergedPurged);
 
-    /* 清理抑制表只属于本机，继续保留到同步写回成功 */
-    merged.purged = localPurged;
+    /* 清理墓碑随数据一起同步，不能只保留本机这一份 */
+    merged.purged = mergedPurged;
     merged = normalize(merged);
 
     /* 硬校验：合并结果缺少任何一方的内容就中止，不落盘也不写回。
