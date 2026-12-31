@@ -313,6 +313,52 @@
     });
   }
 
+  /* 判断图标是否有可见内容：空白 / 全透明 / 纯白图片视为不可用，需回退到请求链接 */
+  function isIconUsable(data) {
+    return new Promise(resolve => {
+      if (!data) { resolve(false); return; }
+      const img = new Image();
+      const timer = setTimeout(() => {
+        try { img.src = ""; } catch (e) { }
+        resolve(false);
+      }, 1500);
+      img.onload = () => {
+        clearTimeout(timer);
+        try {
+          const w = img.naturalWidth || img.width;
+          const h = img.naturalHeight || img.height;
+          if (!w || !h) { resolve(false); return; }
+          const cw = Math.min(32, w);
+          const ch = Math.min(32, h);
+          const cv = document.createElement("canvas");
+          cv.width = cw;
+          cv.height = ch;
+          const ctx = cv.getContext("2d");
+          if (!ctx) { resolve(false); return; }
+          ctx.clearRect(0, 0, cw, ch);
+          ctx.drawImage(img, 0, 0, cw, ch);
+          const px = ctx.getImageData(0, 0, cw, ch).data;
+          let visible = false;
+          for (let i = 0; i < px.length; i += 4) {
+            const r = px[i], g = px[i + 1], b = px[i + 2], a = px[i + 3];
+            if (a > 16 && (r < 245 || g < 245 || b < 245)) {
+              visible = true;
+              break;
+            }
+          }
+          resolve(visible);
+        } catch (e) {
+          resolve(false);
+        }
+      };
+      img.onerror = () => {
+        clearTimeout(timer);
+        resolve(false);
+      };
+      img.src = data;
+    });
+  }
+
   /* 使用浏览器本地 favicon 缓存（页面已经加载到的图标），不重新请求目标站点 */
   async function fetchChromeFavicon(pageUrl) {
     try {
@@ -366,8 +412,9 @@
       if (isTab) {
         if (activeTab) {
           const cached = await getTabFavicon(activeTab, httpUrl);
+          const usable = cached ? await isIconUsable(cached) : false;
           if (my !== seq) return;
-          if (cached) {
+          if (usable) {
             icon = cached;
             source = "auto";
             suppressed = false;
@@ -376,9 +423,16 @@
             return;
           }
         }
+        /* 浏览器标签页图标拿不到或无效时，改为向链接发请求获取图标 */
         info = SiteIcon.canFetch()
           ? await SiteIcon.refreshInfo(httpUrl)
           : await SiteIcon.refreshTabInfo(httpUrl);
+        if (my !== seq) return;
+        if ((!info || !info.icon) && !SiteIcon.canFetch()) {
+          const granted = await SiteIcon.ensurePermission();
+          if (my !== seq) return;
+          if (granted) info = await SiteIcon.refreshInfo(httpUrl);
+        }
       } else {
         const granted = await SiteIcon.ensurePermission();
         if (my !== seq) return;
@@ -686,8 +740,9 @@
 
     const my = ++seq;
     const data = await getTabFavicon(tab, httpUrl);
+    const usable = data ? await isIconUsable(data) : false;
     if (my !== seq) return;
-    if (data) {
+    if (usable) {
       icon = data;
       source = "auto";
       suppressed = false;
@@ -695,6 +750,7 @@
       return;
     }
 
+    /* 浏览器标签页图标拿不到或无效：改为向链接发请求获取图标与标题 */
     try {
       const info = SiteIcon.canFetch()
         ? await SiteIcon.fetchInfo(httpUrl)
