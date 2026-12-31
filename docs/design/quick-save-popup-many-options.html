@@ -1,0 +1,2113 @@
+<!doctype html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>快捷收藏弹窗 · 分类分组建很多时 3 方案</title>
+  <style>
+    :root {
+      --ink: #182433;
+      --ink-2: #5d6b7c;
+      --ink-3: #95a3b4;
+      --line: rgba(24, 44, 74, .1);
+      --soft: rgba(37, 99, 235, .06);
+      --accent: #2563eb;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+        "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(900px 520px at 0% 0%, #e4edfb 0%, rgba(228, 237, 251, 0) 60%),
+        radial-gradient(900px 540px at 100% 0%, #efeafb 0%, rgba(239, 234, 251, 0) 54%),
+        #edf2f8;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+      padding-bottom: 60px;
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    .page-head {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 38px 28px 20px;
+    }
+
+    .kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      color: var(--ink-3);
+      font-size: 10px;
+      font-weight: 650;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    .kicker::before {
+      content: "";
+      width: 18px;
+      height: 1px;
+      background: rgba(24, 44, 74, .25);
+    }
+
+    .page-head h1 {
+      margin: 0 0 10px;
+      font-size: 27px;
+      letter-spacing: -.025em;
+      line-height: 1.25;
+    }
+
+    .page-head p {
+      margin: 0;
+      max-width: 900px;
+      color: var(--ink-2);
+      font-size: 12.5px;
+      line-height: 1.85;
+    }
+
+    .page-head p b {
+      color: var(--ink);
+      font-weight: 650;
+    }
+
+    .tips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 15px;
+    }
+
+    .tip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border: 1px solid rgba(24, 44, 74, .08);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .58);
+      color: var(--ink-2);
+      font-size: 11px;
+      line-height: 1.2;
+    }
+
+    .tip i {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex: none;
+    }
+
+    .grid {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 12px 28px 0;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 22px;
+      align-items: start;
+    }
+
+    @media (max-width: 1080px) {
+      .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 760px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      border-radius: 28px;
+      background: rgba(255, 255, 255, .55);
+      border: 1px solid rgba(255, 255, 255, .72);
+      box-shadow: 0 22px 50px -34px rgba(20, 42, 80, .45);
+      padding: 16px 16px 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      backdrop-filter: blur(10px);
+    }
+
+    .meta {
+      width: 100%;
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 2px 4px 0;
+    }
+
+    .num {
+      flex: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 9px;
+      background: rgba(37, 99, 235, .1);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .meta h2 {
+      margin: 0 0 3px;
+      font-size: 13.5px;
+      letter-spacing: -.01em;
+    }
+
+    .meta p {
+      margin: 0;
+      font-size: 11px;
+      line-height: 1.65;
+      color: var(--ink-2);
+    }
+
+    .pop-stage {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      padding: 12px 6px 10px;
+      border-radius: 24px;
+      background: rgba(239, 244, 251, .55);
+    }
+
+    .pop-win {
+      width: 360px;
+      flex: none;
+      color: var(--ink);
+      position: relative;
+    }
+
+    .topline {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .brand img {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      display: block;
+    }
+
+    .brand b {
+      font-size: 13px;
+      font-weight: 650;
+      letter-spacing: -.01em;
+    }
+
+    .ghost {
+      height: 27px;
+      padding: 0 10px;
+      border-radius: 9px;
+      border: 1px solid rgba(24, 44, 74, .1);
+      background: rgba(255, 255, 255, .7);
+      color: var(--ink-2);
+      font-size: 10.5px;
+      cursor: pointer;
+      transition: .15s;
+    }
+
+    .ghost:hover {
+      color: var(--accent);
+      border-color: rgba(37, 99, 235, .32);
+      background: #fff;
+    }
+
+    .page-card,
+    .page-strip {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .page-ico {
+      flex: none;
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 700;
+      position: relative;
+      background: linear-gradient(145deg, #4f8dff, #2358d8);
+      box-shadow: 0 5px 12px -6px rgba(37, 99, 235, .65);
+    }
+
+    .page-ico::after {
+      content: "✎";
+      position: absolute;
+      right: -4px;
+      bottom: -4px;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #fff;
+      color: var(--accent);
+      font-size: 8px;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 2px 6px rgba(20, 42, 80, .2);
+    }
+
+    .page-main {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .name-input {
+      width: 100%;
+      border: 0;
+      outline: none;
+      padding: 0;
+      background: transparent;
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: -.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .url-wrap {
+      margin-top: 2px;
+    }
+
+    .url-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .url-line span {
+      flex: 1;
+      min-width: 0;
+      font-size: 10px;
+      color: var(--ink-3);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .link-edit-btn {
+      flex: none;
+      border: 0;
+      padding: 0;
+      background: none;
+      color: var(--accent);
+      font-size: 10px;
+      cursor: pointer;
+      opacity: .85;
+    }
+
+    .link-edit-btn:hover {
+      text-decoration: underline;
+    }
+
+    .url-editbox {
+      display: none;
+      margin-top: 4px;
+      gap: 5px;
+      align-items: center;
+    }
+
+    .url-wrap.editing .url-line {
+      display: none;
+    }
+
+    .url-wrap.editing .url-editbox {
+      display: flex;
+    }
+
+    .url-editbox input {
+      flex: 1;
+      min-width: 0;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid rgba(37, 99, 235, .35);
+      background: #fff;
+      padding: 0 8px;
+      font-size: 10.5px;
+      color: var(--ink);
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, .08);
+    }
+
+    .url-editbox button {
+      flex: none;
+      height: 28px;
+      padding: 0 8px;
+      border: 0;
+      border-radius: 8px;
+      background: rgba(37, 99, 235, .1);
+      color: var(--accent);
+      font-size: 10px;
+      cursor: pointer;
+    }
+
+    .icon-menu {
+      position: absolute;
+      z-index: 20;
+      left: 2px;
+      top: calc(100% + 4px);
+      width: 138px;
+      padding: 5px;
+      border-radius: 15px;
+      background: #fff;
+      box-shadow: 0 18px 40px -14px rgba(15, 35, 70, .36), 0 0 0 1px rgba(24, 44, 74, .06);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .icon-menu button {
+      border: 0;
+      background: none;
+      padding: 7px 9px;
+      border-radius: 10px;
+      text-align: left;
+      color: var(--ink-2);
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .icon-menu button:hover {
+      background: var(--soft);
+      color: var(--ink);
+    }
+
+    .icon-menu button.danger {
+      color: #c1564e;
+    }
+
+    .sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 10.5px;
+      font-weight: 650;
+      letter-spacing: .06em;
+      color: var(--ink-3);
+    }
+
+    .sec-head .muted {
+      font-weight: 500;
+      letter-spacing: 0;
+      color: #a7b3c1;
+      font-size: 10px;
+    }
+
+    .save-btn {
+      border: 0;
+      cursor: pointer;
+      color: #fff;
+      font-weight: 600;
+      letter-spacing: .01em;
+      transition: transform .15s, filter .15s, box-shadow .15s;
+    }
+
+    .save-btn:hover {
+      filter: brightness(1.04);
+      transform: translateY(-1px);
+    }
+
+    .save-btn.done {
+      background: linear-gradient(180deg, #24a46a, #188455) !important;
+      box-shadow: 0 10px 20px -10px rgba(24, 132, 85, .65) !important;
+    }
+
+    .hint {
+      font-size: 10px;
+      color: var(--ink-3);
+    }
+
+    .searchbox {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      height: 36px;
+      padding: 0 10px;
+      border-radius: 11px;
+      border: 1px solid rgba(24, 44, 74, .1);
+      background: #fff;
+      transition: .15s;
+    }
+
+    .searchbox:focus-within {
+      border-color: rgba(37, 99, 235, .42);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, .08);
+    }
+
+    .searchbox svg {
+      flex: none;
+      width: 13px;
+      height: 13px;
+      color: var(--ink-3);
+    }
+
+    .searchbox input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      outline: none;
+      background: transparent;
+      font-size: 11.5px;
+      color: var(--ink);
+    }
+
+    .searchbox input::placeholder {
+      color: #a6b4c6;
+    }
+
+    .searchbox kbd {
+      flex: none;
+      font-family: inherit;
+      font-size: 9px;
+      color: var(--ink-3);
+      padding: 2px 5px;
+      border-radius: 5px;
+      background: rgba(24, 44, 74, .055);
+    }
+
+    .new-btn {
+      width: 100%;
+      border-radius: 11px;
+      border: 1px dashed rgba(37, 99, 235, .3);
+      background: rgba(37, 99, 235, .025);
+      color: var(--accent);
+      font-size: 11px;
+      cursor: pointer;
+      transition: .15s;
+    }
+
+    .new-btn:hover {
+      background: rgba(37, 99, 235, .06);
+    }
+
+    .group-ico {
+      flex: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 8px;
+      background: rgba(24, 44, 74, .055);
+      color: var(--ink-3);
+      display: grid;
+      place-items: center;
+      font-size: 10px;
+    }
+
+    .row.on .group-ico,
+    .result-row.on .group-ico {
+      background: rgba(37, 99, 235, .12);
+      color: var(--accent);
+    }
+
+    .empty-state {
+      padding: 24px 14px;
+      text-align: center;
+      color: var(--ink-3);
+      font-size: 11px;
+      line-height: 1.7;
+    }
+
+    .empty-state b {
+      display: block;
+      color: var(--ink-2);
+      font-weight: 550;
+      margin-bottom: 3px;
+    }
+
+    /* ================= 方案 05 · 最近常用 + 搜索列表 ================= */
+    .p5 {
+      padding: 10px;
+      border-radius: 28px;
+      background: linear-gradient(160deg, #f6f9ff 0%, #e9f0fb 100%);
+      box-shadow: 0 34px 70px -30px rgba(18, 40, 82, .5), 0 3px 10px rgba(18, 40, 82, .08);
+    }
+
+    .p5 .sheet {
+      border-radius: 21px;
+      background: #fff;
+      overflow: hidden;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8);
+    }
+
+    .p5 .topline {
+      padding: 14px 14px 10px;
+    }
+
+    .p5 .page-card {
+      margin: 0 12px;
+      padding: 10px 11px;
+      border-radius: 15px;
+      background: #f7f9fd;
+      border: 1px solid rgba(24, 44, 74, .06);
+    }
+
+    .p5 .page-ico {
+      width: 31px;
+      height: 31px;
+      border-radius: 10px;
+      font-size: 12px;
+    }
+
+    .p5 .target-block {
+      padding: 14px 12px 8px;
+    }
+
+    .p5 .target-block .sec-head {
+      margin-bottom: 8px;
+    }
+
+    .p5 .selected-target {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 9px 10px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, rgba(37, 99, 235, .085), rgba(37, 99, 235, .035));
+      border: 1px solid rgba(37, 99, 235, .2);
+      margin-bottom: 9px;
+    }
+
+    .st-badge {
+      flex: none;
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      background: #fff;
+      color: var(--accent);
+      font-size: 11.5px;
+      font-weight: 700;
+      box-shadow: 0 4px 10px -6px rgba(37, 99, 235, .35);
+    }
+
+    .st-main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .st-main b {
+      font-size: 12.5px;
+      font-weight: 650;
+    }
+
+    .st-main i {
+      font-style: normal;
+      font-size: 11px;
+      color: var(--ink-2);
+    }
+
+    .st-main em {
+      font-style: normal;
+      color: var(--ink-3);
+      font-size: 10px;
+    }
+
+    .st-change {
+      flex: none;
+      border: 0;
+      background: rgba(255, 255, 255, .7);
+      color: var(--accent);
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 7px;
+      font-size: 10px;
+      cursor: pointer;
+    }
+
+    .p5 .searchbox {
+      height: 34px;
+    }
+
+    .p5 .list-wrap {
+      margin-top: 8px;
+      height: 214px;
+      overflow: auto;
+      padding-right: 2px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      scrollbar-width: thin;
+    }
+
+    .p5 .list-label {
+      padding: 6px 5px 3px;
+      font-size: 9.5px;
+      font-weight: 650;
+      letter-spacing: .08em;
+      color: var(--ink-3);
+      position: sticky;
+      top: 0;
+      background: linear-gradient(#fff 72%, rgba(255, 255, 255, 0));
+      z-index: 1;
+    }
+
+    .p5 .row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 36px;
+      padding: 0 7px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      cursor: pointer;
+      text-align: left;
+      color: var(--ink-2);
+      transition: .12s;
+    }
+
+    .p5 .row:hover {
+      background: #f7f9fd;
+    }
+
+    .p5 .row.on {
+      background: rgba(37, 99, 235, .065);
+      border-color: rgba(37, 99, 235, .22);
+      color: var(--ink);
+    }
+
+    .p5 .row .r-name {
+      flex: 1;
+      min-width: 0;
+      font-size: 11.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .p5 .row .r-cat {
+      flex: none;
+      font-size: 9.5px;
+      color: var(--ink-3);
+    }
+
+    .p5 .row .r-count {
+      flex: none;
+      font-size: 9.5px;
+      color: var(--ink-3);
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(24, 44, 74, .05);
+    }
+
+    .p5 .row.on .r-count {
+      background: rgba(37, 99, 235, .12);
+      color: var(--accent);
+    }
+
+    .p5 .recent-chips {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding-bottom: 4px;
+    }
+
+    .p5 .recent-chip {
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid rgba(24, 44, 74, .07);
+      background: #f9fbfe;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 0 8px;
+      cursor: pointer;
+      text-align: left;
+      color: var(--ink-2);
+      font-size: 11px;
+      min-width: 0;
+    }
+
+    .p5 .recent-chip:hover {
+      border-color: rgba(37, 99, 235, .24);
+      background: #fff;
+    }
+
+    .p5 .recent-chip b {
+      flex: 1;
+      min-width: 0;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .p5 .recent-chip span {
+      flex: none;
+      color: var(--ink-3);
+      font-size: 9.5px;
+    }
+
+    .p5 .new-btn {
+      height: 34px;
+      margin-top: 7px;
+    }
+
+    .p5 .foot {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px 13px;
+    }
+
+    .p5 .save-btn {
+      flex: 1;
+      height: 43px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #3272f5, #2257d8);
+      font-size: 13px;
+      box-shadow: 0 10px 20px -10px rgba(37, 99, 235, .68);
+    }
+
+    /* ================= 方案 06 · 双列级联面板 ================= */
+    .p6 {
+      border-radius: 24px;
+      background: #fff;
+      overflow: hidden;
+      border: 1px solid rgba(24, 44, 74, .07);
+      box-shadow: 0 30px 64px -30px rgba(18, 40, 82, .42), 0 2px 8px rgba(18, 40, 82, .06);
+    }
+
+    .p6 .topline {
+      padding: 13px 15px 0;
+    }
+
+    .p6 .page-strip {
+      margin: 11px 14px 0;
+      padding: 9px 11px;
+      border-radius: 15px;
+      background: #f8fafd;
+      border: 1px solid rgba(24, 44, 74, .06);
+    }
+
+    .p6 .page-ico {
+      width: 29px;
+      height: 29px;
+      border-radius: 9px;
+      font-size: 11.5px;
+    }
+
+    .p6 .target-sec {
+      padding: 14px 14px 0;
+    }
+
+    .p6 .target-summary {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 9px 11px;
+      border-radius: 13px;
+      border: 1px solid rgba(24, 44, 74, .08);
+      background: #fbfcfe;
+      cursor: pointer;
+    }
+
+    .p6 .target-summary > span:first-child {
+      font-size: 10px;
+      color: var(--ink-3);
+    }
+
+    .p6 .target-summary b {
+      flex: 1;
+      min-width: 0;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .p6 .target-summary em {
+      font-style: normal;
+      font-size: 10px;
+      color: var(--accent);
+    }
+
+    .p6 .cascade {
+      margin-top: 9px;
+      border-radius: 15px;
+      border: 1px solid rgba(24, 44, 74, .08);
+      background: #fafbfe;
+      overflow: hidden;
+    }
+
+    .p6 .cascade .searchbox {
+      margin: 8px;
+      height: 34px;
+      background: #fff;
+    }
+
+    .p6 .cols {
+      display: grid;
+      grid-template-columns: 118px 1fr;
+      height: 222px;
+      border-top: 1px solid rgba(24, 44, 74, .06);
+    }
+
+    .p6 .cat-col {
+      overflow: auto;
+      padding: 6px;
+      border-right: 1px solid rgba(24, 44, 74, .06);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      scrollbar-width: thin;
+    }
+
+    .p6 .cat-row {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 7px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--ink-2);
+      font-size: 11px;
+      text-align: left;
+      cursor: pointer;
+      transition: .12s;
+    }
+
+    .p6 .cat-row:hover {
+      background: #f1f5fb;
+    }
+
+    .p6 .cat-row.on {
+      background: rgba(37, 99, 235, .09);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .p6 .cat-row .c-ico {
+      flex: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, .85);
+      display: grid;
+      place-items: center;
+      font-size: 9.5px;
+      color: inherit;
+      box-shadow: inset 0 0 0 1px rgba(24, 44, 74, .05);
+    }
+
+    .p6 .cat-row span:nth-child(2) {
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .p6 .cat-row i {
+      flex: none;
+      font-style: normal;
+      font-size: 9px;
+      color: var(--ink-3);
+    }
+
+    .p6 .group-col {
+      overflow: auto;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      scrollbar-width: thin;
+    }
+
+    .p6 .group-row {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      height: 38px;
+      padding: 0 7px;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--ink-2);
+      font-size: 11.5px;
+      text-align: left;
+      cursor: pointer;
+      transition: .12s;
+    }
+
+    .p6 .group-row:hover {
+      background: #fff;
+    }
+
+    .p6 .group-row.on {
+      background: #fff;
+      border-color: rgba(37, 99, 235, .26);
+      color: var(--ink);
+      box-shadow: 0 4px 10px -8px rgba(20, 42, 80, .35);
+    }
+
+    .p6 .group-row b {
+      flex: 1;
+      min-width: 0;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .p6 .group-row i {
+      flex: none;
+      font-style: normal;
+      font-size: 9px;
+      color: var(--ink-3);
+    }
+
+    .p6 .flat-results {
+      height: 222px;
+      overflow: auto;
+      padding: 6px;
+      border-top: 1px solid rgba(24, 44, 74, .06);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      scrollbar-width: thin;
+    }
+
+    .p6 .result-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 38px;
+      padding: 0 8px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-2);
+      font-size: 11.5px;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .p6 .result-row:hover {
+      background: #f2f6fc;
+    }
+
+    .p6 .result-row.on {
+      background: #fff;
+      border-color: rgba(37, 99, 235, .24);
+      color: var(--ink);
+    }
+
+    .p6 .result-row b {
+      font-weight: 500;
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .p6 .result-row em {
+      font-style: normal;
+      font-size: 9.5px;
+      color: var(--ink-3);
+      flex: none;
+    }
+
+    .p6 .cascade-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 8px;
+      border-top: 1px solid rgba(24, 44, 74, .06);
+      background: #fff;
+    }
+
+    .p6 .cascade-foot .new-btn {
+      width: auto;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 8px;
+    }
+
+    .p6 .cascade-foot span {
+      font-size: 9.5px;
+      color: var(--ink-3);
+    }
+
+    .p6 .foot {
+      padding: 13px 14px 15px;
+    }
+
+    .p6 .save-btn {
+      width: 100%;
+      height: 45px;
+      border-radius: 15px;
+      background: linear-gradient(180deg, #3272f5, #2257d8);
+      font-size: 13px;
+      box-shadow: 0 11px 22px -11px rgba(37, 99, 235, .7);
+    }
+
+    /* ================= 方案 07 · 命令面板弹层 ================= */
+    .p7 {
+      padding: 9px;
+      border-radius: 31px;
+      background: linear-gradient(150deg, #deebff 0%, #ece7ff 48%, #e2f4ff 100%);
+      box-shadow: 0 34px 72px -28px rgba(33, 58, 112, .46), 0 4px 12px rgba(33, 58, 112, .08);
+    }
+
+    .p7 .shell {
+      position: relative;
+      min-height: 560px;
+      border-radius: 23px;
+      background: linear-gradient(165deg, rgba(255, 255, 255, .9), rgba(246, 250, 255, .76));
+      border: 1px solid rgba(255, 255, 255, .88);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .94);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .p7 .topline {
+      padding: 14px 15px 9px;
+    }
+
+    .p7 .page-card {
+      margin: 0 12px;
+      padding: 10px 11px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, .76);
+      border: 1px solid rgba(255, 255, 255, .92);
+      box-shadow: 0 8px 20px -18px rgba(26, 48, 100, .45);
+    }
+
+    .p7 .page-ico {
+      width: 31px;
+      height: 31px;
+      border-radius: 10px;
+      font-size: 12px;
+      background: linear-gradient(145deg, #6c8cff, #4d59df);
+    }
+
+    .p7 .base-target {
+      margin: 13px 12px 0;
+      padding: 11px 12px;
+      border-radius: 15px;
+      background: rgba(255, 255, 255, .65);
+      border: 1px solid rgba(255, 255, 255, .9);
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+    }
+
+    .p7 .base-target .st-badge {
+      width: 29px;
+      height: 29px;
+      background: rgba(255, 255, 255, .9);
+      color: #5561dd;
+    }
+
+    .p7 .base-target .bt-text {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .p7 .base-target .bt-text b {
+      font-size: 12px;
+      font-weight: 650;
+    }
+
+    .p7 .base-target .bt-text span {
+      font-size: 10px;
+      color: var(--ink-3);
+    }
+
+    .p7 .base-target em {
+      font-style: normal;
+      font-size: 10px;
+      color: #5561dd;
+    }
+
+    .p7 .base-recent {
+      padding: 13px 12px 0;
+      flex: 1;
+    }
+
+    .p7 .base-recent .sec-head {
+      margin-bottom: 7px;
+    }
+
+    .p7 .base-recent .recent-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .p7 .base-recent .recent-chip {
+      height: 31px;
+      padding: 0 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, .9);
+      background: rgba(255, 255, 255, .6);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10.5px;
+      color: var(--ink-2);
+      cursor: pointer;
+    }
+
+    .p7 .base-recent .recent-chip i {
+      font-style: normal;
+      font-size: 9px;
+      color: var(--ink-3);
+    }
+
+    .p7 .base-foot {
+      padding: 12px;
+    }
+
+    .p7 .base-foot .save-btn {
+      width: 100%;
+      height: 43px;
+      border-radius: 15px;
+      background: linear-gradient(120deg, #3a77f7, #6463e8);
+      font-size: 13px;
+      box-shadow: 0 12px 22px -12px rgba(68, 86, 230, .7);
+    }
+
+    .p7 .picker {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      padding: 12px;
+      border-radius: 23px;
+      background: linear-gradient(165deg, #f8fbff 0%, #eef3ff 100%);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .p7 .picker-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 2px 9px;
+    }
+
+    .p7 .picker-head b {
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    .p7 .picker-close {
+      width: 26px;
+      height: 26px;
+      border: 0;
+      border-radius: 8px;
+      background: rgba(24, 44, 74, .055);
+      color: var(--ink-2);
+      cursor: pointer;
+      font-size: 12px;
+    }
+
+    .p7 .picker .searchbox {
+      height: 38px;
+      border-radius: 12px;
+      box-shadow: 0 8px 20px -16px rgba(26, 48, 100, .4);
+    }
+
+    .p7 .recent-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 2px 8px;
+      overflow: auto;
+      scrollbar-width: none;
+    }
+
+    .p7 .recent-line span {
+      flex: none;
+      font-size: 9.5px;
+      color: var(--ink-3);
+      margin-right: 1px;
+    }
+
+    .p7 .recent-line button {
+      flex: none;
+      height: 27px;
+      padding: 0 9px;
+      border-radius: 8px;
+      border: 1px solid rgba(24, 44, 74, .08);
+      background: rgba(255, 255, 255, .75);
+      color: var(--ink-2);
+      font-size: 10px;
+      cursor: pointer;
+    }
+
+    .p7 .recent-line button.on {
+      border-color: rgba(82, 97, 220, .35);
+      color: #5561dd;
+      background: #fff;
+    }
+
+    .p7 .result-list {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      margin: 2px -3px 0;
+      padding: 0 3px 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      scrollbar-width: thin;
+    }
+
+    .p7 .result-row {
+      min-height: 46px;
+      padding: 0 9px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--ink-2);
+      cursor: pointer;
+      text-align: left;
+      transition: .12s;
+    }
+
+    .p7 .result-row:hover {
+      background: rgba(255, 255, 255, .62);
+    }
+
+    .p7 .result-row.on {
+      background: #fff;
+      border-color: rgba(82, 97, 220, .24);
+      color: var(--ink);
+      box-shadow: 0 6px 16px -12px rgba(40, 60, 130, .45);
+    }
+
+    .p7 .result-row .group-ico {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, .75);
+    }
+
+    .p7 .result-row .res-main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .p7 .result-row .res-main b {
+      font-size: 11.5px;
+      font-weight: 550;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .p7 .result-row .res-main span {
+      font-size: 9.5px;
+      color: var(--ink-3);
+    }
+
+    .p7 .result-row .res-count {
+      flex: none;
+      font-size: 9px;
+      color: var(--ink-3);
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(24, 44, 74, .05);
+    }
+
+    .p7 .result-row.on .res-count {
+      background: rgba(82, 97, 220, .12);
+      color: #5561dd;
+    }
+
+    .p7 .picker-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 2px 0;
+      border-top: 1px solid rgba(24, 44, 74, .06);
+      margin-top: 4px;
+    }
+
+    .p7 .picker-foot .hint {
+      font-size: 9.5px;
+    }
+
+    .p7 .picker-foot .new-btn {
+      width: auto;
+      height: 29px;
+      padding: 0 10px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, .7);
+    }
+
+    @media (max-width: 760px) {
+      .p7 .shell {
+        min-height: 520px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header class="page-head">
+    <div class="kicker">Scalable Picker · Many Categories &amp; Groups</div>
+    <h1>分类 / 分组建很多时 · 快捷收藏 3 方案</h1>
+    <p>
+      当分类有十几个、分组有几十个时，固定平铺的标签和卡片不再合适。下面三版采用
+      <b>「当前目标摘要 + 按需展开的选择器」</b>：默认只展示一个紧凑的目标位置，
+      <b>搜索分类或分组名称</b> 后再筛选，列表固定高度内滚动；常用位置用「最近使用」直达，
+      弹窗高度不随数据量膨胀。
+    </p>
+    <div class="tips">
+      <span class="tip"><i></i>目标位置摘要常驻</span>
+      <span class="tip"><i></i>搜索分类 / 分组</span>
+      <span class="tip"><i></i>固定高度滚动列表</span>
+      <span class="tip"><i></i>最近使用快捷直达</span>
+      <span class="tip"><i></i>弹窗不随内容变高</span>
+    </div>
+  </header>
+
+  <main class="grid">
+    <!-- 方案 05 -->
+    <section class="card">
+      <div class="meta">
+        <span class="num">05</span>
+        <div>
+          <h2>最近常用 + 搜索滚动列表</h2>
+          <p>目标位置摘要 + 搜索框常驻；默认先给最近使用的 4 个分组，下面是可滚动的全部分组（按分类分组标题）。适合分类和分组都多、但常用位置相对固定的情况。</p>
+        </div>
+      </div>
+      <div class="pop-stage">
+        <div class="pop-win p5">
+          <div class="sheet">
+            <div class="topline">
+              <div class="brand"><img src="../../icons/icon48.png" alt=""><b>快捷收藏</b></div>
+              <button class="ghost" type="button">打开 My Tab</button>
+            </div>
+
+            <div class="page-card">
+              <button class="page-ico" type="button" title="更换图标">F</button>
+              <div class="page-main">
+                <input class="name-input" value="Figma 设计稿" spellcheck="false">
+                <div class="url-wrap">
+                  <div class="url-line">
+                    <span>https://www.figma.com/design/my-tab</span>
+                    <button class="link-edit-btn" type="button">编辑</button>
+                  </div>
+                  <div class="url-editbox">
+                    <input value="https://www.figma.com/design/my-tab" spellcheck="false">
+                    <button class="link-edit-ok" type="button">完成</button>
+                  </div>
+                </div>
+              </div>
+              <div class="icon-menu" hidden>
+                <button type="button">上传自定义图标</button>
+                <button type="button">重新获取图标</button>
+                <button type="button" class="danger">清除图标</button>
+              </div>
+            </div>
+
+            <div class="target-block">
+              <div class="sec-head"><span>收进哪里</span><span class="muted">12 个分类 · 68 个分组</span></div>
+              <div class="selected-target">
+                <span class="st-badge" id="p5Badge">日</span>
+                <span class="st-main"><b id="p5Cat">日常</b><em>/</em><i id="p5Group">常用入口</i></span>
+                <button class="st-change" type="button" id="p5FocusSearch">切换</button>
+              </div>
+
+              <div class="searchbox">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" />
+                </svg>
+                <input id="p5Search" type="text" placeholder="搜索分类或分组…" autocomplete="off">
+                <kbd>⌘K</kbd>
+              </div>
+
+              <div class="list-wrap" id="p5List"></div>
+              <button class="new-btn" type="button">＋ 新建分组</button>
+            </div>
+
+            <div class="foot">
+              <span class="hint">Enter 快速保存</span>
+              <button class="save-btn" type="button">收藏到「常用入口」</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 方案 06 -->
+    <section class="card">
+      <div class="meta">
+        <span class="num">06</span>
+        <div>
+          <h2>双列级联面板 · 分类左 / 分组右</h2>
+          <p>选择面板里左列滚动分类、右列滚动当前分类的分组；顶部搜索框直接跨分类搜分组，结果变成扁平列表。适合分类有明确层级、需要左右对照的场景。</p>
+        </div>
+      </div>
+      <div class="pop-stage">
+        <div class="pop-win p6">
+          <div class="topline">
+            <div class="brand"><img src="../../icons/icon48.png" alt=""><b>快捷收藏</b></div>
+            <button class="ghost" type="button">打开 My Tab</button>
+          </div>
+
+          <div class="page-strip">
+            <button class="page-ico" type="button" title="更换图标">F</button>
+            <div class="page-main">
+              <input class="name-input" value="Figma 设计稿" spellcheck="false">
+              <div class="url-wrap">
+                <div class="url-line">
+                  <span>https://www.figma.com/design/my-tab</span>
+                  <button class="link-edit-btn" type="button">编辑</button>
+                </div>
+                <div class="url-editbox">
+                  <input value="https://www.figma.com/design/my-tab" spellcheck="false">
+                  <button class="link-edit-ok" type="button">完成</button>
+                </div>
+              </div>
+            </div>
+            <div class="icon-menu" hidden>
+              <button type="button">上传自定义图标</button>
+              <button type="button">重新获取图标</button>
+              <button type="button" class="danger">清除图标</button>
+            </div>
+          </div>
+
+          <div class="target-sec">
+            <div class="sec-head"><span>收进哪里</span><span class="muted">12 个分类 · 68 个分组</span></div>
+            <div class="target-summary">
+              <span>已选</span>
+              <b id="p6Summary">日常 / 常用入口</b>
+              <em>可切换</em>
+            </div>
+
+            <div class="cascade">
+              <div class="searchbox">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" />
+                </svg>
+                <input id="p6Search" type="text" placeholder="搜索分类或分组…" autocomplete="off">
+              </div>
+              <div class="cols" id="p6Cols">
+                <div class="cat-col" id="p6Cats"></div>
+                <div class="group-col" id="p6Groups"></div>
+              </div>
+              <div class="flat-results" id="p6Results" hidden></div>
+              <div class="cascade-foot">
+                <button class="new-btn" type="button">＋ 新建分组</button>
+                <span id="p6Count">日常 · 8 个分组</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="foot">
+            <button class="save-btn" type="button">收藏到「常用入口」</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 方案 07 -->
+    <section class="card">
+      <div class="meta">
+        <span class="num">07</span>
+        <div>
+          <h2>命令面板弹层 · 最近使用 + 全屏搜索</h2>
+          <p>平时只展示当前目标与最近使用分组；点「更换」后弹出全屏搜索面板，扁平列出所有分组（带分类路径），支持搜索与键盘选择。最适合分类分组成十上百的情况。</p>
+        </div>
+      </div>
+      <div class="pop-stage">
+        <div class="pop-win p7">
+          <div class="shell">
+            <div class="topline">
+              <div class="brand"><img src="../../icons/icon48.png" alt=""><b>快捷收藏</b></div>
+              <button class="ghost" type="button">打开 My Tab</button>
+            </div>
+
+            <div class="page-card">
+              <button class="page-ico" type="button" title="更换图标">F</button>
+              <div class="page-main">
+                <input class="name-input" value="Figma 设计稿" spellcheck="false">
+                <div class="url-wrap">
+                  <div class="url-line">
+                    <span>https://www.figma.com/design/my-tab</span>
+                    <button class="link-edit-btn" type="button">编辑</button>
+                  </div>
+                  <div class="url-editbox">
+                    <input value="https://www.figma.com/design/my-tab" spellcheck="false">
+                    <button class="link-edit-ok" type="button">完成</button>
+                  </div>
+                </div>
+              </div>
+              <div class="icon-menu" hidden>
+                <button type="button">上传自定义图标</button>
+                <button type="button">重新获取图标</button>
+                <button type="button" class="danger">清除图标</button>
+              </div>
+            </div>
+
+            <div class="base-target" id="p7Target">
+              <span class="st-badge">日</span>
+              <span class="bt-text">
+                <b id="p7BaseGroup">常用入口</b>
+                <span id="p7BaseCat">日常 · 6 个条目</span>
+              </span>
+              <em>更换 ›</em>
+            </div>
+
+            <div class="base-recent">
+              <div class="sec-head"><span>最近使用</span><span class="muted">点击或按 ⌘K 搜索全部</span></div>
+              <div class="recent-chips" id="p7BaseRecent"></div>
+            </div>
+
+            <div class="base-foot">
+              <button class="save-btn" type="button">收藏到「常用入口」</button>
+            </div>
+
+            <!-- 展开后的命令面板 -->
+            <div class="picker" id="p7Picker">
+              <div class="picker-head">
+                <b>选择目标分组</b>
+                <button class="picker-close" type="button" id="p7Close" title="返回">✕</button>
+              </div>
+              <div class="searchbox">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" />
+                </svg>
+                <input id="p7Search" type="text" placeholder="搜索分类或分组…" autocomplete="off">
+              </div>
+              <div class="recent-line" id="p7Recent"></div>
+              <div class="result-list" id="p7Results"></div>
+              <div class="picker-foot">
+                <span class="hint">↑↓ 选择 · Enter 确认</span>
+                <button class="new-btn" type="button">＋ 新建分组</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const CATS = [
+      {
+        id: "daily", name: "日常", groups: [
+          { name: "常用入口", count: 6 }, { name: "阅读资讯", count: 4 },
+          { name: "效率工具", count: 3 }, { name: "稍后再看", count: 2 },
+          { name: "邮件与日历", count: 5 }, { name: "截图与录屏", count: 3 },
+          { name: "备忘", count: 4 }, { name: "生活服务", count: 3 }
+        ]
+      },
+      {
+        id: "work", name: "工作", groups: [
+          { name: "富途系统", count: 5 }, { name: "测试环境", count: 5 },
+          { name: "文档协作", count: 4 }, { name: "监控告警", count: 3 },
+          { name: "代码与仓库", count: 4 }, { name: "值班与流程", count: 2 },
+          { name: "发布系统", count: 3 }, { name: "账号与权限", count: 3 }
+        ]
+      },
+      {
+        id: "study", name: "学习", groups: [
+          { name: "在线课程", count: 3 }, { name: "前端文档", count: 4 },
+          { name: "算法练习", count: 2 }, { name: "设计灵感", count: 5 },
+          { name: "论文与笔记", count: 3 }, { name: "英语学习", count: 2 }
+        ]
+      },
+      {
+        id: "design", name: "设计", groups: [
+          { name: "设计系统", count: 4 }, { name: "配色工具", count: 3 },
+          { name: "图标素材", count: 5 }, { name: "字体与排版", count: 3 },
+          { name: "灵感收集", count: 6 }
+        ]
+      },
+      {
+        id: "tools", name: "工具", groups: [
+          { name: "开发小工具", count: 5 }, { name: "图片处理", count: 3 },
+          { name: "生成器", count: 4 }, { name: "格式转换", count: 2 },
+          { name: "正则与编码", count: 3 }
+        ]
+      },
+      {
+        id: "media", name: "影音", groups: [
+          { name: "视频平台", count: 3 }, { name: "音乐歌单", count: 4 },
+          { name: "播客", count: 2 }, { name: "电影记录", count: 3 }
+        ]
+      },
+      {
+        id: "reading", name: "阅读", groups: [
+          { name: "技术博客", count: 5 }, { name: "Newsletter", count: 3 },
+          { name: "社区论坛", count: 4 }, { name: "稍后阅读", count: 6 }
+        ]
+      },
+      {
+        id: "finance", name: "财务", groups: [
+          { name: "账单与报表", count: 3 }, { name: "投资行情", count: 2 },
+          { name: "报销入口", count: 2 }
+        ]
+      },
+      {
+        id: "life", name: "生活", groups: [
+          { name: "地图与出行", count: 3 }, { name: "健康记录", count: 2 },
+          { name: "影音书单", count: 4 }, { name: "购物清单", count: 2 }
+        ]
+      },
+      {
+        id: "travel", name: "旅行", groups: [
+          { name: "行程规划", count: 2 }, { name: "酒店机票", count: 3 },
+          { name: "签证资料", count: 2 }
+        ]
+      },
+      {
+        id: "social", name: "社交", groups: [
+          { name: "即时沟通", count: 3 }, { name: "社交账号", count: 4 }
+        ]
+      },
+      {
+        id: "other", name: "其他", groups: [
+          { name: "临时收藏", count: 5 }, { name: "待整理", count: 8 }
+        ]
+      }
+    ];
+
+    const RECENT = [
+      { catId: "daily", cat: "日常", name: "常用入口", count: 6 },
+      { catId: "work", cat: "工作", name: "富途系统", count: 5 },
+      { catId: "study", cat: "学习", name: "前端文档", count: 4 },
+      { catId: "design", cat: "设计", name: "设计系统", count: 4 }
+    ];
+
+    const ALL_GROUPS = [];
+    CATS.forEach(c => c.groups.forEach(g => ALL_GROUPS.push({
+      catId: c.id, cat: c.name, name: g.name, count: g.count
+    })));
+
+    const catById = id => CATS.find(c => c.id === id) || CATS[0];
+    const searchAll = q => {
+      const kw = String(q || "").trim().toLowerCase();
+      if (!kw) return ALL_GROUPS;
+      return ALL_GROUPS.filter(g =>
+        g.name.toLowerCase().includes(kw) ||
+        g.cat.toLowerCase().includes(kw)
+      );
+    };
+
+    function setSaveDone(pop) {
+      const save = pop.querySelector(".save-btn");
+      if (!save || save.classList.contains("done")) return;
+      const old = save.dataset.label || save.textContent;
+      save.dataset.label = old;
+      save.classList.add("done");
+      save.textContent = "已收藏 ✓";
+      setTimeout(() => {
+        save.classList.remove("done");
+        save.textContent = save.dataset.label || old;
+      }, 1300);
+    }
+
+    function bindCommon(pop) {
+      pop.querySelectorAll(".page-ico").forEach(ico => {
+        ico.addEventListener("click", e => {
+          e.stopPropagation();
+          const menu = pop.querySelector(".icon-menu");
+          if (menu) menu.hidden = !menu.hidden;
+        });
+      });
+      const menu = pop.querySelector(".icon-menu");
+      if (menu) {
+        menu.addEventListener("click", e => {
+          e.stopPropagation();
+          const btn = e.target.closest("button");
+          if (!btn) return;
+          menu.hidden = true;
+          const ico = pop.querySelector(".page-ico");
+          if (ico) ico.textContent = btn.classList.contains("danger") ? "·" : (btn.textContent.includes("上传") ? "★" : "F");
+        });
+      }
+      pop.querySelectorAll(".link-edit-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const wrap = btn.closest(".url-wrap");
+          if (!wrap) return;
+          wrap.classList.add("editing");
+          const input = wrap.querySelector(".url-editbox input");
+          if (input) { input.focus(); input.select(); }
+        });
+      });
+      pop.querySelectorAll(".link-edit-ok").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const wrap = btn.closest(".url-wrap");
+          if (!wrap) return;
+          const input = wrap.querySelector(".url-editbox input");
+          const span = wrap.querySelector(".url-line span");
+          if (input && span && input.value.trim()) span.textContent = input.value.trim();
+          wrap.classList.remove("editing");
+        });
+      });
+      const save = pop.querySelector(".save-btn");
+      if (save) save.addEventListener("click", () => setSaveDone(pop));
+    }
+
+    /* ---------- 方案 05 ---------- */
+    function initP5() {
+      const pop = document.querySelector(".p5");
+      if (!pop) return;
+      bindCommon(pop);
+      const list = pop.querySelector("#p5List");
+      const input = pop.querySelector("#p5Search");
+      const save = pop.querySelector(".save-btn");
+      let selected = { catId: "daily", cat: "日常", name: "常用入口", count: 6 };
+
+      function paintSelected() {
+        const cat = catById(selected.catId);
+        pop.querySelector("#p5Badge").textContent = (cat.name || "·").slice(0, 1);
+        pop.querySelector("#p5Cat").textContent = cat.name;
+        pop.querySelector("#p5Group").textContent = selected.name;
+        save.textContent = `收藏到「${selected.name}」`;
+      }
+
+      function rowHTML(g, cls) {
+        const on = g.name === selected.name && g.cat === selected.cat ? " on" : "";
+        return `<button class="row${on}${cls || ""}" type="button" data-cat="${g.catId}" data-name="${g.name}">
+          <span class="group-ico">▤</span>
+          <span class="r-name">${g.name}</span>
+          <span class="r-cat">${g.cat}</span>
+          <span class="r-count">${g.count}</span>
+        </button>`;
+      }
+
+      function render() {
+        const q = input.value.trim();
+        if (q) {
+          const hits = searchAll(q);
+          if (!hits.length) {
+            list.innerHTML = `<div class="empty-state"><b>没有找到匹配的分组</b>试试换个关键词，或新建分组</div>`;
+            return;
+          }
+          list.innerHTML = `<div class="list-label">搜索结果 · ${hits.length}</div>` +
+            hits.map(g => rowHTML(g)).join("");
+          return;
+        }
+        const recentHTML = `<div class="list-label">最近使用</div>
+          <div class="recent-chips">${RECENT.map(g => `
+            <button class="recent-chip" type="button" data-cat="${g.catId}" data-name="${g.name}">
+              <span class="group-ico" style="width:19px;height:19px;border-radius:6px;font-size:8px">▤</span>
+              <b>${g.name}</b><span>${g.cat}</span>
+            </button>`).join("")}</div>`;
+        const groupsHTML = CATS.slice(0, 4).map(cat => `
+          <div class="list-label">${cat.name} · ${cat.groups.length}</div>
+          ${cat.groups.map(g => rowHTML({ catId: cat.id, cat: cat.name, name: g.name, count: g.count })).join("")}
+        `).join("");
+        list.innerHTML = recentHTML + groupsHTML;
+      }
+
+      function selectFrom(el) {
+        const catId = el.dataset.cat;
+        const name = el.dataset.name;
+        const cat = catById(catId);
+        const group = cat.groups.find(g => g.name === name) || { name, count: 0 };
+        selected = { catId: cat.id, cat: cat.name, name: group.name, count: group.count };
+        paintSelected();
+        render();
+      }
+
+      input.addEventListener("input", render);
+      list.addEventListener("click", e => {
+        const btn = e.target.closest("[data-cat]");
+        if (btn) selectFrom(btn);
+      });
+      pop.querySelector("#p5FocusSearch").addEventListener("click", () => {
+        input.focus();
+        input.select();
+      });
+      pop.querySelector(".new-btn").addEventListener("click", () => {
+        list.innerHTML = `<div class="empty-state"><b>新建分组</b>真实弹窗中会展开名称输入框并归入当前分类</div>`;
+      });
+      render();
+      paintSelected();
+    }
+
+    /* ---------- 方案 06 ---------- */
+    function initP6() {
+      const pop = document.querySelector(".p6");
+      if (!pop) return;
+      bindCommon(pop);
+      const catsEl = pop.querySelector("#p6Cats");
+      const groupsEl = pop.querySelector("#p6Groups");
+      const colsEl = pop.querySelector("#p6Cols");
+      const resultsEl = pop.querySelector("#p6Results");
+      const input = pop.querySelector("#p6Search");
+      const summary = pop.querySelector("#p6Summary");
+      const countEl = pop.querySelector("#p6Count");
+      const save = pop.querySelector(".save-btn");
+      let activeCat = "daily";
+      let selected = { catId: "daily", cat: "日常", name: "常用入口", count: 6 };
+
+      function paintCats() {
+        catsEl.innerHTML = CATS.map(c => `
+          <button class="cat-row${c.id === activeCat ? " on" : ""}" type="button" data-cat="${c.id}">
+            <span class="c-ico">${c.name.slice(0, 1)}</span>
+            <span>${c.name}</span><i>${c.groups.length}</i>
+          </button>`).join("");
+      }
+
+      function paintGroups() {
+        const cat = catById(activeCat);
+        groupsEl.innerHTML = cat.groups.map(g => {
+          const on = selected.catId === cat.id && selected.name === g.name ? " on" : "";
+          return `<button class="group-row${on}" type="button" data-name="${g.name}">
+            <span class="group-ico">▤</span><b>${g.name}</b><i>${g.count}</i>
+          </button>`;
+        }).join("");
+        countEl.textContent = `${cat.name} · ${cat.groups.length} 个分组`;
+      }
+
+      function paintSummary() {
+        summary.textContent = `${selected.cat} / ${selected.name}`;
+        save.textContent = `收藏到「${selected.name}」`;
+      }
+
+      function paintResults() {
+        const q = input.value.trim();
+        if (!q) {
+          colsEl.hidden = false;
+          resultsEl.hidden = true;
+          return;
+        }
+        const hits = searchAll(q);
+        colsEl.hidden = true;
+        resultsEl.hidden = false;
+        if (!hits.length) {
+          resultsEl.innerHTML = `<div class="empty-state"><b>没有找到匹配的分组</b>可以点击下方「新建分组」</div>`;
+          return;
+        }
+        resultsEl.innerHTML = hits.map(g => `
+          <button class="result-row${g.name === selected.name && g.cat === selected.cat ? " on" : ""}" type="button"
+            data-cat="${g.catId}" data-name="${g.name}">
+            <span class="group-ico">▤</span><b>${g.name}</b><em>${g.cat} · ${g.count}</em>
+          </button>`).join("");
+      }
+
+      catsEl.addEventListener("click", e => {
+        const btn = e.target.closest("[data-cat]");
+        if (!btn) return;
+        activeCat = btn.dataset.cat;
+        paintCats();
+        paintGroups();
+      });
+      groupsEl.addEventListener("click", e => {
+        const btn = e.target.closest("[data-name]");
+        if (!btn) return;
+        const cat = catById(activeCat);
+        const group = cat.groups.find(g => g.name === btn.dataset.name);
+        selected = { catId: cat.id, cat: cat.name, name: group.name, count: group.count };
+        paintGroups();
+        paintSummary();
+      });
+      resultsEl.addEventListener("click", e => {
+        const btn = e.target.closest("[data-cat]");
+        if (!btn) return;
+        const cat = catById(btn.dataset.cat);
+        const group = cat.groups.find(g => g.name === btn.dataset.name);
+        selected = { catId: cat.id, cat: cat.name, name: group.name, count: group.count };
+        activeCat = cat.id;
+        input.value = "";
+        paintCats();
+        paintGroups();
+        paintSummary();
+        paintResults();
+      });
+      input.addEventListener("input", paintResults);
+      pop.querySelector(".new-btn").addEventListener("click", () => {
+        groupsEl.innerHTML = `<div class="empty-state"><b>新建分组</b>真实弹窗中会展开名称输入框</div>`;
+      });
+      paintCats();
+      paintGroups();
+      paintSummary();
+    }
+
+    /* ---------- 方案 07 ---------- */
+    function initP7() {
+      const pop = document.querySelector(".p7");
+      if (!pop) return;
+      bindCommon(pop);
+      const picker = pop.querySelector("#p7Picker");
+      const search = pop.querySelector("#p7Search");
+      const results = pop.querySelector("#p7Results");
+      const recent = pop.querySelector("#p7Recent");
+      const save = pop.querySelector(".save-btn");
+      const baseGroup = pop.querySelector("#p7BaseGroup");
+      const baseCat = pop.querySelector("#p7BaseCat");
+      let selected = { catId: "daily", cat: "日常", name: "常用入口", count: 6 };
+
+      function paintBase() {
+        baseGroup.textContent = selected.name;
+        baseCat.textContent = `${selected.cat} · ${selected.count} 个条目`;
+        const badge = pop.querySelector(".base-target .st-badge");
+        if (badge) badge.textContent = selected.cat.slice(0, 1);
+        save.textContent = `收藏到「${selected.name}」`;
+      }
+
+      function paintRecent() {
+        recent.innerHTML = `<span>最近</span>` + RECENT.map(g => `
+          <button type="button" class="${g.name === selected.name && g.cat === selected.cat ? "on" : ""}"
+            data-cat="${g.catId}" data-name="${g.name}">${g.name}</button>`).join("");
+        pop.querySelector("#p7BaseRecent").innerHTML = RECENT.slice(0, 4).map(g => `
+          <button class="recent-chip" type="button" data-cat="${g.catId}" data-name="${g.name}">
+            <span class="group-ico" style="width:18px;height:18px;border-radius:6px;font-size:8px">▤</span>
+            ${g.name}<i>${g.cat}</i>
+          </button>`).join("");
+      }
+
+      function paintResults() {
+        const hits = searchAll(search.value);
+        if (!hits.length) {
+          results.innerHTML = `<div class="empty-state"><b>没有找到匹配的分组</b>换个关键词，或新建分组</div>`;
+          return;
+        }
+        results.innerHTML = hits.map(g => `
+          <button class="result-row${g.name === selected.name && g.cat === selected.cat ? " on" : ""}" type="button"
+            data-cat="${g.catId}" data-name="${g.name}">
+            <span class="group-ico">▤</span>
+            <span class="res-main"><b>${g.name}</b><span>${g.cat}</span></span>
+            <span class="res-count">${g.count}</span>
+          </button>`).join("");
+      }
+
+      function select(g) {
+        selected = g;
+        paintBase();
+        paintRecent();
+        search.value = "";
+        paintResults();
+      }
+
+      function openPicker() {
+        picker.hidden = false;
+        paintRecent();
+        paintResults();
+        setTimeout(() => search.focus(), 30);
+      }
+      function closePicker() {
+        picker.hidden = true;
+      }
+
+      function handlePick(e) {
+        const btn = e.target.closest("[data-cat]");
+        if (!btn) return;
+        const cat = catById(btn.dataset.cat);
+        const group = cat.groups.find(g => g.name === btn.dataset.name);
+        select({ catId: cat.id, cat: cat.name, name: group.name, count: group.count });
+        closePicker();
+      }
+
+      results.addEventListener("click", handlePick);
+      recent.addEventListener("click", handlePick);
+      pop.querySelector("#p7BaseRecent").addEventListener("click", e => {
+        const btn = e.target.closest("[data-cat]");
+        if (!btn) return;
+        handlePick({ target: btn });
+      });
+      search.addEventListener("input", paintResults);
+      pop.querySelector("#p7Target").addEventListener("click", openPicker);
+      pop.querySelector("#p7Close").addEventListener("click", closePicker);
+      pop.querySelector(".picker .new-btn").addEventListener("click", () => {
+        results.innerHTML = `<div class="empty-state"><b>新建分组</b>真实弹窗中会展开名称输入框</div>`;
+      });
+      search.addEventListener("keydown", e => {
+        if (e.key === "Escape") closePicker();
+      });
+
+      paintBase();
+      paintRecent();
+      paintResults();
+    }
+
+    initP5();
+    initP6();
+    initP7();
+
+    document.addEventListener("click", () => {
+      document.querySelectorAll(".icon-menu").forEach(m => { m.hidden = true; });
+    });
+    document.querySelectorAll(".url-editbox input").forEach(input => {
+      input.addEventListener("keydown", e => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          input.closest(".url-editbox").querySelector(".link-edit-ok")?.click();
+        }
+      });
+    });
+  </script>
+</body>
+
+</html>
