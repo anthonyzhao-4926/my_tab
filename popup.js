@@ -902,7 +902,13 @@
       }));
 
       done = true;
-      /* 写入成功后直接收起弹窗，不再延迟或提示 */
+      /* 写入成功后通知后台在工具栏图标上短暂显示绿色 ✓，然后立即收起弹窗 */
+      try {
+        if (typeof chrome !== "undefined" && chrome.runtime
+          && typeof chrome.runtime.sendMessage === "function") {
+          chrome.runtime.sendMessage({ type: "mytab:quick-saved" });
+        }
+      } catch (e) { }
       try { window.close(); } catch (e) { }
     } catch (e) {
       showToast((e && e.message) || "收藏失败，请重试", "err");
