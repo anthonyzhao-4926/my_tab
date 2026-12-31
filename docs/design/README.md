@@ -10,6 +10,7 @@
 | `feishu-sync-mockups.html` | 飞书同步设置面板 UI 方案 |
 | `inbox-redesign.html` | 收集箱优化设计稿 |
 | `open-all-icon-options.html` | 分组「一键打开全部链接」图标方案预览（已采用「叠放标签页 + 小箭头」） |
+| `quick-save-popup-options.html` | 快捷收藏弹窗：圆角、留白与分类分组优先 4 方案可交互预览 |
 | `option3-fullscreen.html` | 主页顶部布局方案 03 全屏可交互预览 |
 | `option3-variants.html` | 方案 03 延伸：时钟右侧日期 10 版变体 |
 | `ui-layout-options.html` | 主页顶部布局：日历与搜索栏 10 方案 |
