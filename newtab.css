@@ -4582,6 +4582,12 @@
     color: #a6b4c6
   }
 
+  .fld label .req {
+    color: #d0564e;
+    margin-left: 2px;
+    font-weight: 700;
+  }
+
   .fld .tip {
     font-size: 10.5px;
     color: var(--ink-3)

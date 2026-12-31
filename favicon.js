@@ -15,8 +15,8 @@
   const CACHE_TTL = 60 * 60 * 1000;
   const CACHE_LIMIT = 120;
 
-  const cache = new Map();     // 页面 url -> { icon, at }
-  const inflight = new Map();  // 页面 url -> Promise<string>
+  const cache = new Map();     // 页面 url -> { icon, title, at }
+  const inflight = new Map();  // 页面 url -> Promise<{ icon, title }>
 
   const hasLinkMeta = () => typeof LinkMeta !== "undefined";
   const canFetch = () => hasLinkMeta() && LinkMeta.canFetch();
@@ -145,6 +145,33 @@
       out.push(x.url);
     });
     return out;
+  }
+
+  /* 从已读取的 HTML 中提取可直接作为条目名称的标题；失败时回退域名标题 */
+  function extractPageTitle(html, url) {
+    let title = "";
+    if (html) {
+      try {
+        if (typeof LinkMeta !== "undefined" && typeof LinkMeta.extractTitle === "function") {
+          const info = LinkMeta.extractTitle(html);
+          if (info && info.ok && info.title) title = info.title;
+        } else if (typeof DOMParser !== "undefined") {
+          const doc = new DOMParser().parseFromString(html, "text/html");
+          const meta = doc.querySelector('meta[property="og:title"]')
+            || doc.querySelector('meta[name="twitter:title"]');
+          const raw = (meta && meta.getAttribute("content")) || doc.title || "";
+          title = String(raw).replace(/\s+/g, " ").trim();
+        }
+      } catch (e) { /* 标题解析失败时走回退 */ }
+    }
+    if (!title) {
+      try {
+        if (typeof Store !== "undefined") {
+          title = Store.clipTitle(Store.titleFromUrl(url), 50);
+        }
+      } catch (e) { }
+    }
+    return title || "";
   }
 
   async function fetchPage(url) {
@@ -303,16 +330,18 @@
       .forEach(([k]) => cache.delete(k));
   }
 
-  async function resolveIcon(rawUrl, force) {
+  async function resolveInfo(rawUrl, force) {
     const url = normalizeHttpUrl(rawUrl);
-    if (!url) return "";
+    if (!url) return { icon: "", title: "" };
 
     if (!force) {
       const hit = cache.get(url);
-      if (hit && Date.now() - (hit.at || 0) <= CACHE_TTL) return hit.icon;
+      if (hit && Date.now() - (hit.at || 0) <= CACHE_TTL) {
+        return { icon: hit.icon || "", title: hit.title || "" };
+      }
       if (inflight.has(url)) return inflight.get(url);
     }
-    if (!canFetch()) return "";
+    if (!canFetch()) return { icon: "", title: "" };
 
     const p = (async () => {
       let html = "";
@@ -323,52 +352,62 @@
         finalUrl = page.url;
       } catch (e) { /* 页面读不到时仍尝试 /favicon.ico */ }
 
+      const title = extractPageTitle(html, finalUrl || url);
       const candidates = html ? extractIcons(html, finalUrl) : [];
       try {
         const origin = new URL(finalUrl).origin;
         if (origin && /^https?:/i.test(origin)) candidates.push(origin + "/favicon.ico");
       } catch (e) { }
 
+      let icon = "";
       const seen = new Set();
       for (const cand of candidates) {
         if (!cand || seen.has(cand)) continue;
         seen.add(cand);
         if (/^data:image\//i.test(cand)) {
           const ok = normalizeIcon(cand);
-          if (ok) return ok;
+          if (ok) { icon = ok; break; }
           continue;
         }
         if (!/^https?:\/\//i.test(cand)) continue;
         try {
           const blob = await fetchIconBlob(cand);
-          const icon = await encodeBlob(blob);
-          if (icon) return icon;
+          const data = await encodeBlob(blob);
+          if (data) { icon = data; break; }
         } catch (e) { /* 尝试下一个候选 */ }
       }
-      return "";
+      return { icon, title };
     })();
 
     inflight.set(url, p);
     try {
-      const icon = await p;
-      cache.set(url, { icon, at: Date.now() });
+      const info = await p;
+      cache.set(url, { icon: info.icon || "", title: info.title || "", at: Date.now() });
       pruneCache();
-      return icon;
+      return { icon: info.icon || "", title: info.title || "" };
     } catch (e) {
-      return "";
+      return { icon: "", title: extractPageTitle("", url) };
     } finally {
       if (inflight.get(url) === p) inflight.delete(url);
     }
   }
 
+  function fetchInfo(rawUrl) {
+    return resolveInfo(rawUrl, false);
+  }
+
+  function refreshInfo(rawUrl) {
+    const url = normalizeHttpUrl(rawUrl);
+    if (url) cache.delete(url);
+    return resolveInfo(rawUrl, true);
+  }
+
   function fetchIcon(rawUrl) {
-    return resolveIcon(rawUrl, false);
+    return fetchInfo(rawUrl).then(info => info.icon || "");
   }
 
   function refreshIcon(rawUrl) {
-    const url = normalizeHttpUrl(rawUrl);
-    if (url) cache.delete(url);
-    return resolveIcon(rawUrl, true);
+    return refreshInfo(rawUrl).then(info => info.icon || "");
   }
 
   window.SiteIcon = {
@@ -376,6 +415,8 @@
     ensurePermission,
     fetchIcon,
     refreshIcon,
+    fetchInfo,
+    refreshInfo,
     encodeFile,
     normalizeIcon,
     extractIcons

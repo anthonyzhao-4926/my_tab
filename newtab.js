@@ -1614,9 +1614,9 @@ function openDialog({ title, fields, tones, tone, onSave, onDelete, saveText, cu
       <div class="body">
         ${fields.map(f => `
           <div class="fld">
-            <label>${esc(f.label)}</label>
+            <label>${esc(f.label)}${f.required ? `<span class="req">*</span>` : ""}</label>
             <input id="f_${f.key}" value="${esc(f.value || "")}"
-                   placeholder="${esc(f.placeholder || "")}" />
+                   placeholder="${esc(f.placeholder || "")}"${f.required ? " required" : ""} />
             ${f.tip ? `<span class="tip">${esc(f.tip)}</span>` : ""}
           </div>`).join("")}
         ${customHTML || ""}
@@ -1679,7 +1679,7 @@ function linkIconFieldHTML() {
         <div class="linkiconrow">
           <span class="linkiconprev" id="lfPrev" aria-hidden="true"></span>
           <div class="linkiconmeta">
-            <span class="linkiconstatus" id="lfStatus">输入链接后自动获取图标</span>
+            <span class="linkiconstatus" id="lfStatus">输入链接后自动获取图标和名称</span>
             <div class="linkiconacts">
               <button type="button" class="linkiconbtn" id="lfFetch">获取图标</button>
               <button type="button" class="linkiconbtn" id="lfPick">上传图标</button>
@@ -1704,18 +1704,24 @@ function requestLinkIconAfterSave(linkId, url) {
   try { permission = SiteIcon.ensurePermission(); }
   catch (e) { return; }
   Promise.resolve(permission).then(granted => {
-    if (!granted) return "";
-    return SiteIcon.fetchIcon(target);
-  }).then(icon => {
-    if (!icon) return;
+    if (!granted) return null;
+    return SiteIcon.fetchInfo(target);
+  }).then(info => {
+    if (!info) return;
     const hit = Store.locateLink(linkId);
-    if (!hit || softDeleted(hit.link) || hit.link.icon) return;
-    Store.updateLink(linkId, { icon });
+    if (!hit || softDeleted(hit.link)) return;
+    const patch = {};
+    if (info.icon && !hit.link.icon) patch.icon = info.icon;
+    if (info.title && (!hit.link.name || hit.link.name === "新条目" || hit.link.name === "未命名")) {
+      patch.name = info.title;
+    }
+    if (!Object.keys(patch).length) return;
+    Store.updateLink(linkId, patch);
     renderFlow();
   }).catch(() => { });
 }
 
-function bindLinkIconDialog(initialIcon) {
+function bindLinkIconDialog(initialIcon, initialName) {
   const prev = dlg.querySelector("#lfPrev");
   const statusEl = dlg.querySelector("#lfStatus");
   const fetchBtn = dlg.querySelector("#lfFetch");
@@ -1731,6 +1737,8 @@ function bindLinkIconDialog(initialIcon) {
   let autoTimer = 0;
   let seq = 0;
   let suppressed = false; // 用户主动清除后，保存时不再自动补图标
+  let autoName = "";      // 最近一次自动填入的名称
+  let nameEdited = !!String(initialName || "").trim();
 
   const hostOf = url => {
     try { return new URL(url).hostname.replace(/^www\./, ""); } catch (e) { return ""; }
@@ -1760,46 +1768,71 @@ function bindLinkIconDialog(initialIcon) {
       if (clearBtn) clearBtn.hidden = true;
     }
   };
+  const applyAutoName = title => {
+    const next = String(title || "").trim();
+    if (!next || !nameInput) return false;
+    const cur = String(nameInput.value || "").trim();
+    if (nameEdited && cur !== autoName) return false;
+    if (cur && cur !== autoName) return false;
+    if (cur !== next) {
+      nameInput.value = next;
+      if (!icon) renderPreview();
+    }
+    autoName = next;
+    return true;
+  };
 
   async function doFetch({ force, requestPermission, auto }) {
     const url = currentUrl();
     if (!url) {
-      setStatus(requestPermission ? "请先输入有效链接" : "输入链接后自动获取图标",
+      setStatus(requestPermission ? "请先输入有效链接" : "输入链接后自动获取图标和名称",
         requestPermission ? "warn" : "");
       return "";
     }
     clearTimeout(autoTimer);
     autoTimer = 0;
     const my = ++seq;
-    setStatus("正在获取图标…", "busy");
+    const customOnly = auto && source === "custom";
+    setStatus(customOnly ? "正在自动获取名称…" : "正在获取图标和名称…", "busy");
     if (typeof SiteIcon === "undefined") {
-      setStatus("当前环境不支持自动获取图标", "warn");
+      setStatus("当前环境不支持自动获取图标和名称", "warn");
       return "";
     }
     if (!SiteIcon.canFetch()) {
       if (!requestPermission) {
-        setStatus("保存时将自动获取图标，也可点击「获取图标」");
+        setStatus("保存时将自动获取图标和名称，也可点击「获取图标」");
         return "";
       }
       const granted = await SiteIcon.ensurePermission();
       if (my !== seq || !prev || !prev.isConnected) return "";
       if (!granted) {
-        setStatus("未授权读取网页，无法自动获取图标", "warn");
+        setStatus("未授权读取网页，无法自动获取图标和名称", "warn");
         return "";
       }
     }
     try {
-      const data = force ? await SiteIcon.refreshIcon(url) : await SiteIcon.fetchIcon(url);
+      const info = force ? await SiteIcon.refreshInfo(url) : await SiteIcon.fetchInfo(url);
       if (my !== seq || !prev || !prev.isConnected) return "";
+      const data = (info && info.icon) || "";
+      const named = applyAutoName(info && info.title);
+      const nameLabel = named ? "图标和名称" : "图标";
+      if (auto && source === "custom") {
+        if (named) setStatus("已自动获取名称，保留自定义图标", "ok");
+        else if (!data) setStatus("未找到图标，可上传自定义图标", "warn");
+        return data;
+      }
       if (!data) {
-        setStatus(icon ? "未找到新图标，保留当前图标" : "未找到图标，可上传自定义图标", "warn");
+        setStatus(icon
+          ? "未找到新图标，保留当前图标"
+          : (named ? "已获取名称，未找到图标，可上传自定义图标" : "未找到图标，可上传自定义图标"),
+        "warn");
         return "";
       }
       icon = data;
       source = "auto";
       suppressed = false;
       renderPreview();
-      setStatus(auto ? "已自动获取图标" : "已获取图标", "ok");
+      setStatus((auto ? "已自动获取" : "已获取") + nameLabel, "ok");
       return data;
     } catch (e) {
       if (my === seq && prev && prev.isConnected) {
@@ -1811,16 +1844,16 @@ function bindLinkIconDialog(initialIcon) {
 
   renderPreview();
   if (icon) setStatus("已设置图标，可点击「获取图标」更新");
-  else if (!currentUrl()) setStatus("输入链接后自动获取图标");
+  else if (!currentUrl()) setStatus("输入链接后自动获取图标和名称");
 
   nameInput?.addEventListener("input", () => {
+    nameEdited = true;
     if (!icon) renderPreview();
   });
 
   urlInput?.addEventListener("input", () => {
     suppressed = false;
     if (!icon) renderPreview();
-    if (source === "custom") return;
     clearTimeout(autoTimer);
     autoTimer = 0;
     seq++;
@@ -1831,14 +1864,14 @@ function bindLinkIconDialog(initialIcon) {
     }
     const url = currentUrl();
     if (!url) {
-      setStatus("输入链接后自动获取图标");
+      setStatus("输入链接后自动获取图标和名称");
       return;
     }
     if (typeof SiteIcon === "undefined" || !SiteIcon.canFetch()) {
-      setStatus("保存时将自动获取图标，也可点击「获取图标」");
+      setStatus("保存时将自动获取图标和名称，也可点击「获取图标」");
       return;
     }
-    setStatus("正在获取图标…", "busy");
+    setStatus(source === "custom" ? "正在自动获取名称…" : "正在获取图标和名称…", "busy");
     const my = ++seq;
     autoTimer = setTimeout(() => {
       autoTimer = 0;
@@ -1904,24 +1937,36 @@ function bindLinkIconDialog(initialIcon) {
 
 function openLinkDialog({ groupId, link }) {
   const isEdit = !!link;
-  const initialUrl = isEdit ? Store.normalizeUrl(link.url) : "";
+  const initialUrl = isEdit
+    ? (() => {
+      const u = Store.normalizeUrl(link.url || "");
+      return u === "#" ? "" : u;
+    })()
+    : "";
   const initialName = isEdit ? (link.name || "") : "";
   let iconCtl = null;
 
   openDialog({
     title: isEdit ? "编辑条目" : "添加条目",
     fields: [
-      { key: "name", label: "名称", value: initialName, placeholder: "例如：GitHub" },
       {
-        key: "url", label: "链接", value: initialUrl, placeholder: "https://…",
-        tip: isEdit ? "输入链接后会自动获取图标" : "可留空，之后补上；输入链接后会自动获取图标"
+        key: "url", label: "链接", required: true, value: initialUrl, placeholder: "https://…",
+        tip: "必填；输入后自动获取图标和名称"
+      },
+      {
+        key: "name", label: "名称", value: initialName,
+        placeholder: "自动获取网页标题，也可手动填写"
       }
     ],
     customHTML: linkIconFieldHTML(),
     saveText: isEdit ? "保存" : "添加",
     onSave: v => {
-      const name = v.name || (isEdit ? link.name : "新条目");
       const url = (v.url || "").trim();
+      if (!url || url === "#") {
+        toast("请填写链接");
+        return false;
+      }
+      const name = v.name || (isEdit ? link.name : "新条目");
       const icon = iconCtl ? iconCtl.getIcon() : Store.normalizeIcon(link && link.icon);
       const autoFetch = !icon && !(iconCtl && iconCtl.isSuppressed());
       const fetchUrl = isHttpUrl(url) ? Store.normalizeUrl(url) : "";
@@ -1947,7 +1992,7 @@ function openLinkDialog({ groupId, link }) {
       : undefined
   });
 
-  iconCtl = bindLinkIconDialog(isEdit ? link.icon : "");
+  iconCtl = bindLinkIconDialog(isEdit ? link.icon : "", initialName);
 }
 
 function confirmDialog(title, text, onOk) {
