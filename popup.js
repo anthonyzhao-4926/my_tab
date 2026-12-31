@@ -688,6 +688,12 @@
       showToast("请输入分组名称", "err");
       return;
     }
+    /* 弹窗可能已打开一段时间，先读最新数据，避免用旧快照覆盖其它页面刚做的删除 */
+    await loadStorageState();
+    if (!Store.findCategory(catId)) {
+      showToast("分类已不存在，请重新选择", "err");
+      return;
+    }
     const group = createGroupInCategory(catId, name);
     if (!group) {
       showToast("新建分组失败，请重试", "err");
@@ -983,6 +989,22 @@
             if (info) applyInfo(info, { auto: true, notify: false });
           } catch (e) { /* 拿不到图标照常收藏 */ }
         }
+      }
+
+      /* 获取图标可能等待较久，期间其它页面可能删除了条目：写入前重新读取最新数据，
+         避免把旧快照整份写回而丢失 deletedAt / purged 删除标记 */
+      await loadStorageState();
+      if (!Store.findCategory(selected.catId)) {
+        showToast("原分类已不存在，请重新选择", "err");
+        initTargets(readPrefs(), findExistingLink(linkValue));
+        updateDuplicateNote();
+        return;
+      }
+      if (!Store.locateGroup(selected.groupId)) {
+        showToast("目标分组已不存在，请重新选择", "err");
+        initTargets(readPrefs(), findExistingLink(linkValue));
+        updateDuplicateNote();
+        return;
       }
 
       const finalName = nameInput.value.trim()
