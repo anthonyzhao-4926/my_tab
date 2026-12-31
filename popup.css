@@ -33,10 +33,15 @@ button, input { font: inherit; }
   flex-direction: column;
 }
 
-/* ---------- 名称与链接：两个清晰的独立输入框 ---------- */
+/* ---------- 方案 02：白卡浮起的信息编辑块 ---------- */
 .compose {
   position: relative;
-  padding: 14px 14px 6px;
+  margin: 10px 10px 5px;
+  padding: 11px 12px 12px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid rgba(24, 44, 74, .09);
+  box-shadow: 0 8px 20px -18px rgba(18, 40, 82, .5);
   display: flex;
   flex-direction: column;
   gap: 9px;
@@ -51,11 +56,11 @@ button, input { font: inherit; }
 }
 
 .field-label {
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 600;
   letter-spacing: .04em;
   color: var(--ink-3);
-  padding-left: 2px;
+  padding-left: 1px;
 }
 
 .name-row {
@@ -67,9 +72,9 @@ button, input { font: inherit; }
 
 .input {
   width: 100%;
-  height: 35px;
-  border: 1px solid rgba(24, 44, 74, .1);
-  border-radius: 9px;
+  height: 34px;
+  border: 1px solid rgba(24, 44, 74, .07);
+  border-radius: 8px;
   background: #f8fafd;
   padding: 0 10px;
   color: var(--ink);
@@ -85,7 +90,7 @@ button, input { font: inherit; }
 .input:focus {
   background: #fff;
   border-color: rgba(37, 99, 235, .45);
-  box-shadow: 0 0 0 2.5px rgba(37, 99, 235, .09);
+  box-shadow: 0 0 0 2.5px rgba(37, 99, 235, .08);
 }
 
 .input.invalid {
@@ -155,8 +160,8 @@ button, input { font: inherit; }
 .icon-menu {
   position: absolute;
   z-index: 40;
-  left: 13px;
-  top: 52px;
+  left: 14px;
+  top: 68px;
   width: 136px;
   padding: 5px;
   border-radius: 11px;
@@ -188,7 +193,7 @@ button, input { font: inherit; }
 }
 
 /* ---------- 搜索 ---------- */
-.search-wrap { padding: 1px 12px 6px; flex: none; }
+.search-wrap { padding: 4px 12px 8px; flex: none; }
 
 .search-input {
   display: flex;
@@ -237,15 +242,15 @@ button, input { font: inherit; }
   min-height: 0;
   overflow: auto;
   padding: 0 10px 6px;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  scroll-padding-top: 44px;
 }
+.tree::-webkit-scrollbar { width: 0; height: 0; display: none; }
 
+/* 分类之间纯留白，不显示分隔线 */
 .tree-cat { padding-bottom: 2px; }
-.tree-cat + .tree-cat {
-  margin-top: 3px;
-  padding-top: 3px;
-  border-top: 1px solid rgba(24, 44, 74, .07);
-}
+.tree-cat + .tree-cat { margin-top: 8px; }
 
 .tree-cat-head {
   width: 100%;
@@ -263,8 +268,19 @@ button, input { font: inherit; }
   transition: background .12s, color .12s;
 }
 .tree-cat-head:hover { background: #f6f9fd; }
-.tree-cat.open > .tree-cat-head,
-.tree-cat-head.on { color: var(--ink); font-weight: 600; }
+.tree-cat-head.on .t-name { color: var(--ink); }
+
+/* 展开分类：浅蓝底色 + 滚动分组时标题吸顶冻结 */
+.tree-cat.open > .tree-cat-head {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: #eaf2ff;
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 1px 0 rgba(37, 99, 235, .07);
+}
+.tree-cat.open > .tree-cat-head:hover { background: #e5efff; }
 
 .t-chev {
   flex: none;

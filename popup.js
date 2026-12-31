@@ -574,7 +574,7 @@
       groupId: selGroup ? selGroup.id : "",
       groupName: selGroup ? selGroup.name : ""
     };
-    openCat = selCat ? selCat.id : "";
+    openCat = "";   // 分类默认全部折叠
     newGroupCat = "";
     searchQuery = "";
     searchOpen = new Set();
