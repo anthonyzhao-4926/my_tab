@@ -902,14 +902,8 @@
       }));
 
       done = true;
-      saveBtn.textContent = "已收藏 ✓";
-      saveBtn.classList.add("done");
-      const catName = hit ? hit.cat.name : selected.catName;
-      const groupName = hit ? hit.group.title : selected.groupName;
-      showToast(`已收藏到「${catName} / ${groupName}」`, "ok");
-      setTimeout(() => {
-        try { window.close(); } catch (e) { }
-      }, 620);
+      /* 写入成功后直接收起弹窗，不再延迟或提示 */
+      try { window.close(); } catch (e) { }
     } catch (e) {
       showToast((e && e.message) || "收藏失败，请重试", "err");
     } finally {
