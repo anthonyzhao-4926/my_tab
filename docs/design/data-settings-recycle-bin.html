@@ -1,0 +1,2796 @@
+<!doctype html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>数据设置重组 · 软删数据恢复 · 设计稿</title>
+  <style>
+    :root {
+      --ink: #182433;
+      --ink-2: #566475;
+      --ink-3: #94a2b3;
+      --line: rgba(24, 44, 74, .11);
+      --soft: rgba(37, 99, 235, .05);
+      --accent: #2563eb;
+      --danger: #c1564e;
+      --warn: #b45309;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+        "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(1100px 600px at 8% 0%, #e7effb 0%, rgba(231, 239, 251, 0) 60%),
+        radial-gradient(900px 600px at 100% 0%, #eef3fb 0%, rgba(238, 243, 251, 0) 55%),
+        #eef2f8;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+      font-size: 13px;
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    /* ================= 页面头部 ================= */
+    .pv-head {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 34px 26px 18px;
+    }
+
+    .pv-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 9px;
+      color: var(--ink-3);
+      font-size: 10px;
+      font-weight: 650;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    .pv-kicker::before {
+      content: "";
+      width: 18px;
+      height: 1px;
+      background: rgba(24, 44, 74, .25);
+    }
+
+    .pv-head h1 {
+      margin: 0 0 8px;
+      font-size: 25px;
+      letter-spacing: -.02em;
+    }
+
+    .pv-head p {
+      margin: 0;
+      max-width: 800px;
+      color: var(--ink-2);
+      font-size: 12.5px;
+      line-height: 1.8;
+    }
+
+    .pv-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .pv-meta span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(20, 42, 72, .09);
+      background: rgba(255, 255, 255, .65);
+      color: var(--ink-2);
+      font-size: 10.5px;
+    }
+
+    .pv-meta span::before {
+      content: "";
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--accent);
+      opacity: .6;
+    }
+
+    /* ================= 主布局 ================= */
+    .pv-layout {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 0 26px 24px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .stage-col {
+      min-width: 0;
+    }
+
+    .stage-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .stage-hint {
+      color: var(--ink-2);
+      font-size: 11.5px;
+      line-height: 1.65;
+    }
+
+    .stage-actions {
+      display: flex;
+      flex: none;
+      gap: 8px;
+    }
+
+    .btn-ghost {
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 9px;
+      border: 1px solid rgba(20, 42, 72, .13);
+      background: rgba(255, 255, 255, .72);
+      color: var(--ink-2);
+      font-size: 10.5px;
+      cursor: pointer;
+      transition: .16s;
+      white-space: nowrap;
+    }
+
+    .btn-ghost:hover {
+      color: var(--ink);
+      border-color: rgba(20, 42, 72, .28);
+      background: #fff;
+    }
+
+    /* ================= 浏览器预览框 ================= */
+    .browser {
+      position: relative;
+      border-radius: 16px;
+      overflow: hidden;
+      background: #eaf0f7;
+      box-shadow:
+        0 0 0 1px rgba(24, 44, 74, .08),
+        0 24px 60px -30px rgba(13, 32, 54, .45);
+    }
+
+    .browser-chrome {
+      height: 38px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 14px;
+      background: #f7f9fc;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .browser-dots {
+      display: flex;
+      gap: 6px;
+    }
+
+    .browser-dots i {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: block;
+    }
+
+    .browser-dots i:nth-child(1) { background: #ff5f57; }
+    .browser-dots i:nth-child(2) { background: #febc2e; }
+    .browser-dots i:nth-child(3) { background: #28c840; }
+
+    .browser-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-2);
+    }
+
+    .browser-url {
+      margin-left: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 9.5px;
+      color: var(--ink-3);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .browser-body {
+      position: relative;
+      height: 760px;
+      overflow: hidden;
+      background: #eaf0f7;
+    }
+
+    /* ---- 主页背景（被设置抽屉遮住一部分） ---- */
+    .mock-page {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      background:
+        radial-gradient(700px 420px at 16% 4%, rgba(190, 216, 247, .85), rgba(190, 216, 247, 0) 65%),
+        radial-gradient(600px 460px at 54% 88%, rgba(214, 228, 247, .9), rgba(214, 228, 247, 0) 65%),
+        linear-gradient(135deg, #dceaf9 0%, #eef4fb 48%, #e4edf8 100%);
+    }
+
+    .mock-dmask {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      background: rgba(12, 28, 48, .12);
+      pointer-events: none;
+    }
+
+    .mock-nav {
+      width: 152px;
+      flex: none;
+      padding: 18px 10px 16px;
+      border-right: 1px solid rgba(24, 44, 74, .08);
+      background: rgba(255, 255, 255, .52);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .mock-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 6px 12px;
+      margin-bottom: 4px;
+      border-bottom: 1px solid rgba(24, 44, 74, .07);
+    }
+
+    .mock-brand-logo {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #2563eb, #6d9cf8);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      box-shadow: 0 4px 10px -4px rgba(37, 99, 235, .55);
+    }
+
+    .mock-brand b {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 650;
+      line-height: 1.3;
+    }
+
+    .mock-brand span {
+      display: block;
+      font-size: 8.5px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+    }
+
+    .mock-nav-item {
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11px;
+      color: var(--ink-2);
+    }
+
+    .mock-nav-item.active {
+      background: rgba(37, 99, 235, .1);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .mock-nav-item::before {
+      content: "";
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: .45;
+    }
+
+    .mock-nav-add {
+      margin-top: 8px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px dashed rgba(20, 42, 72, .16);
+      display: grid;
+      place-items: center;
+      color: var(--ink-3);
+      font-size: 10px;
+    }
+
+    .mock-main {
+      flex: 1;
+      min-width: 0;
+      padding: 30px 28px;
+    }
+
+    .mock-clock {
+      font-size: 40px;
+      font-weight: 280;
+      letter-spacing: -.02em;
+      color: rgba(24, 36, 51, .8);
+      line-height: 1;
+    }
+
+    .mock-date {
+      margin-top: 7px;
+      font-size: 11px;
+      color: var(--ink-2);
+    }
+
+    .mock-search {
+      margin-top: 22px;
+      height: 40px;
+      max-width: 340px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, .78);
+      box-shadow: 0 6px 18px -12px rgba(17, 37, 66, .35);
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 0 13px;
+      color: var(--ink-3);
+      font-size: 11px;
+    }
+
+    .mock-cols {
+      margin-top: 26px;
+      display: flex;
+      gap: 14px;
+      max-width: 340px;
+    }
+
+    .mock-col {
+      flex: 1;
+      min-width: 0;
+      border-radius: 13px;
+      border: 1px solid rgba(255, 255, 255, .75);
+      background: rgba(255, 255, 255, .58);
+      padding: 10px;
+    }
+
+    .mock-col-title {
+      font-size: 10px;
+      font-weight: 650;
+      color: var(--ink-2);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .mock-col-title::before {
+      content: "";
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .mock-link {
+      height: 24px;
+      margin-bottom: 5px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, .72);
+      padding: 0 7px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 9.5px;
+      color: var(--ink-2);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mock-link i {
+      width: 8px;
+      height: 8px;
+      border-radius: 3px;
+      background: rgba(37, 99, 235, .35);
+      flex: none;
+    }
+
+    /* ---- 设置抽屉 ---- */
+    .mock-drawer {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 6;
+      width: 392px;
+      max-width: 94%;
+      background: rgba(250, 253, 252, .98);
+      backdrop-filter: blur(30px) saturate(180%);
+      -webkit-backdrop-filter: blur(30px) saturate(180%);
+      border-left: 1px solid rgba(22, 42, 68, .1);
+      box-shadow: -30px 0 80px -40px rgba(13, 32, 54, .5);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .mock-drawer>header {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 18px 18px 14px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .mock-drawer>header h3 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 650;
+      letter-spacing: -.01em;
+    }
+
+    .mock-drawer>header .sub {
+      margin-left: auto;
+      font-size: 10.5px;
+      color: var(--ink-3);
+      letter-spacing: .08em;
+    }
+
+    .mock-drawer>header button {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, .8);
+      color: var(--ink-2);
+      cursor: default;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      line-height: 1;
+      padding: 0;
+      flex: none;
+    }
+
+    .dbody {
+      flex: 1;
+      overflow: auto;
+      padding: 12px 16px 24px;
+    }
+
+    .sec {
+      padding: 14px;
+      border: 1px solid rgba(20, 42, 72, .07);
+      border-radius: 14px;
+      background: rgba(255, 255, 255, .88);
+      box-shadow: 0 1px 2px rgba(17, 37, 66, .03);
+    }
+
+    .secHead {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 10px;
+      font-size: 10px;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+      font-weight: 650;
+    }
+
+    .secHead::after {
+      content: "";
+      order: 2;
+      flex: 1;
+      height: 1px;
+      background: var(--line);
+    }
+
+    .secHead .secSum {
+      order: 1;
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 9px;
+      letter-spacing: .02em;
+      text-transform: none;
+      font-weight: 600;
+      color: var(--ink-3);
+      background: rgba(20, 42, 72, .05);
+    }
+
+    .secHead .secSum.has-soft {
+      color: var(--warn);
+      background: rgba(180, 83, 9, .1);
+    }
+
+    /* ---- 数据设置内的子分组 ---- */
+    .dgroup {
+      padding: 12px 0;
+    }
+
+    .dgroup:first-of-type {
+      padding-top: 2px;
+    }
+
+    .dgroup:last-of-type {
+      padding-bottom: 0;
+    }
+
+    .dgroup+.dgroup {
+      border-top: 1px dashed rgba(20, 42, 72, .12);
+    }
+
+    .dgroup-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 9px;
+    }
+
+    .dgroup-head b {
+      font-size: 11.5px;
+      font-weight: 650;
+      letter-spacing: .01em;
+      color: var(--ink);
+    }
+
+    .dgroup-head>span {
+      font-size: 9.5px;
+      color: var(--ink-3);
+      text-align: right;
+      line-height: 1.4;
+    }
+
+    .miniPill {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 9px;
+      font-weight: 600;
+      color: var(--accent);
+      background: rgba(37, 99, 235, .09);
+      white-space: nowrap;
+    }
+
+    .miniPill.ok {
+      color: #2f9e44;
+      background: rgba(47, 158, 68, .1);
+    }
+
+    /* 备份与迁移 */
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn-line {
+      height: 36px;
+      padding: 0 9px;
+      border-radius: 10px;
+      border: 1px solid rgba(20, 42, 72, .12);
+      background: #fff;
+      color: var(--ink-2);
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: .16s;
+      white-space: nowrap;
+    }
+
+    .btn-line svg {
+      width: 13px;
+      height: 13px;
+      flex: none;
+    }
+
+    .btn-line:hover {
+      color: var(--ink);
+      border-color: rgba(20, 42, 72, .24);
+      box-shadow: 0 2px 8px -2px rgba(17, 37, 66, .12);
+    }
+
+    /* 批量获取条目图标（沿用现有卡片风格） */
+    .iconBatchCard {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 12px;
+      border: 1px solid rgba(20, 42, 72, .09);
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(37, 99, 235, .055), rgba(255, 255, 255, .88));
+    }
+
+    .iconBatchIcon {
+      flex: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: #fff;
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 4px 10px -6px rgba(37, 99, 235, .4);
+    }
+
+    .iconBatchIcon svg {
+      width: 17px;
+      height: 17px;
+    }
+
+    .iconBatchText {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .iconBatchText b {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .iconBatchText i {
+      font-style: normal;
+      font-size: 10px;
+      color: var(--ink-3);
+      line-height: 1.5;
+    }
+
+    .iconBatchBtn {
+      flex: none;
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 9px;
+      border: 1px solid rgba(37, 99, 235, .28);
+      background: #fff;
+      color: var(--accent);
+      font-size: 11px;
+      cursor: pointer;
+      transition: background .15s, color .15s, border-color .15s, opacity .15s;
+    }
+
+    .iconBatchBtn:hover:not(:disabled) {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .iconBatchBtn:disabled {
+      opacity: .5;
+      cursor: default;
+    }
+
+    .iconBatchBtn.stop {
+      border-color: rgba(208, 86, 78, .32);
+      color: #c1564e;
+    }
+
+    .iconBatchBtn.stop:hover {
+      background: rgba(208, 86, 78, .08);
+      color: #b84942;
+    }
+
+    .iconBatchHint {
+      margin-top: 8px;
+      font-size: 10.5px;
+      color: var(--ink-3);
+      line-height: 1.6;
+    }
+
+    .iconBatchHint.ok { color: #1f8a5b; }
+    .iconBatchHint.err { color: #c1564e; }
+    .iconBatchHint.busy { color: var(--ink-2); }
+
+    /* 回收站 */
+    .recycleCard {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(180, 83, 9, .16);
+      background: linear-gradient(135deg, rgba(245, 158, 11, .085), rgba(255, 255, 255, .9));
+      cursor: pointer;
+      text-align: left;
+      transition: .16s;
+    }
+
+    .recycleCard:hover {
+      border-color: rgba(180, 83, 9, .36);
+      box-shadow: 0 6px 16px -10px rgba(180, 83, 9, .5);
+      transform: translateY(-1px);
+    }
+
+    .recycleIcon {
+      flex: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: #fff;
+      color: var(--warn);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 4px 10px -6px rgba(180, 83, 9, .45);
+    }
+
+    .recycleIcon svg {
+      width: 17px;
+      height: 17px;
+    }
+
+    .recycleText {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .recycleText b {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .recycleText i {
+      font-style: normal;
+      font-size: 10px;
+      color: var(--ink-3);
+      line-height: 1.5;
+    }
+
+    .recycleArrow {
+      flex: none;
+      color: var(--ink-3);
+      display: grid;
+      place-items: center;
+    }
+
+    .recycleArrow svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    .recycleNote {
+      margin-top: 7px;
+      font-size: 9.5px;
+      color: var(--ink-3);
+      line-height: 1.55;
+    }
+
+    /* 危险操作 */
+    .danger-row {
+      width: 100%;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(20, 42, 72, .12);
+      background: #fff;
+      color: var(--ink-2);
+      font-size: 11.5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      transition: .16s;
+      text-align: left;
+    }
+
+    .danger-row+.danger-row {
+      margin-top: 8px;
+    }
+
+    .danger-row i {
+      font-style: normal;
+      font-size: 9.5px;
+      color: var(--ink-3);
+    }
+
+    .danger-row:hover {
+      color: #b84942;
+      border-color: rgba(208, 86, 78, .35);
+      background: rgba(208, 86, 78, .04);
+    }
+
+    .danger-row:hover i {
+      color: var(--danger);
+    }
+
+    /* ================= 弹窗 ================= */
+    .modal-mask {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      background: rgba(12, 28, 48, .42);
+      backdrop-filter: blur(3px);
+      -webkit-backdrop-filter: blur(3px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      animation: fadein .16s ease both;
+    }
+
+    .modal-mask.confirm-mask {
+      z-index: 40;
+    }
+
+    @keyframes fadein {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes pop {
+      from { opacity: 0; transform: translateY(8px) scale(.985); }
+      to { opacity: 1; transform: none; }
+    }
+
+    .modal {
+      width: min(590px, 100%);
+      max-height: 100%;
+      background: #fff;
+      border-radius: 18px;
+      box-shadow: 0 40px 90px -30px rgba(10, 26, 45, .55);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: pop .18s ease both;
+    }
+
+    .modal-head {
+      flex: none;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 18px 18px 12px;
+    }
+
+    .modal-title {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+    }
+
+    .modal-icon {
+      flex: none;
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, rgba(37, 99, 235, .13), rgba(37, 99, 235, .04));
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+    }
+
+    .modal-icon svg {
+      width: 19px;
+      height: 19px;
+    }
+
+    .modal-title h3 {
+      margin: 0 0 3px;
+      font-size: 15px;
+      font-weight: 650;
+      letter-spacing: -.01em;
+    }
+
+    .modal-title p {
+      margin: 0;
+      font-size: 10.5px;
+      color: var(--ink-3);
+      line-height: 1.5;
+    }
+
+    .modal-close {
+      flex: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, .8);
+      color: var(--ink-2);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      line-height: 1;
+      padding: 0;
+      transition: .16s;
+    }
+
+    .modal-close:hover {
+      background: #fff;
+      color: var(--ink);
+    }
+
+    .modal-close:focus,
+    .btn-danger:focus,
+    .btn-soft:focus,
+    .btn-primary:focus {
+      outline: none;
+    }
+
+    .modal-close:focus-visible,
+    .btn-danger:focus-visible,
+    .btn-soft:focus-visible,
+    .btn-primary:focus-visible {
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, .28);
+    }
+
+    .recycle-tabs {
+      flex: none;
+      display: flex;
+      gap: 4px;
+      margin: 0 18px;
+      padding: 4px;
+      border-radius: 12px;
+      background: rgba(20, 42, 72, .055);
+    }
+
+    .rtab {
+      flex: 1;
+      min-width: 0;
+      height: 32px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--ink-2);
+      font-size: 11.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: .15s;
+      white-space: nowrap;
+    }
+
+    .rtab svg {
+      width: 14px;
+      height: 14px;
+      flex: none;
+    }
+
+    .rtab:hover {
+      color: var(--ink);
+    }
+
+    .rtab.active {
+      background: #fff;
+      color: var(--accent);
+      box-shadow: 0 2px 8px -4px rgba(17, 37, 66, .25);
+    }
+
+    .rtab-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      font-size: 9.5px;
+      font-weight: 650;
+      background: rgba(20, 42, 72, .07);
+      color: var(--ink-2);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .rtab.active .rtab-count {
+      background: rgba(37, 99, 235, .1);
+      color: var(--accent);
+    }
+
+    .rtab-count.zero {
+      opacity: .55;
+    }
+
+    .recycle-body {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      padding: 14px 18px 10px;
+    }
+
+    .recycle-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .ritem {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 11px 12px;
+      border: 1px solid rgba(20, 42, 72, .09);
+      border-radius: 12px;
+      background: #fff;
+      max-height: 96px;
+      overflow: hidden;
+      transition:
+        opacity .22s ease,
+        transform .22s ease,
+        max-height .22s ease,
+        padding .22s ease,
+        margin .22s ease,
+        border-color .15s,
+        box-shadow .15s;
+    }
+
+    .ritem:hover {
+      border-color: rgba(20, 42, 72, .18);
+      box-shadow: 0 4px 12px -8px rgba(17, 37, 66, .25);
+    }
+
+    .ritem.removing {
+      opacity: 0;
+      transform: translateX(14px);
+      max-height: 0;
+      padding-top: 0;
+      padding-bottom: 0;
+      margin-top: -8px;
+      border-width: 0;
+      pointer-events: none;
+    }
+
+    .ritem-icon {
+      flex: none;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .ritem-icon svg {
+      width: 17px;
+      height: 17px;
+    }
+
+    .ritem-icon.cat {
+      background: rgba(37, 99, 235, .1);
+      color: var(--accent);
+    }
+
+    .ritem-icon.grp {
+      background: rgba(20, 42, 72, .06);
+    }
+
+    .ritem-icon.lnk {
+      color: #fff;
+      font-size: 13px;
+      letter-spacing: -.02em;
+    }
+
+    .ritem-text {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .ritem-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ritem-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 2px 7px;
+      font-size: 9.5px;
+      color: var(--ink-3);
+      line-height: 1.5;
+    }
+
+    .ritem-meta .meta-dot {
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: .55;
+    }
+
+    .ritem-meta .path {
+      color: var(--ink-2);
+    }
+
+    .ritem-time {
+      flex: none;
+      font-size: 9.5px;
+      color: var(--ink-3);
+      white-space: nowrap;
+    }
+
+    .btn-restore {
+      flex: none;
+      height: 29px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(37, 99, 235, .26);
+      background: #fff;
+      color: var(--accent);
+      font-size: 10.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      transition: .15s;
+      white-space: nowrap;
+    }
+
+    .btn-restore svg {
+      width: 12px;
+      height: 12px;
+    }
+
+    .btn-restore:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .btn-restore:disabled {
+      opacity: .55;
+      cursor: default;
+    }
+
+    .rempty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 44px 18px;
+      border: 1px dashed rgba(20, 42, 72, .15);
+      border-radius: 14px;
+      background: rgba(20, 42, 72, .015);
+      color: var(--ink-3);
+      text-align: center;
+    }
+
+    .rempty svg {
+      width: 30px;
+      height: 30px;
+      opacity: .45;
+      margin-bottom: 3px;
+    }
+
+    .rempty b {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-2);
+    }
+
+    .rempty span {
+      font-size: 10.5px;
+      line-height: 1.6;
+    }
+
+    .modal-foot {
+      flex: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 18px 14px;
+      border-top: 1px solid var(--line);
+    }
+
+    .foot-note {
+      font-size: 10px;
+      color: var(--ink-3);
+      line-height: 1.5;
+    }
+
+    .foot-note b {
+      color: var(--ink-2);
+      font-weight: 600;
+    }
+
+    .btn-soft {
+      flex: none;
+      height: 32px;
+      padding: 0 14px;
+      border-radius: 9px;
+      border: 1px solid rgba(20, 42, 72, .14);
+      background: #fff;
+      color: var(--ink-2);
+      font-size: 11px;
+      cursor: pointer;
+      transition: .15s;
+    }
+
+    .btn-soft:hover {
+      color: var(--ink);
+      border-color: rgba(20, 42, 72, .26);
+    }
+
+    /* 二次确认弹窗 */
+    .confirm {
+      width: min(360px, 100%);
+      padding: 18px;
+      border-radius: 16px;
+      background: #fff;
+      box-shadow: 0 40px 90px -30px rgba(10, 26, 45, .55);
+      animation: pop .18s ease both;
+    }
+
+    .confirm-ico {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: rgba(208, 86, 78, .1);
+      color: var(--danger);
+      display: grid;
+      place-items: center;
+      margin-bottom: 10px;
+    }
+
+    .confirm-ico svg {
+      width: 18px;
+      height: 18px;
+    }
+
+    .confirm h3 {
+      margin: 0 0 6px;
+      font-size: 14px;
+      font-weight: 650;
+    }
+
+    .confirm p {
+      margin: 0;
+      color: var(--ink-2);
+      font-size: 11.5px;
+      line-height: 1.7;
+    }
+
+    .confirm-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .btn-danger {
+      flex: none;
+      height: 32px;
+      padding: 0 14px;
+      border-radius: 9px;
+      border: 1px solid rgba(208, 86, 78, .35);
+      background: #c1564e;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: .15s;
+    }
+
+    .btn-danger:hover {
+      background: #b84942;
+      border-color: #b84942;
+    }
+
+    /* 轻提示 */
+    .toast {
+      position: absolute;
+      left: 50%;
+      bottom: 20px;
+      z-index: 60;
+      max-width: 82%;
+      padding: 9px 14px;
+      border-radius: 10px;
+      background: rgba(17, 32, 52, .93);
+      color: #fff;
+      font-size: 11px;
+      line-height: 1.5;
+      text-align: center;
+      box-shadow: 0 12px 30px -12px rgba(0, 0, 0, .5);
+      opacity: 0;
+      transform: translate(-50%, 12px);
+      pointer-events: none;
+      transition: opacity .22s ease, transform .22s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    /* ================= 右侧状态栏 ================= */
+    .side-col {
+      position: sticky;
+      top: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .side-card {
+      padding: 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(20, 42, 72, .08);
+      background: rgba(255, 255, 255, .86);
+      box-shadow: 0 1px 2px rgba(17, 37, 66, .03);
+    }
+
+    .side-kicker {
+      margin-bottom: 6px;
+      font-size: 9px;
+      font-weight: 650;
+      letter-spacing: .14em;
+      color: var(--ink-3);
+    }
+
+    .side-card h3 {
+      margin: 0 0 10px;
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    .count-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .count-cell {
+      padding: 8px 6px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, .7);
+      text-align: center;
+    }
+
+    .count-cell b {
+      display: block;
+      font-size: 18px;
+      font-weight: 650;
+      line-height: 1.2;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .count-cell span {
+      font-size: 9.5px;
+      color: var(--ink-3);
+    }
+
+    .btn-primary {
+      width: 100%;
+      height: 34px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: .15s;
+    }
+
+    .btn-primary:hover {
+      background: #1d54d4;
+    }
+
+    .restore-log {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 190px;
+      overflow: auto;
+    }
+
+    .log-empty {
+      padding: 12px 10px;
+      border: 1px dashed var(--line);
+      border-radius: 10px;
+      text-align: center;
+      color: var(--ink-3);
+      font-size: 10.5px;
+      line-height: 1.6;
+    }
+
+    .log-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 10.5px;
+      line-height: 1.5;
+    }
+
+    .log-dot {
+      flex: none;
+      width: 6px;
+      height: 6px;
+      margin-top: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .log-dot.grp { background: #e0a13f; }
+    .log-dot.lnk { background: #0ea5a5; }
+
+    .log-text b {
+      display: block;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .log-text span {
+      display: block;
+      font-size: 9.5px;
+      color: var(--ink-3);
+    }
+
+    .side-card.spec ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .side-card.spec li {
+      position: relative;
+      padding-left: 12px;
+      font-size: 10.5px;
+      line-height: 1.65;
+      color: var(--ink-2);
+    }
+
+    .side-card.spec li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 7px;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--accent);
+      opacity: .55;
+    }
+
+    .side-card.spec li b {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    /* ================= 底部说明 ================= */
+    .pv-notes {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 0 26px 60px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .notes-card {
+      padding: 16px 18px;
+      border-radius: 16px;
+      border: 1px solid rgba(20, 42, 72, .08);
+      background: rgba(255, 255, 255, .82);
+    }
+
+    .notes-head {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .notes-head h2 {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    .notes-head span {
+      font-size: 10.5px;
+      color: var(--ink-3);
+    }
+
+    .compare-grid {
+      display: grid;
+      grid-template-columns: 1fr 24px 1.35fr;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .compare-card {
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, .7);
+      color: var(--ink-2);
+      font-size: 11px;
+      line-height: 1.7;
+    }
+
+    .compare-card.before {
+      background: rgba(148, 162, 179, .06);
+    }
+
+    .compare-card.after {
+      border-color: rgba(37, 99, 235, .16);
+      background: rgba(37, 99, 235, .035);
+    }
+
+    .tag {
+      display: inline-block;
+      margin-bottom: 8px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(20, 42, 72, .06);
+      color: var(--ink-3);
+      font-size: 9px;
+      font-weight: 650;
+      letter-spacing: .04em;
+    }
+
+    .tag.after {
+      color: var(--accent);
+      background: rgba(37, 99, 235, .1);
+    }
+
+    .compare-card ul {
+      margin: 0;
+      padding-left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 10.5px;
+    }
+
+    .compare-arrow {
+      display: grid;
+      place-items: center;
+      color: var(--ink-3);
+      font-size: 16px;
+    }
+
+    .after-row {
+      display: flex;
+      gap: 8px;
+      padding: 4px 0;
+    }
+
+    .after-row+.after-row {
+      border-top: 1px dashed rgba(20, 42, 72, .09);
+    }
+
+    .after-row b {
+      flex: none;
+      width: 78px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .after-row span {
+      font-size: 10.5px;
+      color: var(--ink-2);
+    }
+
+    .rule-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .rule-card {
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, .66);
+    }
+
+    .rule-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .rule-badge {
+      flex: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+    }
+
+    .rule-badge svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    .rule-badge.cat {
+      background: rgba(37, 99, 235, .1);
+      color: var(--accent);
+    }
+
+    .rule-badge.grp {
+      background: rgba(224, 161, 63, .14);
+      color: #b7791f;
+    }
+
+    .rule-badge.lnk {
+      background: rgba(14, 165, 165, .12);
+      color: #0a8f8f;
+    }
+
+    .rule-card b {
+      font-size: 11.5px;
+      font-weight: 650;
+    }
+
+    .rule-card p {
+      margin: 0;
+      font-size: 10.5px;
+      line-height: 1.7;
+      color: var(--ink-2);
+    }
+
+    .rule-card p+p {
+      margin-top: 4px;
+      color: var(--ink-3);
+    }
+
+    /* ================= 响应式 ================= */
+    @media (max-width: 1040px) {
+      .pv-layout {
+        grid-template-columns: 1fr;
+      }
+
+      .side-col {
+        position: static;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 820px) {
+      .side-col {
+        grid-template-columns: 1fr;
+      }
+
+      .compare-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .compare-arrow {
+        transform: rotate(90deg);
+        padding: 2px 0;
+      }
+
+      .rule-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .pv-head,
+      .pv-layout,
+      .pv-notes {
+        padding-left: 14px;
+        padding-right: 14px;
+      }
+
+      .stage-bar {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .mock-nav {
+        display: none;
+      }
+
+      .mock-drawer {
+        width: 100%;
+        max-width: 100%;
+      }
+
+      .browser-body {
+        height: 700px;
+      }
+
+      .rtab {
+        font-size: 10.5px;
+        gap: 3px;
+      }
+
+      .rtab svg {
+        display: none;
+      }
+
+      .ritem-time {
+        display: none;
+      }
+
+      .ritem {
+        flex-wrap: wrap;
+      }
+
+      .ritem-text {
+        flex-basis: calc(100% - 48px);
+      }
+
+      .btn-restore {
+        margin-left: 47px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header class="pv-head">
+    <div class="pv-kicker">Design Preview · Data &amp; Recovery</div>
+    <h1>数据设置重组 · 软删数据恢复</h1>
+    <p>
+      将「批量获取条目图标」移入设置中的数据分区，并按用途把数据相关项重组为「备份与迁移 / 内容维护 / 回收站 / 危险操作」四组。
+      回收站弹窗分为分类软删、分组软删、条目软删三类，仅支持逐个恢复，不提供批量恢复。
+    </p>
+    <div class="pv-meta">
+      <span>条目图标批量获取移入数据设置</span>
+      <span>数据设置分为 4 组</span>
+      <span>弹窗分 3 类查看软删数据</span>
+      <span>仅逐项恢复</span>
+    </div>
+  </header>
+
+  <main class="pv-layout">
+    <section class="stage-col">
+      <div class="stage-bar">
+        <div class="stage-hint">
+          可交互预览：点击抽屉里的「查看并恢复」打开回收站弹窗，点击「恢复」逐项恢复；点击「开始获取」模拟批量获取图标。
+        </div>
+        <div class="stage-actions">
+          <button type="button" class="btn-ghost" id="btnOpenRecycle">打开回收站</button>
+          <button type="button" class="btn-ghost" id="btnResetDemo">重置演示数据</button>
+        </div>
+      </div>
+
+      <div class="browser">
+        <div class="browser-chrome">
+          <span class="browser-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="browser-title">My Tab · 新标签页</span>
+          <span class="browser-url">chrome-extension://…/newtab.html</span>
+        </div>
+
+        <div class="browser-body" id="browserBody">
+          <!-- 模拟主页背景 -->
+          <div class="mock-page" aria-hidden="true">
+            <div class="mock-nav">
+              <div class="mock-brand">
+                <div class="mock-brand-logo">M</div>
+                <div>
+                  <b>My Tab</b>
+                  <span>Workspace</span>
+                </div>
+              </div>
+              <div class="mock-nav-item active">工作台</div>
+              <div class="mock-nav-item">学习</div>
+              <div class="mock-nav-item">收藏</div>
+              <div class="mock-nav-item">灵感</div>
+              <div class="mock-nav-add">＋ 新建分类</div>
+            </div>
+            <div class="mock-main">
+              <div class="mock-clock">10:24</div>
+              <div class="mock-date">周四 · 1 月 1 日</div>
+              <div class="mock-search">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2.2" stroke-linecap="round">
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="M20 20l-3.6-3.6" />
+                </svg>
+                搜索或输入网址…
+              </div>
+              <div class="mock-cols">
+                <div class="mock-col">
+                  <div class="mock-col-title">设计资源</div>
+                  <div class="mock-link"><i></i>Figma</div>
+                  <div class="mock-link"><i></i>Dribbble</div>
+                  <div class="mock-link"><i></i>Behance</div>
+                </div>
+                <div class="mock-col">
+                  <div class="mock-col-title">开发工具</div>
+                  <div class="mock-link"><i></i>GitHub</div>
+                  <div class="mock-link"><i></i>MDN Web Docs</div>
+                  <div class="mock-link"><i></i>Linear</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mock-dmask" aria-hidden="true"></div>
+
+          <!-- 设置抽屉：数据分区 -->
+          <aside class="mock-drawer" aria-label="设置 · 数据">
+            <header>
+              <h3>设置</h3>
+              <span class="sub">My Tab</span>
+              <button type="button" tabindex="-1" aria-hidden="true">✕</button>
+            </header>
+
+            <div class="dbody">
+              <section class="sec" data-sec="data">
+                <h4 class="secHead">
+                  数据
+                  <span class="secSum" id="dataSummary">软删 7 项</span>
+                </h4>
+
+                <!-- 分组 1：备份与迁移 -->
+                <div class="dgroup">
+                  <div class="dgroup-head">
+                    <b>备份与迁移</b>
+                    <span>导出文件会完整保留软删数据</span>
+                  </div>
+                  <div class="btn-grid">
+                    <button type="button" class="btn-line" id="btnExport">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 4v11" />
+                        <path d="m7.5 10.5 4.5 4.5 4.5-4.5" />
+                        <path d="M5 19h14" />
+                      </svg>
+                      导出数据（JSON）
+                    </button>
+                    <button type="button" class="btn-line" id="btnImport">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 16V5" />
+                        <path d="m7.5 9.5 4.5-4.5 4.5 4.5" />
+                        <path d="M5 19h14" />
+                      </svg>
+                      导入数据
+                    </button>
+                  </div>
+                </div>
+
+                <!-- 分组 2：内容维护（原独立「条目图标」分区移入） -->
+                <div class="dgroup">
+                  <div class="dgroup-head">
+                    <b>内容维护</b>
+                    <span class="miniPill" id="iconPill">缺少 6 个</span>
+                  </div>
+                  <div class="iconBatchCard">
+                    <span class="iconBatchIcon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3.5" y="3.5" width="17" height="17" rx="4" />
+                        <circle cx="9" cy="9.5" r="1.6" />
+                        <path d="m4.5 17 4.8-4.5 3.3 3 2.7-2.4 4.2 3.9" />
+                      </svg>
+                    </span>
+                    <span class="iconBatchText">
+                      <b>批量获取条目图标</b>
+                      <i>为还没有图标的条目自动获取站点图标，已有图标的会跳过</i>
+                    </span>
+                    <button type="button" class="iconBatchBtn" id="btnBatchIcons">开始获取</button>
+                  </div>
+                  <div class="iconBatchHint" id="iconBatchHint">共 14 个条目，其中 6 个还没有图标。</div>
+                </div>
+
+                <!-- 分组 3：回收站 -->
+                <div class="dgroup">
+                  <div class="dgroup-head">
+                    <b>回收站</b>
+                    <span>删除后不会自动清除</span>
+                  </div>
+                  <button type="button" class="recycleCard" id="btnOpenRecycleCard">
+                    <span class="recycleIcon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 12a9 9 0 1 0 3.2-6.9" />
+                        <path d="M3 4v5h5" />
+                        <path d="M12 8v4l2.6 1.6" />
+                      </svg>
+                    </span>
+                    <span class="recycleText">
+                      <b>软删数据</b>
+                      <i id="recycleBreakdown">分类 1 · 分组 2 · 条目 4</i>
+                    </span>
+                    <span class="recycleArrow" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m9 6 6 6-6 6" />
+                      </svg>
+                    </span>
+                  </button>
+                  <div class="recycleNote">查看被软删的分类 / 分组 / 条目，并逐项恢复到原位置。</div>
+                </div>
+
+                <!-- 分组 4：危险操作 -->
+                <div class="dgroup">
+                  <div class="dgroup-head">
+                    <b>危险操作</b>
+                    <span>不可恢复，请谨慎操作</span>
+                  </div>
+                  <button type="button" class="danger-row" id="btnPurge">
+                    清理全部软删数据
+                    <i>彻底删除，无法恢复</i>
+                  </button>
+                  <button type="button" class="danger-row" id="btnReset">
+                    重置为空结构
+                    <i>清空全部分类、分组与条目</i>
+                  </button>
+                </div>
+              </section>
+            </div>
+          </aside>
+
+          <!-- 回收站弹窗 -->
+          <div class="modal-mask" id="recycleMask" hidden>
+            <div class="modal" role="dialog" aria-modal="true" aria-labelledby="recycleTitle">
+              <header class="modal-head">
+                <div class="modal-title">
+                  <span class="modal-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                      stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M3 12a9 9 0 1 0 3.2-6.9" />
+                      <path d="M3 4v5h5" />
+                      <path d="M12 8v4l2.6 1.6" />
+                    </svg>
+                  </span>
+                  <div>
+                    <h3 id="recycleTitle">恢复软删数据</h3>
+                    <p>仅支持逐个恢复，不支持批量恢复；恢复后回到原来的位置</p>
+                  </div>
+                </div>
+                <button type="button" class="modal-close" id="btnCloseRecycle" aria-label="关闭">✕</button>
+              </header>
+
+              <div class="recycle-tabs" role="tablist" aria-label="软删数据类型">
+                <button type="button" class="rtab active" data-type="cat" role="tab" aria-selected="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l1.8 2h8.2a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z" />
+                  </svg>
+                  分类软删
+                  <span class="rtab-count" id="tabCountCat">1</span>
+                </button>
+                <button type="button" class="rtab" data-type="grp" role="tab" aria-selected="false">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m12 4 8 4-8 4-8-4z" />
+                    <path d="m4 12 8 4 8-4" />
+                    <path d="m4 16 8 4 8-4" />
+                  </svg>
+                  分组软删
+                  <span class="rtab-count" id="tabCountGrp">2</span>
+                </button>
+                <button type="button" class="rtab" data-type="lnk" role="tab" aria-selected="false">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1.4 1.4" />
+                    <path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1.4-1.4" />
+                  </svg>
+                  条目软删
+                  <span class="rtab-count" id="tabCountLnk">4</span>
+                </button>
+              </div>
+
+              <div class="recycle-body">
+                <div class="recycle-list" id="recycleList"></div>
+              </div>
+
+              <footer class="modal-foot">
+                <span class="foot-note" id="recycleFootNote">共 7 项被软删内容 · <b>仅支持逐项恢复</b>，不提供批量恢复</span>
+                <button type="button" class="btn-soft" id="btnCloseRecycle2">关闭</button>
+              </footer>
+            </div>
+          </div>
+
+          <!-- 二次确认弹窗 -->
+          <div class="modal-mask confirm-mask" id="confirmMask" hidden>
+            <div class="confirm" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+              <div class="confirm-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 8v5" />
+                  <circle cx="12" cy="16.5" r=".8" fill="currentColor" stroke="none" />
+                  <path d="M10.3 4.3 2.9 17a2 2 0 0 0 1.7 3h14.8a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0z" />
+                </svg>
+              </div>
+              <h3 id="confirmTitle">确认操作</h3>
+              <p id="confirmDesc"></p>
+              <div class="confirm-actions">
+                <button type="button" class="btn-soft" id="confirmCancel">取消</button>
+                <button type="button" class="btn-danger" id="confirmOk">确认</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 轻提示 -->
+          <div class="toast" id="toast" role="status" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右侧实时状态 -->
+    <aside class="side-col">
+      <div class="side-card">
+        <div class="side-kicker">Live State</div>
+        <h3>当前软删数据</h3>
+        <div class="count-grid">
+          <div class="count-cell"><b id="sideCntCat">1</b><span>分类软删</span></div>
+          <div class="count-cell"><b id="sideCntGrp">2</b><span>分组软删</span></div>
+          <div class="count-cell"><b id="sideCntLnk">4</b><span>条目软删</span></div>
+        </div>
+        <button type="button" class="btn-primary" id="sideOpenRecycle">查看并恢复 →</button>
+      </div>
+
+      <div class="side-card">
+        <div class="side-kicker">Restore Log</div>
+        <h3>恢复记录</h3>
+        <div class="restore-log" id="restoreLog">
+          <div class="log-empty">点击弹窗中的「恢复」逐项恢复，记录会显示在这里。</div>
+        </div>
+      </div>
+
+      <div class="side-card spec">
+        <div class="side-kicker">Notes</div>
+        <h3>设计要点</h3>
+        <ul>
+          <li><b>入口合并：</b>原独立「条目图标」分区移入数据设置，归到「内容维护」。</li>
+          <li><b>分组重排：</b>备份与迁移 / 内容维护 / 回收站 / 危险操作。</li>
+          <li><b>三类列表：</b>分类软删、分组软删、条目软删各占一个 Tab 并显示数量。</li>
+          <li><b>禁止批量恢复：</b>没有全选、没有恢复全部，每行只有一个「恢复」按钮。</li>
+          <li><b>级联语义：</b>恢复分类或分组时，连同其下内容一起恢复；删除的父级只出现在父级列表，避免重复展示。</li>
+          <li><b>数据兼容：</b>沿用现有 deletedAt 软删标记与清理逻辑，不改变同步与导出结构。</li>
+        </ul>
+      </div>
+    </aside>
+  </main>
+
+  <section class="pv-notes">
+    <div class="notes-card">
+      <div class="notes-head">
+        <h2>数据设置 · 分组调整</h2>
+        <span>把原先分散在「条目图标」与「数据」里的入口，按用途收拢到数据分区</span>
+      </div>
+      <div class="compare-grid">
+        <div class="compare-card before">
+          <span class="tag">调整前</span>
+          <ul>
+            <li>条目图标（独立分区）：批量获取条目图标</li>
+            <li>数据：导出数据（JSON）</li>
+            <li>数据：导入数据</li>
+            <li>数据：清理软删数据</li>
+            <li>数据：重置为空结构</li>
+          </ul>
+        </div>
+        <div class="compare-arrow" aria-hidden="true">→</div>
+        <div class="compare-card after">
+          <span class="tag after">调整后</span>
+          <div class="after-row">
+            <b>备份与迁移</b>
+            <span>导出数据（JSON） · 导入数据</span>
+          </div>
+          <div class="after-row">
+            <b>内容维护</b>
+            <span>批量获取条目图标（从独立分区移入，保留数量提示与进度）</span>
+          </div>
+          <div class="after-row">
+            <b>回收站</b>
+            <span>查看软删数据并逐项恢复（分类 / 分组 / 条目）</span>
+          </div>
+          <div class="after-row">
+            <b>危险操作</b>
+            <span>清理全部软删数据 · 重置为空结构</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="notes-card">
+      <div class="notes-head">
+        <h2>三类软删 · 恢复规则</h2>
+        <span>弹窗内按类型切换列表，只会出现逐项恢复操作</span>
+      </div>
+      <div class="rule-grid">
+        <div class="rule-card">
+          <div class="rule-head">
+            <span class="rule-badge cat" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l1.8 2h8.2a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z" />
+              </svg>
+            </span>
+            <b>分类软删</b>
+          </div>
+          <p>删除分类后，整个分类（含其下分组与条目）进入「分类软删」列表。</p>
+          <p>恢复时清除分类与子项的删除标记，分类回到原分类顺序，子项一并恢复。</p>
+        </div>
+        <div class="rule-card">
+          <div class="rule-head">
+            <span class="rule-badge grp" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="m12 4 8 4-8 4-8-4z" />
+                <path d="m4 12 8 4 8-4" />
+                <path d="m4 16 8 4 8-4" />
+              </svg>
+            </span>
+            <b>分组软删</b>
+          </div>
+          <p>删除分组后，分组及其条目进入「分组软删」列表，并显示所属分类与条目数。</p>
+          <p>恢复时回到所属分类的原列与原位置，组内条目一并恢复。</p>
+        </div>
+        <div class="rule-card">
+          <div class="rule-head">
+            <span class="rule-badge lnk" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1.4 1.4" />
+                <path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1.4-1.4" />
+              </svg>
+            </span>
+            <b>条目软删</b>
+          </div>
+          <p>删除单个条目后进入「条目软删」列表，显示图标、名称、网址与所属分组的路径。</p>
+          <p>恢复时回到所属分组内原位置；若所属分组或分类已软删，则随父级一起恢复。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const DAY = 86400000;
+      const HOUR = 3600000;
+      const MIN = 60000;
+
+      /* ---------------- SVG 图标 ---------------- */
+      const ICON = {
+        restore: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3.2-6.9"/><path d="M3 4v5h5"/></svg>',
+        folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l1.8 2h8.2a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"/></svg>',
+        layers: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4 8 4-8 4-8-4z"/><path d="m4 12 8 4 8-4"/><path d="m4 16 8 4 8-4"/></svg>',
+        empty: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5A1.5 1.5 0 0 1 5 7h4l1.8 2H19a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M9.5 14.5h5"/></svg>'
+      };
+
+      /* ---------------- 演示数据 ---------------- */
+      function makeInitialSoft() {
+        const now = Date.now();
+        return {
+          cat: [
+            {
+              id: "cat_old",
+              name: "旧版书签",
+              path: "原位置：分类列表",
+              groupCount: 2,
+              linkCount: 5,
+              deletedAt: now - 2 * DAY
+            }
+          ],
+          grp: [
+            {
+              id: "grp_temp",
+              title: "临时收藏",
+              catName: "工作台",
+              linkCount: 2,
+              tone: "#e0563f",
+              deletedAt: now - 5 * HOUR
+            },
+            {
+              id: "grp_todo",
+              title: "待整理",
+              catName: "学习",
+              linkCount: 3,
+              tone: "#e0a13f",
+              deletedAt: now - 3 * DAY
+            }
+          ],
+          lnk: [
+            {
+              id: "lnk_figma",
+              name: "Figma",
+              url: "figma.com",
+              groupName: "工作台 / 设计资源",
+              color: "#a259ff",
+              letter: "F",
+              deletedAt: now - 12 * MIN
+            },
+            {
+              id: "lnk_notion",
+              name: "Notion API 文档",
+              url: "developers.notion.com",
+              groupName: "学习 / 文档",
+              color: "#1f2328",
+              letter: "N",
+              deletedAt: now - DAY
+            },
+            {
+              id: "lnk_mdn",
+              name: "MDN Web Docs",
+              url: "developer.mozilla.org",
+              groupName: "学习 / 开发",
+              color: "#1b1b1b",
+              letter: "M",
+              deletedAt: now - 3 * DAY
+            },
+            {
+              id: "lnk_linear",
+              name: "Linear",
+              url: "linear.app",
+              groupName: "工作台 / 工具",
+              color: "#5e6ad2",
+              letter: "L",
+              deletedAt: now - 7 * DAY
+            }
+          ]
+        };
+      }
+
+      const clone = obj => JSON.parse(JSON.stringify(obj));
+      const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, ch => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[ch]));
+
+      let soft = makeInitialSoft();
+      let activeTab = "cat";
+      let restoreLog = [];
+      let confirmCb = null;
+
+      /* ---------------- DOM ---------------- */
+      const el = id => document.getElementById(id);
+      const recycleMask = el("recycleMask");
+      const recycleList = el("recycleList");
+      const recycleFootNote = el("recycleFootNote");
+      const dataSummary = el("dataSummary");
+      const recycleBreakdown = el("recycleBreakdown");
+      const restoreLogEl = el("restoreLog");
+      const confirmMask = el("confirmMask");
+      const confirmTitle = el("confirmTitle");
+      const confirmDesc = el("confirmDesc");
+      const confirmOk = el("confirmOk");
+      const toastEl = el("toast");
+      const tabButtons = Array.from(document.querySelectorAll(".rtab"));
+      const tabCounts = {
+        cat: el("tabCountCat"),
+        grp: el("tabCountGrp"),
+        lnk: el("tabCountLnk")
+      };
+      const sideCounts = {
+        cat: el("sideCntCat"),
+        grp: el("sideCntGrp"),
+        lnk: el("sideCntLnk")
+      };
+
+      /* ---------------- 工具 ---------------- */
+      function counts() {
+        return { cat: soft.cat.length, grp: soft.grp.length, lnk: soft.lnk.length };
+      }
+
+      function totalCount() {
+        const c = counts();
+        return c.cat + c.grp + c.lnk;
+      }
+
+      function fmtTime(ts) {
+        const diff = Math.max(0, Date.now() - ts);
+        const m = Math.floor(diff / MIN);
+        if (m < 1) return "刚刚";
+        if (m < 60) return m + " 分钟前";
+        const h = Math.floor(m / 60);
+        if (h < 24) return h + " 小时前";
+        const d = Math.floor(h / 24);
+        if (d < 7) return d + " 天前";
+        return Math.floor(d / 7) + " 周前";
+      }
+
+      function fmtFull(ts) {
+        const d = new Date(ts);
+        const p = n => String(n).padStart(2, "0");
+        return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+      }
+
+      let toastTimer = null;
+
+      function showToast(msg) {
+        if (!toastEl) return;
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2400);
+      }
+
+      /* ---------------- 渲染 ---------------- */
+      function renderSummary() {
+        const c = counts();
+        const total = c.cat + c.grp + c.lnk;
+
+        if (dataSummary) {
+          dataSummary.textContent = total ? `软删 ${total} 项` : "无软删";
+          dataSummary.classList.toggle("has-soft", total > 0);
+        }
+        if (recycleBreakdown) {
+          recycleBreakdown.textContent = total
+            ? `分类 ${c.cat} · 分组 ${c.grp} · 条目 ${c.lnk}`
+            : "暂无软删数据";
+        }
+        ["cat", "grp", "lnk"].forEach(k => {
+          if (sideCounts[k]) sideCounts[k].textContent = String(c[k]);
+        });
+      }
+
+      function renderTabs() {
+        const c = counts();
+        tabButtons.forEach(btn => {
+          const type = btn.dataset.type;
+          const on = type === activeTab;
+          btn.classList.toggle("active", on);
+          btn.setAttribute("aria-selected", on ? "true" : "false");
+          const badge = tabCounts[type];
+          if (badge) {
+            badge.textContent = String(c[type]);
+            badge.classList.toggle("zero", c[type] === 0);
+          }
+        });
+      }
+
+      const TAB_META = {
+        cat: {
+          emptyTitle: "暂无被软删的分类",
+          emptyHint: "删除的分类会出现在这里，可逐个恢复并连同其下分组与条目一起回到原位置。"
+        },
+        grp: {
+          emptyTitle: "暂无被软删的分组",
+          emptyHint: "删除的分组会出现在这里，可逐个恢复并连同组内条目一起回到所属分类。"
+        },
+        lnk: {
+          emptyTitle: "暂无被软删的条目",
+          emptyHint: "删除的条目会出现在这里，可逐个恢复回到原分组。"
+        }
+      };
+
+      function rowHtml(type, item) {
+        const time = `<span class="ritem-time" title="删除于 ${esc(fmtFull(item.deletedAt))}">${esc(fmtTime(item.deletedAt))}</span>`;
+        const btn = `<button type="button" class="btn-restore" data-id="${esc(item.id)}">${ICON.restore}恢复</button>`;
+
+        if (type === "cat") {
+          return `
+            <div class="ritem" data-id="${esc(item.id)}">
+              <span class="ritem-icon cat">${ICON.folder}</span>
+              <span class="ritem-text">
+                <span class="ritem-title">${esc(item.name)}</span>
+                <span class="ritem-meta">
+                  <span class="path">${esc(item.path)}</span>
+                  <span class="meta-dot"></span>
+                  <span>含 ${item.groupCount} 个分组 · ${item.linkCount} 个条目</span>
+                </span>
+              </span>
+              ${time}
+              ${btn}
+            </div>`;
+        }
+        if (type === "grp") {
+          const tone = item.tone || "#64748b";
+          return `
+            <div class="ritem" data-id="${esc(item.id)}">
+              <span class="ritem-icon grp" style="color:${esc(tone)}">${ICON.layers}</span>
+              <span class="ritem-text">
+                <span class="ritem-title">${esc(item.title)}</span>
+                <span class="ritem-meta">
+                  <span class="path">所属分类：${esc(item.catName)}</span>
+                  <span class="meta-dot"></span>
+                  <span>含 ${item.linkCount} 个条目</span>
+                </span>
+              </span>
+              ${time}
+              ${btn}
+            </div>`;
+        }
+        return `
+          <div class="ritem" data-id="${esc(item.id)}">
+            <span class="ritem-icon lnk" style="background:${esc(item.color)}">${esc(item.letter)}</span>
+            <span class="ritem-text">
+              <span class="ritem-title">${esc(item.name)}</span>
+              <span class="ritem-meta">
+                <span class="path">所属分组：${esc(item.groupName)}</span>
+                <span class="meta-dot"></span>
+                <span>${esc(item.url)}</span>
+              </span>
+            </span>
+            ${time}
+            ${btn}
+          </div>`;
+      }
+
+      function renderList() {
+        if (!recycleList) return;
+        const items = soft[activeTab] || [];
+        if (!items.length) {
+          const meta = TAB_META[activeTab];
+          recycleList.innerHTML = `
+            <div class="rempty">
+              ${ICON.empty}
+              <b>${esc(meta.emptyTitle)}</b>
+              <span>${esc(meta.emptyHint)}</span>
+            </div>`;
+          return;
+        }
+        recycleList.innerHTML = items.map(item => rowHtml(activeTab, item)).join("");
+      }
+
+      function renderFoot() {
+        if (!recycleFootNote) return;
+        const total = totalCount();
+        recycleFootNote.innerHTML = total
+          ? `共 ${total} 项被软删内容 · <b>仅支持逐项恢复</b>，不提供批量恢复`
+          : "暂无被软删内容";
+      }
+
+      function renderLog() {
+        if (!restoreLogEl) return;
+        if (!restoreLog.length) {
+          restoreLogEl.innerHTML = '<div class="log-empty">点击弹窗中的「恢复」逐项恢复，记录会显示在这里。</div>';
+          return;
+        }
+        restoreLogEl.innerHTML = restoreLog.map(item => `
+          <div class="log-item">
+            <span class="log-dot ${esc(item.type)}"></span>
+            <span class="log-text">
+              <b>${esc(item.label)}</b>
+              <span>${esc(item.sub)} · ${esc(fmtTime(item.at))}</span>
+            </span>
+          </div>`).join("");
+      }
+
+      function renderAll() {
+        renderSummary();
+        renderTabs();
+        renderList();
+        renderFoot();
+        renderLog();
+      }
+
+      /* ---------------- 回收站弹窗 ---------------- */
+      function openRecycle(type) {
+        if (type) activeTab = type;
+        else if (!soft[activeTab].length) {
+          activeTab = ["cat", "grp", "lnk"].find(k => soft[k].length) || "cat";
+        }
+        renderTabs();
+        renderList();
+        renderFoot();
+        recycleMask.hidden = false;
+        el("btnCloseRecycle").focus({ preventScroll: true });
+      }
+
+      function closeRecycle() {
+        recycleMask.hidden = true;
+      }
+
+      function restoreItem(type, id, rowEl) {
+        const arr = soft[type] || [];
+        const idx = arr.findIndex(x => x.id === id);
+        if (idx < 0) return;
+        const item = arr[idx];
+        const btn = rowEl.querySelector(".btn-restore");
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = "恢复中…";
+        }
+        rowEl.classList.add("removing");
+
+        const label = type === "cat"
+          ? `已恢复分类「${item.name}」`
+          : type === "grp"
+            ? `已恢复分组「${item.title}」`
+            : `已恢复条目「${item.name}」`;
+        const sub = type === "cat"
+          ? `含 ${item.groupCount} 个分组 · ${item.linkCount} 个条目`
+          : type === "grp"
+            ? `含 ${item.linkCount} 个条目 · 回到「${item.catName}」`
+            : `回到「${item.groupName}」`;
+        const toastMsg = type === "cat"
+          ? `已恢复分类「${item.name}」及其 ${item.groupCount} 个分组、${item.linkCount} 个条目`
+          : type === "grp"
+            ? `已恢复分组「${item.title}」及其 ${item.linkCount} 个条目`
+            : `已恢复条目「${item.name}」`;
+
+        setTimeout(() => {
+          const hit = soft[type].findIndex(x => x.id === id);
+          if (hit < 0) return;
+          soft[type].splice(hit, 1);
+          restoreLog.unshift({ type, label, sub, at: Date.now() });
+          if (restoreLog.length > 8) restoreLog.pop();
+          renderAll();
+          showToast(toastMsg);
+        }, 210);
+      }
+
+      /* ---------------- 事件绑定 ---------------- */
+      document.querySelectorAll(".rtab").forEach(btn => {
+        btn.addEventListener("click", () => {
+          activeTab = btn.dataset.type;
+          renderTabs();
+          renderList();
+        });
+      });
+
+      recycleList.addEventListener("click", e => {
+        const btn = e.target.closest(".btn-restore");
+        if (!btn) return;
+        const row = btn.closest(".ritem");
+        if (!row) return;
+        restoreItem(activeTab, btn.dataset.id, row);
+      });
+
+      el("btnOpenRecycle").addEventListener("click", () => openRecycle());
+      el("btnOpenRecycleCard").addEventListener("click", () => openRecycle());
+      el("sideOpenRecycle").addEventListener("click", () => openRecycle());
+      el("btnCloseRecycle").addEventListener("click", closeRecycle);
+      el("btnCloseRecycle2").addEventListener("click", closeRecycle);
+
+      recycleMask.addEventListener("click", e => {
+        if (e.target === recycleMask) closeRecycle();
+      });
+
+      document.addEventListener("keydown", e => {
+        if (e.key !== "Escape") return;
+        if (!confirmMask.hidden) {
+          confirmMask.hidden = true;
+          confirmCb = null;
+          return;
+        }
+        if (!recycleMask.hidden) closeRecycle();
+      });
+
+      /* ---------------- 二次确认 ---------------- */
+      function openConfirm(title, desc, okText, cb) {
+        confirmTitle.textContent = title;
+        confirmDesc.textContent = desc;
+        confirmOk.textContent = okText;
+        confirmCb = cb;
+        confirmMask.hidden = false;
+        confirmOk.focus({ preventScroll: true });
+      }
+
+      function closeConfirm() {
+        confirmMask.hidden = true;
+        confirmCb = null;
+      }
+
+      confirmMask.addEventListener("click", e => {
+        if (e.target === confirmMask) closeConfirm();
+      });
+      el("confirmCancel").addEventListener("click", closeConfirm);
+      confirmOk.addEventListener("click", () => {
+        const cb = confirmCb;
+        closeConfirm();
+        if (cb) cb();
+      });
+
+      /* ---------------- 导出 / 导入 / 清理 / 重置 ---------------- */
+      el("btnExport").addEventListener("click", () => {
+        showToast("已导出 JSON（包含软删数据）");
+      });
+
+      el("btnImport").addEventListener("click", () => {
+        showToast("导入数据（演示预览不读取本地文件）");
+      });
+
+      el("btnPurge").addEventListener("click", () => {
+        const c = counts();
+        const total = totalCount();
+        if (!total) {
+          showToast("没有需要清理的软删数据");
+          return;
+        }
+        openConfirm(
+          "清理全部软删数据",
+          `将彻底删除 ${c.cat} 个分类、${c.grp} 个分组、${c.lnk} 个条目，且无法恢复。确定吗？`,
+          "彻底清理",
+          () => {
+            soft = { cat: [], grp: [], lnk: [] };
+            renderAll();
+            showToast(`已清理 ${total} 项软删数据`);
+          }
+        );
+      });
+
+      el("btnReset").addEventListener("click", () => {
+        openConfirm(
+          "重置为空结构",
+          "将清空所有分类、分组与条目，恢复成「1 个分类 · 5 列 · 每列 1 个空块」。确定吗？",
+          "重置",
+          () => {
+            resetDemoState();
+            showToast("已重置为空结构");
+          }
+        );
+      });
+
+      /* ---------------- 批量获取条目图标（演示） ---------------- */
+      let batchRemaining = 6;
+      let batchRunning = false;
+      let batchTotal = 0;
+      let batchDone = 0;
+      let batchTimer = null;
+
+      const iconPill = el("iconPill");
+      const iconHint = el("iconBatchHint");
+      const iconBtn = el("btnBatchIcons");
+
+      function renderBatchUI(keepHint) {
+        if (!iconPill || !iconHint || !iconBtn) return;
+
+        if (batchRunning) {
+          iconPill.textContent = `获取中 ${batchDone} / ${batchTotal}`;
+          iconPill.classList.remove("ok");
+          iconHint.className = "iconBatchHint busy";
+          iconHint.textContent = `正在获取站点图标… 成功 ${batchDone} 个`;
+          iconBtn.textContent = "停止";
+          iconBtn.disabled = false;
+          iconBtn.classList.add("stop");
+          return;
+        }
+
+        if (batchRemaining > 0) {
+          iconPill.textContent = `缺少 ${batchRemaining} 个`;
+          iconPill.classList.remove("ok");
+          if (!keepHint) {
+            iconHint.className = "iconBatchHint";
+            iconHint.textContent = `共 14 个条目，其中 ${batchRemaining} 个还没有图标。`;
+          }
+          iconBtn.textContent = batchDone > 0 ? "继续获取" : "开始获取";
+          iconBtn.disabled = false;
+          iconBtn.classList.remove("stop");
+        } else {
+          iconPill.textContent = "图标已齐全";
+          iconPill.classList.add("ok");
+          if (!keepHint) {
+            iconHint.className = "iconBatchHint ok";
+            iconHint.textContent = "共 14 个条目，所有条目都已设置图标。";
+          }
+          iconBtn.textContent = "无需获取";
+          iconBtn.disabled = true;
+          iconBtn.classList.remove("stop");
+        }
+      }
+
+      function stopBatch() {
+        if (!batchRunning) return;
+        clearInterval(batchTimer);
+        batchTimer = null;
+        batchRunning = false;
+        renderBatchUI(true);
+        iconHint.className = "iconBatchHint";
+        iconHint.textContent = `已停止：成功获取 ${batchDone} 个图标，剩余 ${batchRemaining} 个待获取。`;
+        if (batchDone > 0) showToast(`已停止，已获取 ${batchDone} 个图标`);
+      }
+
+      function finishBatch() {
+        clearInterval(batchTimer);
+        batchTimer = null;
+        batchRunning = false;
+        batchRemaining = 0;
+        renderBatchUI(true);
+        iconHint.className = "iconBatchHint ok";
+        iconHint.textContent = `批量获取完成：成功获取 ${batchDone} 个图标。`;
+        showToast(`已为 ${batchDone} 个条目获取图标`);
+      }
+
+      iconBtn.addEventListener("click", () => {
+        if (batchRunning) {
+          stopBatch();
+          return;
+        }
+        if (batchRemaining <= 0) return;
+
+        batchRunning = true;
+        batchTotal = batchRemaining;
+        batchDone = 0;
+        renderBatchUI();
+        batchTimer = setInterval(() => {
+          if (!batchRunning) return;
+          batchDone++;
+          batchRemaining = batchTotal - batchDone;
+          if (batchRemaining <= 0) finishBatch();
+          else renderBatchUI();
+        }, 420);
+      });
+
+      /* ---------------- 重置演示 ---------------- */
+      function resetDemoState() {
+        if (batchTimer) {
+          clearInterval(batchTimer);
+          batchTimer = null;
+        }
+        batchRunning = false;
+        batchRemaining = 6;
+        batchTotal = 0;
+        batchDone = 0;
+        soft = makeInitialSoft();
+        restoreLog = [];
+        activeTab = "cat";
+        closeConfirm();
+        closeRecycle();
+        renderAll();
+        renderBatchUI();
+      }
+
+      el("btnResetDemo").addEventListener("click", () => {
+        resetDemoState();
+        showToast("已重置演示数据");
+      });
+
+      /* ---------------- 初始化 ---------------- */
+      renderAll();
+      renderBatchUI();
+    })();
+  </script>
+</body>
+
+</html>

@@ -5,6 +5,7 @@
 | 文件 | 内容 |
 | --- | --- |
 | `about-update-options.html` | 关于页 · 版本记录与检查更新布局 6 方案 |
+| `data-settings-recycle-bin.html` | 数据设置分组重组与软删数据恢复弹窗可交互预览（条目图标批量获取移入数据设置；分类 / 分组 / 条目软删仅逐项恢复） |
 | `feishu-config-dialog.png` | 飞书连接配置弹窗设计图 |
 | `feishu-config-redesign.html` / `feishu-config-redesign.png` | 飞书连接配置 UI 调整预览与截图 |
 | `feishu-sync-mockups.html` | 飞书同步设置面板 UI 方案 |
