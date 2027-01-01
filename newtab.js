@@ -200,7 +200,7 @@ function syncMatchSettings() {
 /* 默认展开常用外观设置，背景 / 书签 / 飞书 / 数据默认收起，控制面板高度 */
 const SEC_DEFAULT_OPEN = {
   layout: true, search: false,
-  bg: false, bookmarks: false,
+  bg: false, bookmarks: false, icons: false,
   feishu: false, data: false,
   about: true
 };
@@ -919,7 +919,7 @@ if (bgClearBtn) {
 const drawer = document.getElementById("drawer");
 const dmask = document.getElementById("dmask");
 
-function openDrawer() { closeInbox(); drawer.classList.add("open"); dmask.classList.add("open"); refreshPurgeHint(); }
+function openDrawer() { closeInbox(); drawer.classList.add("open"); dmask.classList.add("open"); refreshPurgeHint(); refreshBatchIconsUI(); }
 function closeDrawer() { closeDefaultCategoryMenu(); closeAboutMenu(); drawer.classList.remove("open"); dmask.classList.remove("open"); }
 
 document.getElementById("fab").onclick = openDrawer;
@@ -3353,9 +3353,190 @@ document.getElementById("btnPurgeSoft").onclick = () => {
   );
 };
 
-/* 面板打开时软删数量可能已变化，实时刷新提示 */
+/* 面板打开时软删数量 / 图标数量可能已变化，实时刷新提示 */
 Store.subscribe(() => {
-  if (drawer.classList.contains("open")) refreshPurgeHint();
+  if (drawer.classList.contains("open")) {
+    refreshPurgeHint();
+    if (!batchIconsRunning) refreshBatchIconsUI();
+  }
+});
+
+/* ===================== 批量获取条目图标 ===================== */
+const batchIconsBtn = document.getElementById("btnBatchIcons");
+const batchIconsSummary = document.getElementById("iconBatchSummary");
+const batchIconsHint = document.getElementById("iconBatchHint");
+const BATCH_ICON_CONCURRENCY = 4;
+let batchIconsRunning = false;
+let batchIconsCancel = false;
+
+function isBatchIconUrl(url) {
+  const raw = String(url || "").trim();
+  if (!raw || raw === "#") return false;
+  const u = Store.normalizeUrl(raw);
+  return /^https?:\/\//i.test(u) && !u.startsWith("javascript:");
+}
+
+function collectBatchIconTargets() {
+  let total = 0;
+  let missing = 0;
+  const urlMap = new Map();
+  Store.categories().forEach(cat => {
+    (cat.columns || []).forEach(col => {
+      (col.groups || []).forEach(g => {
+        if (softDeleted(g)) return;
+        (g.links || []).forEach(l => {
+          if (!l || softDeleted(l)) return;
+          total++;
+          if (l.icon) return;
+          if (!isBatchIconUrl(l.url)) return;
+          missing++;
+          const key = Store.normalizeUrl(String(l.url).trim());
+          if (!urlMap.has(key)) urlMap.set(key, []);
+          urlMap.get(key).push(l.id);
+        });
+      });
+    });
+  });
+  return {
+    total,
+    missing,
+    urls: [...urlMap.entries()].map(([url, ids]) => ({ url, ids }))
+  };
+}
+
+function refreshBatchIconsUI() {
+  if (!batchIconsBtn || batchIconsRunning) return;
+  const t = collectBatchIconTargets();
+  if (batchIconsSummary) {
+    batchIconsSummary.textContent = t.missing
+      ? `缺少 ${t.missing} 个`
+      : (t.total ? "图标已齐全" : "暂无条目");
+  }
+  if (batchIconsHint) {
+    batchIconsHint.className = "iconBatchHint";
+    batchIconsHint.textContent = !t.total
+      ? "还没有条目，先添加或导入一些条目吧。"
+      : (t.missing
+        ? `共 ${t.total} 个条目，其中 ${t.missing} 个还没有图标。`
+        : `共 ${t.total} 个条目，所有条目都已设置图标。`);
+  }
+  batchIconsBtn.textContent = t.missing ? "开始获取" : "无需获取";
+  batchIconsBtn.disabled = !t.missing;
+  batchIconsBtn.classList.remove("stop");
+}
+
+async function runBatchIcons(targets) {
+  batchIconsRunning = true;
+  batchIconsCancel = false;
+  const queue = targets.urls.slice();
+  const total = queue.length;
+  let done = 0;
+  let success = 0;
+  let failed = 0;
+  const buffer = [];
+
+  const applyBuffer = () => {
+    if (!buffer.length) return;
+    const n = Store.updateLinkIcons(buffer);
+    buffer.length = 0;
+    if (n) renderFlow();
+  };
+  const setProgress = () => {
+    if (batchIconsSummary) batchIconsSummary.textContent = `获取中 ${done} / ${total}`;
+    if (batchIconsHint) {
+      batchIconsHint.className = "iconBatchHint busy";
+      batchIconsHint.textContent = `正在获取站点图标… 成功 ${success} 个${failed ? ` · 失败 ${failed} 个` : ""}`;
+    }
+  };
+
+  batchIconsBtn.disabled = false;
+  batchIconsBtn.textContent = "停止";
+  batchIconsBtn.classList.add("stop");
+  setProgress();
+
+  const worker = async () => {
+    while (!batchIconsCancel) {
+      const item = queue.shift();
+      if (!item) return;
+      let icon = "";
+      try {
+        const info = await SiteIcon.refreshInfo(item.url);
+        icon = info && info.icon ? Store.normalizeIcon(info.icon) : "";
+      } catch (e) {
+        icon = "";
+      }
+      done++;
+      if (icon) {
+        item.ids.forEach(id => buffer.push({ id, icon }));
+        success += item.ids.length;
+      } else {
+        failed += item.ids.length;
+      }
+      if (buffer.length >= 12) applyBuffer();
+      if (!batchIconsRunning) return;
+      setProgress();
+    }
+  };
+
+  const workers = [];
+  const n = Math.min(BATCH_ICON_CONCURRENCY, queue.length);
+  for (let i = 0; i < n; i++) workers.push(worker());
+  await Promise.all(workers);
+  applyBuffer();
+
+  const stopped = batchIconsCancel;
+  batchIconsRunning = false;
+  batchIconsBtn.disabled = false;
+  batchIconsBtn.classList.remove("stop");
+  refreshBatchIconsUI();
+  if (batchIconsHint) {
+    batchIconsHint.className = "iconBatchHint " + (failed ? "err" : "ok");
+    batchIconsHint.textContent = stopped
+      ? `已停止：成功获取 ${success} 个图标${failed ? `，失败 ${failed} 个` : ""}。`
+      : `批量获取完成：成功获取 ${success} 个图标${failed ? `，失败 ${failed} 个` : ""}。`;
+  }
+  renderFlow();
+  if (stopped) toast(`已停止，已获取 ${success} 个图标`);
+  else if (success) toast(`已为 ${success} 个条目获取图标`);
+  else toast("未获取到新图标");
+}
+
+batchIconsBtn?.addEventListener("click", () => {
+  if (batchIconsRunning) {
+    batchIconsCancel = true;
+    batchIconsBtn.disabled = true;
+    batchIconsBtn.textContent = "正在停止…";
+    return;
+  }
+  const targets = collectBatchIconTargets();
+  if (!targets.missing) {
+    refreshBatchIconsUI();
+    return;
+  }
+  if (typeof SiteIcon === "undefined") {
+    toast("当前环境不支持自动获取图标");
+    return;
+  }
+  /* ensurePermission 必须在点击手势中同步调用 */
+  let permission;
+  if (typeof LinkMeta !== "undefined" && LinkMeta.canFetch()) {
+    permission = Promise.resolve(true);
+  } else if (typeof LinkMeta !== "undefined" && LinkMeta.hasApi()) {
+    permission = LinkMeta.ensurePermission();
+  } else {
+    permission = Promise.resolve(false);
+  }
+  Promise.resolve(permission).then(granted => {
+    if (!granted) {
+      if (batchIconsHint) {
+        batchIconsHint.className = "iconBatchHint err";
+        batchIconsHint.textContent = "未授权读取网页，无法自动获取图标。";
+      }
+      toast("未授权读取网页，无法批量获取图标");
+      return;
+    }
+    runBatchIcons(targets);
+  });
 });
 
 /* ===================== 浏览器书签导入 ===================== */
@@ -5133,6 +5314,7 @@ async function boot() {
     renderInbox();
     updateFsConnection();
     refreshPurgeHint();
+    refreshBatchIconsUI();
     maybePromptDirSetup();
 
     /* 首次渲染完成后开启自动同步，避免启动阶段的 commit 触发写回 */

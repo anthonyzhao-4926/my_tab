@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>新标签页 · 工作台</title>
-  <link rel="stylesheet" href="newtab.css?v=2026123016" />
+  <link rel="stylesheet" href="newtab.css?v=2026123027" />
 </head>
 
 <body class="booting">
@@ -311,6 +311,27 @@
         </button>
       </section>
 
+      <!-- 条目图标 -->
+      <section class="sec" data-sec="icons">
+        <h4 class="secHead">条目图标<span class="secSum" id="iconBatchSummary">缺少 0 个</span></h4>
+        <div class="iconBatchCard">
+          <span class="iconBatchIcon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3.5" y="3.5" width="17" height="17" rx="4" />
+              <circle cx="9" cy="9.5" r="1.6" />
+              <path d="m4.5 17 4.8-4.5 3.3 3 2.7-2.4 4.2 3.9" />
+            </svg>
+          </span>
+          <span class="iconBatchText">
+            <b>批量获取条目图标</b>
+            <i>为还没有图标的条目自动获取站点图标，已有图标的条目会跳过</i>
+          </span>
+          <button type="button" class="iconBatchBtn" id="btnBatchIcons">开始获取</button>
+        </div>
+        <div class="iconBatchHint" id="iconBatchHint"></div>
+      </section>
+
       <!-- 飞书同步 -->
       <section class="sec" data-sec="feishu">
         <h4 class="secHead">飞书同步<span class="secSum" id="fsSecSummary">未配置</span></h4>
@@ -355,7 +376,7 @@
 
       <!-- 关于 -->
       <section class="sec" data-sec="about">
-        <h4 class="secHead">关于<span class="secSum" id="aboutVersion">v1.19.1</span></h4>
+        <h4 class="secHead">关于<span class="secSum" id="aboutVersion">v1.20.0</span></h4>
         <div class="aboutHero">
           <img class="aboutIcon" src="icons/icon128.png" alt="" aria-hidden="true" />
           <span class="aboutInfo">
@@ -428,12 +449,12 @@
   <script src="imageStore.js?v=2026121010"></script>
   <script src="data.js?v=2026121010"></script>
   <script src="feishu.js?v=2026122110"></script>
-  <script src="store.js?v=2026123017"></script>
+  <script src="store.js?v=2026123027"></script>
   <script src="linkMeta.js?v=2026123017"></script>
   <script src="favicon.js?v=2026123017"></script>
   <script src="updater.js?v=2026122802"></script>
   <script src="holidays.js?v=2026122621"></script>
-  <script src="newtab.js?v=2026123017"></script>
+  <script src="newtab.js?v=2026123027"></script>
 </body>
 
 </html>
