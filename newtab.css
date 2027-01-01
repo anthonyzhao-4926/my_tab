@@ -4488,6 +4488,100 @@
     background: rgba(208, 86, 78, .04)
   }
 
+  /* 条目图标 · 批量获取 */
+  .iconBatchCard {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 12px;
+    border: 1px solid rgba(20, 42, 72, .09);
+    border-radius: 12px;
+    background: linear-gradient(135deg, rgba(37, 99, 235, .055), rgba(255, 255, 255, .88));
+  }
+
+  .iconBatchIcon {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: #fff;
+    color: var(--accent);
+    display: grid;
+    place-items: center;
+    box-shadow: 0 4px 10px -6px rgba(37, 99, 235, .4);
+  }
+
+  .iconBatchIcon svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .iconBatchText {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .iconBatchText b {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .iconBatchText i {
+    font-style: normal;
+    font-size: 10px;
+    color: var(--ink-3);
+    line-height: 1.5;
+  }
+
+  .iconBatchBtn {
+    flex: none;
+    height: 30px;
+    padding: 0 11px;
+    border-radius: 9px;
+    border: 1px solid rgba(37, 99, 235, .28);
+    background: #fff;
+    color: var(--accent);
+    font-family: inherit;
+    font-size: 11px;
+    cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s, opacity .15s;
+  }
+
+  .iconBatchBtn:hover:not(:disabled) {
+    background: var(--accent);
+    color: #fff;
+  }
+
+  .iconBatchBtn:disabled {
+    opacity: .5;
+    cursor: default;
+  }
+
+  .iconBatchBtn.stop {
+    border-color: rgba(208, 86, 78, .32);
+    color: #c1564e;
+  }
+
+  .iconBatchBtn.stop:hover {
+    background: rgba(208, 86, 78, .08);
+    color: #b84942;
+  }
+
+  .iconBatchHint {
+    margin-top: 8px;
+    font-size: 10.5px;
+    color: var(--ink-3);
+    line-height: 1.6;
+  }
+
+  .iconBatchHint.ok { color: #1f8a5b; }
+  .iconBatchHint.err { color: #c1564e; }
+  .iconBatchHint.busy { color: var(--ink-2); }
+
   /* ================= 弹窗 ================= */
   .mask {
     position: fixed;

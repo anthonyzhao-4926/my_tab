@@ -229,6 +229,105 @@
     };
   }
 
+  /* ---------------- 条目 id 唯一性 ---------------- */
+  /* 所有条目的 id 在全局范围内视为唯一实体标识；移动条目时旧条目保留软删墓碑，
+     新位置使用新的 id，避免同步合并把旧位置条目带回来后又与新位置冲突。 */
+  function allLinkIds() {
+    const used = new Set();
+    ((state && state.categories) || []).forEach(cat => {
+      (cat.columns || []).forEach(col => {
+        (col.groups || []).forEach(g => {
+          (g.links || []).forEach(l => { if (l && l.id) used.add(l.id); });
+        });
+      });
+    });
+    return used;
+  }
+
+  function makeUniqueLinkId(used) {
+    const set = used || allLinkIds();
+    let id = uid("lnk");
+    while (set.has(id)) id = uid("lnk");
+    set.add(id);
+    return id;
+  }
+
+  /* 修复历史 / 异常数据中的重复条目 id：
+     - 同一个分组内重复 id：只保留一条（优先保留未删除的），并补齐缺失的图标 / 名称 / 链接信息
+     - 跨分组重复 id：后出现的分配新的唯一 id，保证每条都能独立编辑图标等信息 */
+  function normalizeLinkIds(data) {
+    const used = new Set();
+    const nextId = () => {
+      let id = uid("lnk");
+      while (used.has(id)) id = uid("lnk");
+      used.add(id);
+      return id;
+    };
+    const mergeMeta = (keep, extra) => {
+      if (!keep || !extra) return;
+      if (!keep.icon && extra.icon) keep.icon = normalizeIcon(extra.icon);
+      if ((!keep.name || keep.name === "未命名") && extra.name) keep.name = extra.name;
+      if ((!keep.url || keep.url === "#") && extra.url) keep.url = extra.url;
+      delete extra.icon;
+    };
+    (data.categories || []).forEach(cat => {
+      (cat.columns || []).forEach(col => {
+        (col.groups || []).forEach(g => {
+          if (!Array.isArray(g.links)) return;
+          const groupSeen = new Map();
+          const deduped = [];
+          g.links.forEach(l => {
+            if (!l) return;
+            if (!l.id) l.id = uid("lnk");
+            if (groupSeen.has(l.id)) {
+              const prev = groupSeen.get(l.id);
+              if (isDeleted(prev) && !isDeleted(l)) {
+                mergeMeta(l, prev);
+                const idx = deduped.indexOf(prev);
+                if (idx >= 0) deduped[idx] = l;
+                groupSeen.set(l.id, l);
+              } else {
+                mergeMeta(prev, l);
+              }
+              return;
+            }
+            groupSeen.set(l.id, l);
+            deduped.push(l);
+          });
+          const kept = [];
+          deduped.forEach(l => {
+            if (used.has(l.id)) {
+              const oldId = l.id;
+              l.id = uid("lnk");
+              while (used.has(l.id) || groupSeen.has(l.id) && groupSeen.get(l.id) !== l) {
+                l.id = uid("lnk");
+              }
+              used.add(l.id);
+            } else {
+              used.add(l.id);
+            }
+            kept.push(l);
+          });
+          g.links = kept;
+        });
+      });
+    });
+    return data;
+  }
+
+  /* 移动条目的新位置副本：使用全新 id，复制原条目的名称 / 链接 / 图标 */
+  function createMovedLinkCopy(link) {
+    const copy = {
+      id: makeUniqueLinkId(),
+      name: (link && link.name) || "未命名",
+      url: normalizeUrl((link && link.url) || "#") || "#",
+      deletedAt: 0
+    };
+    const icon = normalizeIcon(link && link.icon);
+    if (icon) copy.icon = icon;
+    return copy;
+  }
+
   /* ---------------- 结构校验与修复 ---------------- */
   function normalize(data) {
     if (!data || !Array.isArray(data.categories)) return seed();
@@ -299,6 +398,9 @@
 
     /* 父级删除时，子级也补上删除时间戳 */
     cascadeDeletedAt(data);
+
+    /* 强制条目 id 唯一：同分组去重、跨分组重复 id 重新分配 */
+    normalizeLinkIds(data);
 
     /* v3 -> v4：默认结构改为「1 分类 · 多列 · 每列 1 空块」。
        仅当数据仍是未改动的示例数据时才替换，避免误删用户内容。
@@ -634,6 +736,7 @@
     let canCreate = Math.max(0, maxColumns - liveColumns(cat).length);
     let groupCount = 0;
     let linkCount = 0;
+    const usedLinkIds = allLinkIds();
 
     const lastLiveColumn = () => {
       const live = liveColumns(cat);
@@ -689,7 +792,7 @@
         }
         (gSpec.links || []).forEach(l => {
           const item = {
-            id: uid("lnk"),
+            id: makeUniqueLinkId(usedLinkIds),
             name: (l && l.name) || "新条目",
             url: normalizeUrl((l && l.url) || "#") || "#",
             deletedAt: 0
@@ -799,13 +902,14 @@
     return true;
   }
 
-  /* 把条目移到另一分类（追加到最后一列最后一个块） */
+  /* 把条目移到另一分类：原分组内软删旧条目，目标分组内新建一条新 id 的副本 */
   function moveLinkToCategory(linkId, toCatId) {
     const hit = locateLink(linkId);
     const destCat = findCategory(toCatId);
     if (!hit || !destCat || hit.cat.id === toCatId) return false;
 
-    hit.group.links = hit.group.links.filter(l => l.id !== linkId);
+    const moved = createMovedLinkCopy(hit.link);
+    markSoftDeleted(hit.link);
 
     let target = null;
     destCat.columns.forEach(col => col.groups.forEach(g => { if (!isDeleted(g)) target = g; }));
@@ -819,10 +923,7 @@
       };
       col.groups.push(target);
     }
-    target.links.push(hit.link);
-
-    // 原列被搬空就删掉这一列（软删分组仍在数据里，不会因此丢标记）
-    hit.cat.columns = hit.cat.columns.filter(c => c.groups.length);
+    target.links.push(moved);
     commit();
     return true;
   }
@@ -1131,7 +1232,7 @@
     if (!item || !hit) return null;
     const first = (item.links && item.links[0]) || null;
     const link = {
-      id: uid("lnk"),
+      id: makeUniqueLinkId(),
       name: item.title || (first && first.title) || item.text.slice(0, 24) || "未命名",
       url: normalizeUrl(item.url) || "#",
       deletedAt: 0
@@ -1147,7 +1248,7 @@
     const hit = locateGroup(groupId);
     if (!hit) return null;
     const l = {
-      id: uid("lnk"),
+      id: makeUniqueLinkId(),
       name: (link && link.name) || "新条目",
       url: normalizeUrl((link && link.url) || "#") || "#",
       deletedAt: 0
@@ -1175,6 +1276,39 @@
     commit();
   }
 
+  /* 批量写入条目图标（批量获取图标用）：一次性 commit，避免逐条写盘 */
+  function updateLinkIcons(updates) {
+    if (!Array.isArray(updates) || !updates.length) return 0;
+    const patchMap = new Map();
+    updates.forEach(u => {
+      if (!u || !u.id) return;
+      const icon = normalizeIcon(u.icon);
+      if (icon) patchMap.set(u.id, icon);
+    });
+    if (!patchMap.size) return 0;
+    let count = 0;
+    const seen = new Set();
+    (state.categories || []).forEach(cat => {
+      if (isDeleted(cat)) return;
+      (cat.columns || []).forEach(col => {
+        (col.groups || []).forEach(g => {
+          if (isDeleted(g)) return;
+          (g.links || []).forEach(l => {
+            if (!l || !l.id || isDeleted(l)) return;
+            const icon = patchMap.get(l.id);
+            if (!icon || seen.has(l.id)) return;
+            seen.add(l.id);
+            if (l.icon === icon) return;
+            l.icon = icon;
+            count++;
+          });
+        });
+      });
+    });
+    if (count) commit();
+    return count;
+  }
+
   function removeLink(linkId) {
     const hit = locateLink(linkId);
     if (!hit) return;
@@ -1185,20 +1319,25 @@
   function moveLink(linkId, toGroupId, toIndex) {
     const hit = locateLink(linkId);
     const dest = locateGroup(toGroupId);
-    if (!hit || !dest) return;
+    if (!hit || !dest) return false;
     if (hit.group === dest.group) {
+      /* 同组内拖动仅调整顺序，保留原 id */
       const arr = hit.group.links;
-      const from = arr.findIndex(l => l.id === linkId);
-      if (from < 0) return;
+      const from = arr.findIndex(l => l === hit.link);
+      if (from < 0) return false;
       arr.splice(from, 1);
       const at = visibleInsertIndex(arr, toIndex);
       arr.splice(at, 0, hit.link);
-    } else {
-      hit.group.links = hit.group.links.filter(l => l.id !== linkId);
-      const at = visibleInsertIndex(dest.group.links, toIndex);
-      dest.group.links.splice(at, 0, hit.link);
+      commit();
+      return true;
     }
+    /* 跨分组移动：原分组内软删旧条目（保留同步墓碑），目标分组新建一条新 id 副本 */
+    const moved = createMovedLinkCopy(hit.link);
+    markSoftDeleted(hit.link);
+    const at = visibleInsertIndex(dest.group.links, toIndex);
+    dest.group.links.splice(at, 0, moved);
     commit();
+    return true;
   }
 
   /* ---------------- 自动分列 ---------------- */
@@ -1766,7 +1905,7 @@
     addCategory, renameCategory, removeCategory, moveCategory,
     addColumn, addColumnWithGroup, createColumnWith, moveColumn, removeColumn, pruneEmptyColumns,
     addGroup, importGroups, updateGroup, removeGroup, moveGroup, moveGroupToCategory, moveLinkToCategory,
-    addLink, updateLink, removeLink, moveLink,
+    addLink, updateLink, updateLinkIcons, removeLink, moveLink,
     normalizeUrl, normalizeIcon, detectUrl, titleFromUrl, parseInput, clipTitle, MAX_LINK_TITLE,
     inbox, addInbox, removeInbox, updateInbox, clearInbox, inboxToLink,
     mergeRemote, detectConflicts, countAll, countSoftDeleted, purgeSoftDeleted, clearPurged,
