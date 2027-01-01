@@ -200,7 +200,7 @@ function syncMatchSettings() {
 /* 默认展开常用外观设置，背景 / 书签 / 飞书 / 数据默认收起，控制面板高度 */
 const SEC_DEFAULT_OPEN = {
   layout: true, search: false,
-  bg: false, bookmarks: false, icons: false,
+  bg: false, bookmarks: false,
   feishu: false, data: false,
   about: true
 };
@@ -919,7 +919,7 @@ if (bgClearBtn) {
 const drawer = document.getElementById("drawer");
 const dmask = document.getElementById("dmask");
 
-function openDrawer() { closeInbox(); drawer.classList.add("open"); dmask.classList.add("open"); refreshPurgeHint(); refreshBatchIconsUI(); }
+function openDrawer() { closeInbox(); drawer.classList.add("open"); dmask.classList.add("open"); refreshSoftUI(); refreshBatchIconsUI(); }
 function closeDrawer() { closeDefaultCategoryMenu(); closeAboutMenu(); drawer.classList.remove("open"); dmask.classList.remove("open"); }
 
 document.getElementById("fab").onclick = openDrawer;
@@ -3320,16 +3320,313 @@ document.getElementById("btnReset").onclick = () => {
     });
 };
 
-/* ---- 清理软删数据 ---- */
-const purgeHintEl = document.getElementById("purgeHint");
+/* ---- 数据设置：软删数据概览 / 清理 ---- */
+const softSummaryEl = document.getElementById("softSummary");
+const softBreakdownEl = document.getElementById("softBreakdown");
 
-function refreshPurgeHint() {
-  if (!purgeHintEl) return;
-  const c = Store.countSoftDeleted();
-  purgeHintEl.textContent = c.total
-    ? `软删数据：分类 ${c.cats} · 分组 ${c.groups} · 条目 ${c.links} · 收集箱 ${c.inbox}`
-    : "暂无软删数据";
+function refreshSoftUI() {
+  const list = Store.listSoftDeleted();
+  const cats = list.cats.length;
+  const groups = list.groups.length;
+  const links = list.links.length;
+  const total = cats + groups + links;
+
+  if (softSummaryEl) {
+    softSummaryEl.textContent = total ? `软删 ${total} 项` : "无软删";
+    softSummaryEl.classList.toggle("has-soft", total > 0);
+  }
+  if (softBreakdownEl) {
+    softBreakdownEl.textContent = total
+      ? `分类 ${cats} · 分组 ${groups} · 条目 ${links}`
+      : "暂无软删数据";
+  }
 }
+
+const RECYCLE_ICON = {
+  restore: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3.2-6.9"/><path d="M3 4v5h5"/></svg>`,
+  folder: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l1.8 2h8.2a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"/></svg>`,
+  layers: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4 8 4-8 4-8-4z"/><path d="m4 12 8 4 8-4"/><path d="m4 16 8 4 8-4"/></svg>`,
+  empty: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5A1.5 1.5 0 0 1 5 7h4l1.8 2H19a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M9.5 14.5h5"/></svg>`
+};
+
+const RECYCLE_TAB_META = {
+  cat: {
+    emptyTitle: "暂无被软删的分类",
+    emptyHint: "删除的分类会出现在这里，可逐个恢复并连同其下分组与条目一起回到原位置。"
+  },
+  grp: {
+    emptyTitle: "暂无被软删的分组",
+    emptyHint: "删除的分组会出现在这里，可逐个恢复并连同组内条目一起回到所属分类。"
+  },
+  lnk: {
+    emptyTitle: "暂无被软删的条目",
+    emptyHint: "删除的条目会出现在这里，可逐个恢复回到原分组。"
+  }
+};
+
+const RECYCLE_LINK_COLORS = [
+  "#3b6cf6", "#8b5cf6", "#0ea5a5", "#e0a13f",
+  "#e0563f", "#e07a3f", "#2f9e44", "#64748b"
+];
+
+let recycleType = "cat";
+
+function recycleLinkColor(key) {
+  const s = String(key || "");
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return RECYCLE_LINK_COLORS[h % RECYCLE_LINK_COLORS.length];
+}
+
+function recycleInitial(name) {
+  const s = String(name || "?").trim();
+  return (s.charAt(0) || "?").toUpperCase();
+}
+
+function softTimeText(ts) {
+  const diff = Math.max(0, Date.now() - (Number(ts) || 0));
+  const min = Math.floor(diff / 60000);
+  if (min < 1) return "刚刚";
+  if (min < 60) return `${min} 分钟前`;
+  const hour = Math.floor(min / 60);
+  if (hour < 24) return `${hour} 小时前`;
+  const day = Math.floor(hour / 24);
+  if (day < 7) return `${day} 天前`;
+  return `${Math.floor(day / 7)} 周前`;
+}
+
+function softFullTime(ts) {
+  const d = new Date(Number(ts) || 0);
+  const p = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function recycleRowHtml(type, item) {
+  const time = `<span class="rcTime" title="删除于 ${esc(softFullTime(item.deletedAt))}">${esc(softTimeText(item.deletedAt))}</span>`;
+  const button = `<button type="button" class="rcRestore" data-id="${esc(item.id)}">${RECYCLE_ICON.restore}恢复</button>`;
+
+  if (type === "cat") {
+    return `
+      <div class="rcItem" data-id="${esc(item.id)}">
+        <span class="rcItemIcon cat" aria-hidden="true">${RECYCLE_ICON.folder}</span>
+        <span class="rcItemText">
+          <span class="rcItemTitle">${esc(item.name)}</span>
+          <span class="rcItemMeta">
+            <span class="rcPath">原位置：分类列表</span>
+            <span class="rcDot"></span>
+            <span>含 ${item.groupCount} 个分组 · ${item.linkCount} 个条目</span>
+          </span>
+        </span>
+        ${time}
+        ${button}
+      </div>`;
+  }
+
+  if (type === "grp") {
+    const tone = /^#[0-9a-f]{3,8}$/i.test(String(item.tone || "")) ? item.tone : "#64748b";
+    return `
+      <div class="rcItem" data-id="${esc(item.id)}">
+        <span class="rcItemIcon grp" style="color:${tone}" aria-hidden="true">${RECYCLE_ICON.layers}</span>
+        <span class="rcItemText">
+          <span class="rcItemTitle">${esc(item.title)}</span>
+          <span class="rcItemMeta">
+            <span class="rcPath">所属分类：${esc(item.catName)}</span>
+            <span class="rcDot"></span>
+            <span>含 ${item.linkCount} 个条目</span>
+          </span>
+        </span>
+        ${time}
+        ${button}
+      </div>`;
+  }
+
+  const icon = item.icon
+    ? `<span class="rcItemIcon lnk has-img" aria-hidden="true"><img src="${esc(item.icon)}" alt=""></span>`
+    : `<span class="rcItemIcon lnk" style="background:${recycleLinkColor(item.name || item.url)}" aria-hidden="true">${esc(recycleInitial(item.name || item.url))}</span>`;
+  return `
+    <div class="rcItem" data-id="${esc(item.id)}">
+      ${icon}
+      <span class="rcItemText">
+        <span class="rcItemTitle">${esc(item.name)}</span>
+        <span class="rcItemMeta">
+          <span class="rcPath">所属分组：${esc(item.catName)} / ${esc(item.groupTitle)}</span>
+          <span class="rcDot"></span>
+          <span>${esc(item.url)}</span>
+        </span>
+      </span>
+      ${time}
+      ${button}
+    </div>`;
+}
+
+function renderRecycleDialog() {
+  if (!dlg.classList.contains("recycleDlg") || !mask.classList.contains("open")) return;
+  const list = Store.listSoftDeleted();
+  const counts = {
+    cat: list.cats.length,
+    grp: list.groups.length,
+    lnk: list.links.length
+  };
+  const total = counts.cat + counts.grp + counts.lnk;
+
+  dlg.querySelectorAll(".rcTab").forEach(btn => {
+    const type = btn.dataset.type;
+    const on = type === recycleType;
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-selected", on ? "true" : "false");
+    const badge = btn.querySelector(".rcTabCount");
+    if (badge) {
+      badge.textContent = String(counts[type]);
+      badge.classList.toggle("zero", counts[type] === 0);
+    }
+  });
+
+  const listEl = dlg.querySelector("#rcList");
+  if (listEl) {
+    const items = recycleType === "cat"
+      ? list.cats
+      : recycleType === "grp"
+        ? list.groups
+        : list.links;
+    if (!items.length) {
+      const meta = RECYCLE_TAB_META[recycleType];
+      listEl.innerHTML = `
+        <div class="rcEmpty">
+          ${RECYCLE_ICON.empty}
+          <b>${esc(meta.emptyTitle)}</b>
+          <span>${esc(meta.emptyHint)}</span>
+        </div>`;
+    } else {
+      listEl.innerHTML = items.map(item => recycleRowHtml(recycleType, item)).join("");
+    }
+  }
+
+  const foot = dlg.querySelector("#rcFootNote");
+  if (foot) {
+    foot.innerHTML = total
+      ? `共 ${total} 项被软删内容 · <b>仅支持逐项恢复</b>，不提供批量恢复`
+      : "暂无被软删内容";
+  }
+}
+
+function openRecycleDialog() {
+  const all = Store.listSoftDeleted();
+  const counts = { cat: all.cats.length, grp: all.groups.length, lnk: all.links.length };
+  if (!counts[recycleType]) {
+    recycleType = ["cat", "grp", "lnk"].find(k => counts[k] > 0) || "cat";
+  }
+
+  dlg.className = "dlg recycleDlg";
+  dlg.innerHTML = `
+    <div class="rcHead">
+      <div class="rcTitleWrap">
+        <span class="rcIcon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 3.2-6.9" />
+            <path d="M3 4v5h5" />
+            <path d="M12 8v4l2.6 1.6" />
+          </svg>
+        </span>
+        <div class="rcTitleText">
+          <h3>恢复软删数据</h3>
+          <p>仅支持逐个恢复，不支持批量恢复；恢复后回到原来的位置</p>
+        </div>
+      </div>
+      <button type="button" class="rcClose" id="rcClose" aria-label="关闭">✕</button>
+    </div>
+    <div class="rcTabs" role="tablist" aria-label="软删数据类型">
+      <button type="button" class="rcTab active" data-type="cat" role="tab" aria-selected="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l1.8 2h8.2a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z" />
+        </svg>
+        分类软删
+        <span class="rcTabCount" data-count="cat">0</span>
+      </button>
+      <button type="button" class="rcTab" data-type="grp" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m12 4 8 4-8 4-8-4z" />
+          <path d="m4 12 8 4 8-4" />
+          <path d="m4 16 8 4 8-4" />
+        </svg>
+        分组软删
+        <span class="rcTabCount" data-count="grp">0</span>
+      </button>
+      <button type="button" class="rcTab" data-type="lnk" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1.4 1.4" />
+          <path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1.4-1.4" />
+        </svg>
+        条目软删
+        <span class="rcTabCount" data-count="lnk">0</span>
+      </button>
+    </div>
+    <div class="rcBody">
+      <div class="rcList" id="rcList"></div>
+    </div>
+    <div class="rcFoot">
+      <span class="rcFootNote" id="rcFootNote"></span>
+      <button type="button" class="rcCloseBtn" id="rcClose2">关闭</button>
+    </div>`;
+  mask.classList.add("open");
+
+  dlg.querySelector("#rcClose").onclick = closeDialog;
+  dlg.querySelector("#rcClose2").onclick = closeDialog;
+  dlg.querySelectorAll(".rcTab").forEach(btn => {
+    btn.onclick = () => {
+      recycleType = btn.dataset.type;
+      renderRecycleDialog();
+    };
+  });
+
+  const listEl = dlg.querySelector("#rcList");
+  listEl.addEventListener("click", e => {
+    const btn = e.target.closest(".rcRestore");
+    if (!btn || btn.disabled) return;
+    const row = btn.closest(".rcItem");
+    if (!row) return;
+    const kind = recycleType;
+    const id = btn.dataset.id;
+    btn.disabled = true;
+    btn.textContent = "恢复中…";
+    row.classList.add("removing");
+
+    setTimeout(() => {
+      const res = Store.restoreSoftDeleted(kind, id);
+      if (!res) {
+        renderRecycleDialog();
+        refreshSoftUI();
+        toast("恢复失败，内容可能已不存在");
+        return;
+      }
+      renderNav();
+      renderFlow();
+      renderInbox();
+      renderRecycleDialog();
+      refreshSoftUI();
+      if (kind === "cat") {
+        const extra = (res.groups || res.links)
+          ? `，含 ${res.groups} 个分组、${res.links} 个条目`
+          : "";
+        toast(`已恢复分类「${res.name}」${extra}`);
+      } else if (kind === "grp") {
+        const extra = res.links ? `，含 ${res.links} 个条目` : "";
+        toast(`已恢复分组「${res.title}」${extra}`);
+      } else {
+        toast(`已恢复条目「${res.name}」`);
+      }
+    }, 200);
+  });
+
+  renderRecycleDialog();
+  const closeBtn = dlg.querySelector("#rcClose");
+  if (closeBtn) closeBtn.focus({ preventScroll: true });
+}
+
+document.getElementById("btnRecycle").onclick = () => openRecycleDialog();
 
 document.getElementById("btnPurgeSoft").onclick = () => {
   const c = Store.countSoftDeleted();
@@ -3337,17 +3634,26 @@ document.getElementById("btnPurgeSoft").onclick = () => {
     toast("没有需要清理的软删数据");
     return;
   }
+  const list = Store.listSoftDeleted();
+  const parts = [];
+  if (list.cats.length) parts.push(`${list.cats.length} 个分类`);
+  if (list.groups.length) parts.push(`${list.groups.length} 个分组`);
+  if (list.links.length) parts.push(`${list.links.length} 个条目`);
+  if (c.inbox) parts.push(`${c.inbox} 条收集箱内容`);
+  const countText = parts.length ? parts.join("、") : "软删数据";
+  const childNote = (list.cats.length + list.groups.length) > 0
+    ? "（含被父级连带删除的子项）" : "";
   const syncNote = autoSyncCfg() ? "清理结果会在下一次同步时写回云端。" : "";
   confirmDialog(
-    "清理软删数据",
-    `将彻底删除 ${c.cats} 个分类、${c.groups} 个分组、${c.links} 个条目、${c.inbox} 条收集箱内容，且无法恢复。${syncNote}确定吗？`,
+    "清理全部软删数据",
+    `将彻底删除 ${countText}${childNote}，且无法恢复。${syncNote}确定吗？`,
     () => {
       const r = Store.purgeSoftDeleted();
       if (!Store.findCategory(current)) {
         current = resolveDefaultCategoryId();
       }
       renderNav(); renderFlow(); renderInbox();
-      refreshPurgeHint();
+      refreshSoftUI();
       toast(`已清理 ${r.total} 项软删数据`);
     }
   );
@@ -3356,7 +3662,7 @@ document.getElementById("btnPurgeSoft").onclick = () => {
 /* 面板打开时软删数量 / 图标数量可能已变化，实时刷新提示 */
 Store.subscribe(() => {
   if (drawer.classList.contains("open")) {
-    refreshPurgeHint();
+    refreshSoftUI();
     if (!batchIconsRunning) refreshBatchIconsUI();
   }
 });
@@ -3411,6 +3717,7 @@ function refreshBatchIconsUI() {
     batchIconsSummary.textContent = t.missing
       ? `缺少 ${t.missing} 个`
       : (t.total ? "图标已齐全" : "暂无条目");
+    batchIconsSummary.classList.toggle("ok", !t.missing && t.total > 0);
   }
   if (batchIconsHint) {
     batchIconsHint.className = "iconBatchHint";
@@ -3442,7 +3749,10 @@ async function runBatchIcons(targets) {
     if (n) renderFlow();
   };
   const setProgress = () => {
-    if (batchIconsSummary) batchIconsSummary.textContent = `获取中 ${done} / ${total}`;
+    if (batchIconsSummary) {
+      batchIconsSummary.textContent = `获取中 ${done} / ${total}`;
+      batchIconsSummary.classList.remove("ok");
+    }
     if (batchIconsHint) {
       batchIconsHint.className = "iconBatchHint busy";
       batchIconsHint.textContent = `正在获取站点图标… 成功 ${success} 个${failed ? ` · 失败 ${failed} 个` : ""}`;
@@ -5313,7 +5623,7 @@ async function boot() {
     renderFlow();
     renderInbox();
     updateFsConnection();
-    refreshPurgeHint();
+    refreshSoftUI();
     refreshBatchIconsUI();
     maybePromptDirSetup();
 

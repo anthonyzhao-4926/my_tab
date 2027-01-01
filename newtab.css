@@ -4488,6 +4488,223 @@
     background: rgba(208, 86, 78, .04)
   }
 
+  /* ================= 数据设置分组 ================= */
+  .sec h4 .secSum.has-soft {
+    color: #b45309;
+    background: rgba(180, 83, 9, .1);
+  }
+
+  .dgroup {
+    padding: 12px 0;
+  }
+
+  .dgroup:first-of-type {
+    padding-top: 2px;
+  }
+
+  .dgroup:last-of-type {
+    padding-bottom: 0;
+  }
+
+  .dgroup + .dgroup {
+    border-top: 1px dashed rgba(20, 42, 72, .12);
+  }
+
+  .dgroupHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 9px;
+  }
+
+  .dgroupHead b {
+    font-size: 11.5px;
+    font-weight: 650;
+    letter-spacing: .01em;
+    color: var(--ink);
+  }
+
+  .dgroupHead > span:not(.miniPill) {
+    font-size: 9.5px;
+    color: var(--ink-3);
+    text-align: right;
+    line-height: 1.4;
+  }
+
+  .miniPill {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 9px;
+    font-weight: 600;
+    color: var(--accent);
+    background: rgba(37, 99, 235, .09);
+    white-space: nowrap;
+  }
+
+  .miniPill.ok {
+    color: #2f9e44;
+    background: rgba(47, 158, 68, .1);
+  }
+
+  .dbtnGrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .dbtnGrid button {
+    height: 36px;
+    padding: 0 9px;
+    border-radius: 10px;
+    border: 1px solid rgba(20, 42, 72, .12);
+    background: #fff;
+    color: var(--ink-2);
+    font-family: inherit;
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    cursor: pointer;
+    transition: .16s;
+    white-space: nowrap;
+  }
+
+  .dbtnGrid button svg {
+    width: 13px;
+    height: 13px;
+    flex: none;
+  }
+
+  .dbtnGrid button:hover {
+    color: var(--ink);
+    border-color: rgba(20, 42, 72, .24);
+    box-shadow: 0 2px 8px -2px rgba(17, 37, 66, .12);
+  }
+
+  /* 回收站入口 */
+  .recycleCard {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(180, 83, 9, .16);
+    background: linear-gradient(135deg, rgba(245, 158, 11, .085), rgba(255, 255, 255, .9));
+    cursor: pointer;
+    text-align: left;
+    font-family: inherit;
+    transition: .16s;
+  }
+
+  .recycleCard:hover {
+    border-color: rgba(180, 83, 9, .36);
+    box-shadow: 0 6px 16px -10px rgba(180, 83, 9, .5);
+    transform: translateY(-1px);
+  }
+
+  .recycleIcon {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: #fff;
+    color: #b45309;
+    display: grid;
+    place-items: center;
+    box-shadow: 0 4px 10px -6px rgba(180, 83, 9, .45);
+  }
+
+  .recycleIcon svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .recycleText {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .recycleText b {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .recycleText i {
+    font-style: normal;
+    font-size: 10px;
+    color: var(--ink-3);
+    line-height: 1.5;
+  }
+
+  .recycleArrow {
+    flex: none;
+    color: var(--ink-3);
+    display: grid;
+    place-items: center;
+  }
+
+  .recycleArrow svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .recycleNote {
+    margin-top: 7px;
+    font-size: 9.5px;
+    color: var(--ink-3);
+    line-height: 1.55;
+  }
+
+  /* 危险操作 */
+  .dangerRow {
+    width: 100%;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(20, 42, 72, .12);
+    background: #fff;
+    color: var(--ink-2);
+    font-family: inherit;
+    font-size: 11.5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    transition: .16s;
+    text-align: left;
+  }
+
+  .dangerRow + .dangerRow {
+    margin-top: 8px;
+  }
+
+  .dangerRow i {
+    font-style: normal;
+    font-size: 9.5px;
+    color: var(--ink-3);
+  }
+
+  .dangerRow:hover {
+    color: #b84942;
+    border-color: rgba(208, 86, 78, .35);
+    background: rgba(208, 86, 78, .04);
+  }
+
+  .dangerRow:hover i {
+    color: #c1564e;
+  }
+
   /* 条目图标 · 批量获取 */
   .iconBatchCard {
     display: flex;
@@ -4614,6 +4831,428 @@
 
   .dlg.wide {
     width: min(620px, 100%);
+  }
+
+  /* ================= 回收站弹窗 ================= */
+  .dlg.recycleDlg {
+    width: min(600px, 100%);
+  }
+
+  .recycleDlg .rcHead {
+    flex: none;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px 18px 12px;
+  }
+
+  .recycleDlg .rcTitleWrap {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+  }
+
+  .recycleDlg .rcIcon {
+    flex: none;
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    background: linear-gradient(135deg, rgba(37, 99, 235, .13), rgba(37, 99, 235, .04));
+    color: var(--accent);
+    display: grid;
+    place-items: center;
+  }
+
+  .recycleDlg .rcIcon svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  .recycleDlg .rcTitleText {
+    min-width: 0;
+  }
+
+  .recycleDlg .rcHead h3 {
+    margin: 0 0 3px;
+    padding: 0;
+    border: 0;
+    font-size: 15px;
+    font-weight: 650;
+    letter-spacing: -.01em;
+  }
+
+  .recycleDlg .rcTitleText p {
+    margin: 0;
+    font-size: 10.5px;
+    color: var(--ink-3);
+    line-height: 1.5;
+  }
+
+  .recycleDlg .rcClose {
+    flex: none;
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, .8);
+    color: var(--ink-2);
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    font-size: 11px;
+    line-height: 1;
+    padding: 0;
+    transition: .16s;
+  }
+
+  .recycleDlg .rcClose:hover {
+    background: #fff;
+    color: var(--ink);
+  }
+
+  .recycleDlg .rcTabs {
+    flex: none;
+    display: flex;
+    gap: 4px;
+    margin: 0 18px;
+    padding: 4px;
+    border-radius: 12px;
+    background: rgba(20, 42, 72, .055);
+  }
+
+  .recycleDlg .rcTab {
+    flex: 1;
+    min-width: 0;
+    height: 32px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--ink-2);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: .15s;
+    white-space: nowrap;
+  }
+
+  .recycleDlg .rcTab svg {
+    width: 14px;
+    height: 14px;
+    flex: none;
+  }
+
+  .recycleDlg .rcTab:hover {
+    color: var(--ink);
+  }
+
+  .recycleDlg .rcTab.active {
+    background: #fff;
+    color: var(--accent);
+    box-shadow: 0 2px 8px -4px rgba(17, 37, 66, .25);
+  }
+
+  .recycleDlg .rcTabCount {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    font-size: 9.5px;
+    font-weight: 650;
+    background: rgba(20, 42, 72, .07);
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .recycleDlg .rcTab.active .rcTabCount {
+    background: rgba(37, 99, 235, .1);
+    color: var(--accent);
+  }
+
+  .recycleDlg .rcTabCount.zero {
+    opacity: .55;
+  }
+
+  .recycleDlg .rcBody {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 14px 18px 10px;
+  }
+
+  .recycleDlg .rcList {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .recycleDlg .rcItem {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 11px 12px;
+    border: 1px solid rgba(20, 42, 72, .09);
+    border-radius: 12px;
+    background: #fff;
+    max-height: 96px;
+    overflow: hidden;
+    transition:
+      opacity .2s ease,
+      transform .2s ease,
+      max-height .2s ease,
+      padding .2s ease,
+      margin .2s ease,
+      border-color .15s,
+      box-shadow .15s;
+  }
+
+  .recycleDlg .rcItem:hover {
+    border-color: rgba(20, 42, 72, .18);
+    box-shadow: 0 4px 12px -8px rgba(17, 37, 66, .25);
+  }
+
+  .recycleDlg .rcItem.removing {
+    opacity: 0;
+    transform: translateX(14px);
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    margin-top: -8px;
+    border-width: 0;
+    pointer-events: none;
+  }
+
+  .recycleDlg .rcItemIcon {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+    font-weight: 700;
+    overflow: hidden;
+  }
+
+  .recycleDlg .rcItemIcon svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .recycleDlg .rcItemIcon.cat {
+    background: rgba(37, 99, 235, .1);
+    color: var(--accent);
+  }
+
+  .recycleDlg .rcItemIcon.grp {
+    background: rgba(20, 42, 72, .06);
+  }
+
+  .recycleDlg .rcItemIcon.lnk {
+    color: #fff;
+    letter-spacing: -.02em;
+  }
+
+  .recycleDlg .rcItemIcon.lnk.has-img {
+    background: #fff;
+    box-shadow: inset 0 0 0 1px rgba(20, 42, 72, .09);
+  }
+
+  .recycleDlg .rcItemIcon img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    border-radius: 9px;
+  }
+
+  .recycleDlg .rcItemText {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .recycleDlg .rcItemTitle {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .recycleDlg .rcItemMeta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 7px;
+    font-size: 9.5px;
+    color: var(--ink-3);
+    line-height: 1.5;
+  }
+
+  .recycleDlg .rcDot {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: .55;
+  }
+
+  .recycleDlg .rcPath {
+    color: var(--ink-2);
+  }
+
+  .recycleDlg .rcTime {
+    flex: none;
+    font-size: 9.5px;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+
+  .recycleDlg .rcRestore {
+    flex: none;
+    height: 29px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(37, 99, 235, .26);
+    background: #fff;
+    color: var(--accent);
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    transition: .15s;
+    white-space: nowrap;
+  }
+
+  .recycleDlg .rcRestore svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  .recycleDlg .rcRestore:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  .recycleDlg .rcRestore:disabled {
+    opacity: .55;
+    cursor: default;
+  }
+
+  .recycleDlg .rcEmpty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 42px 18px;
+    border: 1px dashed rgba(20, 42, 72, .15);
+    border-radius: 14px;
+    background: rgba(20, 42, 72, .015);
+    color: var(--ink-3);
+    text-align: center;
+  }
+
+  .recycleDlg .rcEmpty svg {
+    width: 30px;
+    height: 30px;
+    opacity: .45;
+    margin-bottom: 3px;
+  }
+
+  .recycleDlg .rcEmpty b {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+
+  .recycleDlg .rcEmpty span {
+    font-size: 10.5px;
+    line-height: 1.6;
+  }
+
+  .recycleDlg .rcFoot {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 18px 14px;
+    border-top: 1px solid var(--line);
+  }
+
+  .recycleDlg .rcFootNote {
+    font-size: 10px;
+    color: var(--ink-3);
+    line-height: 1.5;
+  }
+
+  .recycleDlg .rcFootNote b {
+    color: var(--ink-2);
+    font-weight: 600;
+  }
+
+  .recycleDlg .rcCloseBtn {
+    flex: none;
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 9px;
+    border: 1px solid rgba(20, 42, 72, .14);
+    background: #fff;
+    color: var(--ink-2);
+    font-family: inherit;
+    font-size: 11px;
+    cursor: pointer;
+    transition: .15s;
+  }
+
+  .recycleDlg .rcCloseBtn:hover {
+    color: var(--ink);
+    border-color: rgba(20, 42, 72, .26);
+  }
+
+  @media (max-width: 560px) {
+    .recycleDlg .rcTab {
+      font-size: 10.5px;
+      gap: 3px;
+    }
+
+    .recycleDlg .rcTab svg {
+      display: none;
+    }
+
+    .recycleDlg .rcTime {
+      display: none;
+    }
+
+    .recycleDlg .rcItem {
+      flex-wrap: wrap;
+    }
+
+    .recycleDlg .rcItemText {
+      flex-basis: calc(100% - 48px);
+    }
+
+    .recycleDlg .rcRestore {
+      margin-left: 47px;
+    }
   }
 
   .dlg h3 {

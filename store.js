@@ -109,15 +109,54 @@
   /* ---------------- 软删标记 ---------------- */
   /* 分类 / 分组 / 条目 / 收集箱条目都带 deletedAt 时间戳：
        0 或不存 = 未删除；非 0 = 删除时间。
+     恢复过的项会记录 restoredAt：同步合并时以「删除 / 恢复」中更晚的一次为准，
+     避免刚恢复的内容又被远端旧的 deletedAt 标记重新删掉。
      删除只写时间戳，整项仍留在原位置（界面按时间戳隐藏），
      同步时任一端删除都会同步；软删数据不会自动清除，需手动清理。 */
 
   const delTime = e => Number(e && e.deletedAt) || 0;
+  const restTime = e => Number(e && e.restoredAt) || 0;
   const isDeleted = e => delTime(e) > 0;
 
   function markSoftDeleted(entity, at) {
     if (!entity) return;
-    if (!isDeleted(entity)) entity.deletedAt = Number(at) || Date.now();
+    if (isDeleted(entity)) return;
+    /* 恢复后同一毫秒内再次删除时，保证删除事件晚于恢复事件 */
+    entity.deletedAt = Math.max(Number(at) || Date.now(), restTime(entity) + 1);
+  }
+
+  /* 清除单项的删除标记：restoredAt 必须晚于它被删除的时间，
+     这样同步时「恢复」才能覆盖远端旧的 deletedAt */
+  function clearSoftDeleted(entity, at) {
+    if (!entity) return;
+    const ts = Math.max(Number(at) || Date.now(), delTime(entity) + 1, restTime(entity) + 1);
+    entity.deletedAt = 0;
+    entity.restoredAt = ts;
+  }
+
+  /* 归一化单体的删除 / 恢复状态：恢复时间晚于删除时间则以恢复为准 */
+  function normalizeRestoreState(entity) {
+    if (!entity) return;
+    const d = delTime(entity);
+    const r = restTime(entity);
+    if (r > 0) entity.restoredAt = r;
+    else delete entity.restoredAt;
+    if (r > d) entity.deletedAt = 0;
+    else entity.deletedAt = d;
+  }
+
+  function normalizeRestoreStates(data) {
+    (data.categories || []).forEach(cat => {
+      normalizeRestoreState(cat);
+      (cat.columns || []).forEach(col => {
+        (col.groups || []).forEach(g => {
+          normalizeRestoreState(g);
+          (g.links || []).forEach(normalizeRestoreState);
+        });
+      });
+    });
+    (data.inbox || []).forEach(normalizeRestoreState);
+    return data;
   }
 
   /* 彻底清理（手动清理软删数据）后的墓碑表：id → 时间戳。
@@ -189,16 +228,18 @@
     return out;
   }
 
-  /* 父级软删 → 子级补上时间戳（子级自己更早的删除时间保留） */
+  /* 父级软删 → 子级补上时间戳（子级自己更早的删除时间保留；
+     子级如果在父级删除之后被恢复，则不再被级联删除） */
   function cascadeDeletedAt(data) {
     (data.categories || []).forEach(cat => {
       const catAt = delTime(cat);
       (cat.columns || []).forEach(col => {
         (col.groups || []).forEach(g => {
-          if (catAt && !delTime(g)) g.deletedAt = catAt;
+          if (catAt && !delTime(g) && restTime(g) < catAt) g.deletedAt = catAt;
           const gAt = delTime(g);
           (g.links || []).forEach(l => {
-            if ((catAt || gAt) && !delTime(l)) l.deletedAt = catAt || gAt;
+            const parentAt = catAt || gAt;
+            if (parentAt && !delTime(l) && restTime(l) < parentAt) l.deletedAt = parentAt;
           });
         });
       });
@@ -395,6 +436,9 @@
         }
       });
     });
+
+    /* 统一删除 / 恢复时间戳：恢复晚于删除时以恢复为准 */
+    normalizeRestoreStates(data);
 
     /* 父级删除时，子级也补上删除时间戳 */
     cascadeDeletedAt(data);
@@ -1614,23 +1658,44 @@
     return out;
   }
 
-  /* 任一端删除即删除；时间取较早的一次，软删时长从第一次删除算起 */
-  function mergeDeletedAt(a, b) {
-    const x = delTime(a), y = delTime(b);
-    if (x && y) return Math.min(x, y);
-    return x || y || 0;
+  /* 合并两端的删除 / 恢复事件：取更晚发生的一次。
+     - 最近一次是恢复 → 未删除，保留 restoredAt，防止再次被旧 deletedAt 覆盖；
+     - 最近一次是删除 → 已删除；两端都删除时沿用较早的首次删除时间，软删时长从第一次删除算起。
+     返回值用于写回合并结果。 */
+  function resolveDeleteState(ld, rd, lr, rr) {
+    const maxDel = Math.max(ld, rd);
+    const maxRes = Math.max(lr, rr);
+    if (maxRes > maxDel) {
+      return { deletedAt: 0, restoredAt: maxRes };
+    }
+    if (maxDel > 0) {
+      const bothDel = ld > 0 && rd > 0;
+      const deletedAt = (bothDel && (!maxRes || Math.min(ld, rd) > maxRes))
+        ? Math.min(ld, rd)
+        : maxDel;
+      return {
+        deletedAt,
+        restoredAt: (maxRes > 0 && maxRes < deletedAt) ? maxRes : 0
+      };
+    }
+    return { deletedAt: 0, restoredAt: maxRes || 0 };
   }
 
-  /* 把两端的删除状态写进合并结果；旧版本墓碑作为删除指令一并应用 */
+  /* 把两端的删除 / 恢复状态写进合并结果；旧版本墓碑作为删除指令一并应用 */
   function reconcileDeletedAt(data, li, ri, legacy) {
     const setAt = (entity, kind) => {
       const l = li[kind].get(entity.id);
       const r = ri[kind].get(entity.id);
-      let at = mergeDeletedAt(l, r);
-      if (!at && legacy && legacy[kind] && legacy[kind][entity.id]) {
-        at = legacy[kind][entity.id];
-      }
-      entity.deletedAt = at;
+      const legAt = (legacy && legacy[kind] && Number(legacy[kind][entity.id])) || 0;
+      const st = resolveDeleteState(
+        delTime(l),
+        Math.max(delTime(r), legAt),
+        restTime(l),
+        restTime(r)
+      );
+      entity.deletedAt = st.deletedAt;
+      if (st.restoredAt) entity.restoredAt = st.restoredAt;
+      else delete entity.restoredAt;
     };
     (data.categories || []).forEach(cat => {
       setAt(cat, "cats");
@@ -1680,6 +1745,199 @@
     out.inbox = ((src && src.inbox) || []).filter(it => isDeleted(it)).length;
     out.total = out.cats + out.groups + out.links + out.inbox;
     return out;
+  }
+
+  /* 回收站列表：只列出最上层的软删项，避免父级删除后子项在多个 Tab 里重复出现。
+     - 分类软删：整个分类；
+     - 分组软删：所属分类未被软删的分组；
+     - 条目软删：所属分类与分组都未被软删的条目。 */
+  function listSoftDeleted(data) {
+    const src = data || state;
+    const out = { cats: [], groups: [], links: [], inbox: [] };
+
+    ((src && src.categories) || []).forEach(cat => {
+      if (!cat || !cat.id) return;
+      if (isDeleted(cat)) {
+        let groupCount = 0;
+        let linkCount = 0;
+        (cat.columns || []).forEach(col => (col.groups || []).forEach(g => {
+          if (!g) return;
+          if (isDeleted(g)) groupCount++;
+          linkCount += (g.links || []).filter(l => l && isDeleted(l)).length;
+        }));
+        out.cats.push({
+          id: cat.id,
+          name: cat.name || "未命名分类",
+          deletedAt: delTime(cat),
+          groupCount,
+          linkCount
+        });
+        return;
+      }
+
+      (cat.columns || []).forEach(col => (col.groups || []).forEach(g => {
+        if (!g || !g.id) return;
+        if (isDeleted(g)) {
+          out.groups.push({
+            id: g.id,
+            title: g.title || "未命名分组",
+            tone: g.tone || TONES[0],
+            catId: cat.id,
+            catName: cat.name || "未命名分类",
+            deletedAt: delTime(g),
+            linkCount: (g.links || []).filter(l => l && isDeleted(l)).length
+          });
+          return;
+        }
+        (g.links || []).forEach(l => {
+          if (!l || !l.id || !isDeleted(l)) return;
+          out.links.push({
+            id: l.id,
+            name: l.name || "未命名",
+            url: l.url || "#",
+            icon: l.icon || "",
+            catId: cat.id,
+            catName: cat.name || "未命名分类",
+            groupId: g.id,
+            groupTitle: g.title || "未命名分组",
+            deletedAt: delTime(l)
+          });
+        });
+      }));
+    });
+
+    out.inbox = ((src && src.inbox) || [])
+      .filter(it => it && it.id && isDeleted(it))
+      .map(it => ({
+        id: it.id,
+        text: it.text || it.title || "",
+        deletedAt: delTime(it)
+      }));
+
+    const byRecent = (a, b) => (b.deletedAt || 0) - (a.deletedAt || 0);
+    out.cats.sort(byRecent);
+    out.groups.sort(byRecent);
+    out.links.sort(byRecent);
+    out.inbox.sort(byRecent);
+    return out;
+  }
+
+  function unpurgeId(kind, id) {
+    if (state && state.purged && state.purged[kind] && id) {
+      delete state.purged[kind][id];
+    }
+  }
+
+  /* 逐个恢复：分类 / 分组恢复时，连带恢复随它一起被删除的子项；
+     父级删除前就单独删掉的子项保持软删，不误恢复。 */
+  function restoreCategory(catId) {
+    const cat = (state.categories || []).find(c => c && c.id === catId && isDeleted(c));
+    if (!cat) return null;
+    const at = delTime(cat);
+    const now = Math.max(Date.now(), at + 1);
+    clearSoftDeleted(cat, now);
+    unpurgeId("cats", cat.id);
+
+    let groups = 0;
+    let links = 0;
+    (cat.columns || []).forEach(col => (col.groups || []).forEach(g => {
+      if (!g) return;
+      if (isDeleted(g) && delTime(g) >= at) {
+        clearSoftDeleted(g, now);
+        unpurgeId("groups", g.id);
+        groups++;
+      }
+      if (isDeleted(g)) return;
+      (g.links || []).forEach(l => {
+        if (!l) return;
+        if (isDeleted(l) && delTime(l) >= at) {
+          clearSoftDeleted(l, now);
+          unpurgeId("links", l.id);
+          links++;
+        }
+      });
+    }));
+
+    commit();
+    return { kind: "cat", id: cat.id, name: cat.name, groups, links };
+  }
+
+  function restoreGroup(groupId) {
+    let cat = null;
+    let group = null;
+    for (const c of (state.categories || [])) {
+      if (!c || isDeleted(c)) continue;
+      for (const col of (c.columns || [])) {
+        const hit = (col.groups || []).find(g => g && g.id === groupId && isDeleted(g));
+        if (hit) { cat = c; group = hit; break; }
+      }
+      if (group) break;
+    }
+    if (!group) return null;
+
+    const at = delTime(group);
+    const now = Math.max(Date.now(), at + 1);
+    clearSoftDeleted(group, now);
+    unpurgeId("groups", group.id);
+
+    let links = 0;
+    (group.links || []).forEach(l => {
+      if (!l) return;
+      if (isDeleted(l) && delTime(l) >= at) {
+        clearSoftDeleted(l, now);
+        unpurgeId("links", l.id);
+        links++;
+      }
+    });
+
+    commit();
+    return {
+      kind: "grp",
+      id: group.id,
+      title: group.title,
+      catId: cat.id,
+      catName: cat.name,
+      links
+    };
+  }
+
+  function restoreLink(linkId) {
+    let cat = null;
+    let group = null;
+    let link = null;
+    for (const c of (state.categories || [])) {
+      if (!c || isDeleted(c)) continue;
+      for (const col of (c.columns || [])) {
+        for (const g of (col.groups || [])) {
+          if (!g || isDeleted(g)) continue;
+          const hit = (g.links || []).find(l => l && l.id === linkId && isDeleted(l));
+          if (hit) { cat = c; group = g; link = hit; break; }
+        }
+        if (link) break;
+      }
+      if (link) break;
+    }
+    if (!link) return null;
+
+    clearSoftDeleted(link);
+    unpurgeId("links", link.id);
+    commit();
+    return {
+      kind: "lnk",
+      id: link.id,
+      name: link.name,
+      catId: cat.id,
+      catName: cat.name,
+      groupId: group.id,
+      groupTitle: group.title
+    };
+  }
+
+  function restoreSoftDeleted(kind, id) {
+    if (kind === "cat") return restoreCategory(id);
+    if (kind === "grp") return restoreGroup(id);
+    if (kind === "lnk") return restoreLink(id);
+    return null;
   }
 
   /* 手动清理：把所有软删实体从数据里彻底移除（不可恢复）。
@@ -1908,7 +2166,8 @@
     addLink, updateLink, updateLinkIcons, removeLink, moveLink,
     normalizeUrl, normalizeIcon, detectUrl, titleFromUrl, parseInput, clipTitle, MAX_LINK_TITLE,
     inbox, addInbox, removeInbox, updateInbox, clearInbox, inboxToLink,
-    mergeRemote, detectConflicts, countAll, countSoftDeleted, purgeSoftDeleted, clearPurged,
+    mergeRemote, detectConflicts, countAll, countSoftDeleted, listSoftDeleted,
+    restoreSoftDeleted, purgeSoftDeleted, clearPurged,
     rebalance, exportJSON, importJSON, replaceAll, reset
   };
 })();

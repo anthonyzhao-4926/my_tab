@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>新标签页 · 工作台</title>
-  <link rel="stylesheet" href="newtab.css?v=2026123027" />
+  <link rel="stylesheet" href="newtab.css?v=202701011400" />
 </head>
 
 <body class="booting">
@@ -311,27 +311,6 @@
         </button>
       </section>
 
-      <!-- 条目图标 -->
-      <section class="sec" data-sec="icons">
-        <h4 class="secHead">条目图标<span class="secSum" id="iconBatchSummary">缺少 0 个</span></h4>
-        <div class="iconBatchCard">
-          <span class="iconBatchIcon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-              stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3.5" y="3.5" width="17" height="17" rx="4" />
-              <circle cx="9" cy="9.5" r="1.6" />
-              <path d="m4.5 17 4.8-4.5 3.3 3 2.7-2.4 4.2 3.9" />
-            </svg>
-          </span>
-          <span class="iconBatchText">
-            <b>批量获取条目图标</b>
-            <i>为还没有图标的条目自动获取站点图标，已有图标的条目会跳过</i>
-          </span>
-          <button type="button" class="iconBatchBtn" id="btnBatchIcons">开始获取</button>
-        </div>
-        <div class="iconBatchHint" id="iconBatchHint"></div>
-      </section>
-
       <!-- 飞书同步 -->
       <section class="sec" data-sec="feishu">
         <h4 class="secHead">飞书同步<span class="secSum" id="fsSecSummary">未配置</span></h4>
@@ -364,19 +343,105 @@
 
       <!-- 数据 -->
       <section class="sec" data-sec="data">
-        <h4 class="secHead">数据</h4>
-        <div class="btns">
-          <button id="btnExport">导出数据（JSON）</button>
-          <button id="btnImport">导入数据</button>
-          <button id="btnPurgeSoft" class="danger">清理软删数据</button>
-          <button id="btnReset" class="danger">重置为空结构</button>
+        <h4 class="secHead">数据<span class="secSum" id="softSummary">无软删</span></h4>
+
+        <div class="dgroup">
+          <div class="dgroupHead">
+            <b>备份与迁移</b>
+            <span>导出文件会完整保留软删数据</span>
+          </div>
+          <div class="dbtnGrid">
+            <button type="button" id="btnExport">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 4v11" />
+                <path d="m7.5 10.5 4.5 4.5 4.5-4.5" />
+                <path d="M5 19h14" />
+              </svg>
+              导出数据（JSON）
+            </button>
+            <button type="button" id="btnImport">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 16V5" />
+                <path d="m7.5 9.5 4.5-4.5 4.5 4.5" />
+                <path d="M5 19h14" />
+              </svg>
+              导入数据
+            </button>
+          </div>
         </div>
-        <div class="hint" id="purgeHint" style="margin-top:8px"></div>
+
+        <div class="dgroup">
+          <div class="dgroupHead">
+            <b>内容维护</b>
+            <span class="miniPill" id="iconBatchSummary">缺少 0 个</span>
+          </div>
+          <div class="iconBatchCard">
+            <span class="iconBatchIcon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3.5" y="3.5" width="17" height="17" rx="4" />
+                <circle cx="9" cy="9.5" r="1.6" />
+                <path d="m4.5 17 4.8-4.5 3.3 3 2.7-2.4 4.2 3.9" />
+              </svg>
+            </span>
+            <span class="iconBatchText">
+              <b>批量获取条目图标</b>
+              <i>为还没有图标的条目自动获取站点图标，已有图标的条目会跳过</i>
+            </span>
+            <button type="button" class="iconBatchBtn" id="btnBatchIcons">开始获取</button>
+          </div>
+          <div class="iconBatchHint" id="iconBatchHint"></div>
+        </div>
+
+        <div class="dgroup">
+          <div class="dgroupHead">
+            <b>回收站</b>
+            <span>删除后不会自动清除</span>
+          </div>
+          <button type="button" class="recycleCard" id="btnRecycle">
+            <span class="recycleIcon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 12a9 9 0 1 0 3.2-6.9" />
+                <path d="M3 4v5h5" />
+                <path d="M12 8v4l2.6 1.6" />
+              </svg>
+            </span>
+            <span class="recycleText">
+              <b>软删数据</b>
+              <i id="softBreakdown">暂无软删数据</i>
+            </span>
+            <span class="recycleArrow" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="m9 6 6 6-6 6" />
+              </svg>
+            </span>
+          </button>
+          <div class="recycleNote">查看被软删的分类 / 分组 / 条目，并逐项恢复到原位置。</div>
+        </div>
+
+        <div class="dgroup">
+          <div class="dgroupHead">
+            <b>危险操作</b>
+            <span>不可恢复，请谨慎操作</span>
+          </div>
+          <button type="button" id="btnPurgeSoft" class="dangerRow">
+            清理全部软删数据
+            <i>彻底删除，无法恢复</i>
+          </button>
+          <button type="button" id="btnReset" class="dangerRow">
+            重置为空结构
+            <i>清空全部分类、分组与条目</i>
+          </button>
+        </div>
       </section>
 
       <!-- 关于 -->
       <section class="sec" data-sec="about">
-        <h4 class="secHead">关于<span class="secSum" id="aboutVersion">v1.20.0</span></h4>
+        <h4 class="secHead">关于<span class="secSum" id="aboutVersion">v1.21.0</span></h4>
         <div class="aboutHero">
           <img class="aboutIcon" src="icons/icon128.png" alt="" aria-hidden="true" />
           <span class="aboutInfo">
@@ -449,12 +514,12 @@
   <script src="imageStore.js?v=2026121010"></script>
   <script src="data.js?v=2026121010"></script>
   <script src="feishu.js?v=2026122110"></script>
-  <script src="store.js?v=2026123027"></script>
+  <script src="store.js?v=202701011400"></script>
   <script src="linkMeta.js?v=2026123017"></script>
   <script src="favicon.js?v=2026123017"></script>
   <script src="updater.js?v=2026122802"></script>
   <script src="holidays.js?v=2026122621"></script>
-  <script src="newtab.js?v=2026123027"></script>
+  <script src="newtab.js?v=202701011400"></script>
 </body>
 
 </html>
